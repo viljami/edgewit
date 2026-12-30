@@ -8,10 +8,11 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
 use super::{
     Pipeline, Stores,
+    counts::Operation,
     geo::{self, Databases},
     limit,
 };
@@ -38,6 +39,10 @@ pub struct Pipelines {
     /// `None` keeps them in memory only, for tests.
     dir: Option<PathBuf>,
     map: Mutex<Option<BTreeMap<String, Stored>>>,
+    /// Those that were forgotten, for their counts.
+    before: Mutex<BTreeMap<String, Arc<Pipeline>>>,
+    /// The runs of the pipelines that writes ask for.
+    total: Arc<Operation>,
     stores: Stores,
 }
 
@@ -48,6 +53,8 @@ impl Pipelines {
         Self {
             dir: Some(data_dir.to_owned()),
             map: Mutex::new(None),
+            before: Mutex::default(),
+            total: Arc::default(),
             stores: Stores {
                 databases: Databases::new(&data_dir.join(geo::DIR)),
                 ..Stores::default()
@@ -87,9 +94,13 @@ impl Pipelines {
     ///
     /// Those of [`Pipeline::parse`]; `i_o_exception`.
     pub fn put(&self, id: &str, body: Value) -> Result<(), IndexError> {
-        let pipeline = Arc::new(self.parse(id, &body)?);
+        let mut pipeline = self.parse(id, &body)?;
         limit::check(&pipeline)?;
         self.change(|map| {
+            if let Some(old) = map.get(id) {
+                pipeline.count_on(&old.pipeline);
+            }
+            let pipeline = Arc::new(pipeline);
             map.insert(id.to_owned(), Stored { body, pipeline });
             Ok(())
         })
@@ -146,8 +157,36 @@ impl Pipelines {
     /// Forgets the pipelines in memory, so the next use reads the file again (ADR 0022).
     pub fn reload(&self) {
         if self.dir.is_some() {
-            *self.lock() = None;
+            let Some(map) = self.lock().take() else {
+                return;
+            };
+            let known = map.into_iter().map(|(id, stored)| (id, stored.pipeline));
+            *self.forgotten() = known.collect();
         }
+    }
+
+    /// What counts the runs of the pipelines that writes ask for.
+    #[must_use]
+    pub fn total(&self) -> &Arc<Operation> {
+        &self.total
+    }
+
+    /// `ingest` of `_nodes/stats`.
+    ///
+    /// # Errors
+    ///
+    /// `i_o_exception` when the pipelines cannot be read.
+    pub fn stats(&self) -> Result<Value, IndexError> {
+        let mut guard = self.lock();
+        let stored = self.loaded(&mut guard)?.iter();
+        let pipelines: Map<String, Value> = stored
+            .map(|(id, stored)| (id.clone(), stored.pipeline.stats()))
+            .collect();
+        Ok(json!({"total": self.total.shown(), "pipelines": pipelines}))
+    }
+
+    fn forgotten(&self) -> MutexGuard<'_, BTreeMap<String, Arc<Pipeline>>> {
+        self.before.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn change(
@@ -185,13 +224,17 @@ impl Pipelines {
                 Some(Err(err)) if err.kind() == io::ErrorKind::NotFound => BTreeMap::new(),
                 Some(Err(err)) => return Err(err.into()),
             };
+            let before = std::mem::take(&mut *self.forgotten());
             let mut map = BTreeMap::new();
             for (id, body) in bodies {
                 // One that is refused now, such as for a database that is gone, stays: its documents say why they fail.
-                let pipeline = self.parse(&id, &body).unwrap_or_else(|refused| {
+                let mut pipeline = self.parse(&id, &body).unwrap_or_else(|refused| {
                     tracing::warn!("cannot load ingest pipeline [{id}]: {}", refused.reason);
                     Pipeline::unloaded(&id, &refused)
                 });
+                if let Some(old) = before.get(&id) {
+                    pipeline.count_on(old);
+                }
                 let pipeline = Arc::new(pipeline);
                 map.insert(id, Stored { body, pipeline });
             }

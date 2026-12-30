@@ -12,10 +12,10 @@ use edgewit_core::{
     search::{
         hybrid,
         ltr::logging,
-        request::{self, SearchRequest},
+        request::{self, SearchRequest, Verbose},
         template_query,
     },
-    search_pipeline::{AD_HOC, Context, NONE, Pipeline, State},
+    search_pipeline::{AD_HOC, Context, NONE, Pipeline, State, Watch},
 };
 use edgewit_neural_stats::usage::{self, Usage};
 use edgewit_security::Subject;
@@ -26,6 +26,7 @@ use crate::{
 };
 
 const KEY: &str = "search_pipeline";
+const VERBOSE: &str = "verbose_pipeline";
 
 /// The pipeline of a search, and what it keeps of the request for the answer.
 pub(crate) struct Piped {
@@ -89,11 +90,18 @@ impl Piped {
         (mut parsed, body): (SearchRequest, Bytes),
     ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
         let routing = asked.routing.take();
+        let Verbose(verbose) = parsed.verbose_pipeline;
+        let own = asked.own.clone().filter(|_| verbose);
         let counter = Counter::of(node);
         let hybrid = hybrid_usage(&body);
         counter.add(&hybrid);
         let pipeline = asked.pipeline(engine)?;
         let Some(pipeline) = pipeline else {
+            if verbose {
+                return Err(OpenSearchError::illegal_argument(
+                    "The 'verbose pipeline' option requires a search pipeline to be defined.",
+                ));
+            }
             if has_template(&body) {
                 parsed = parse(&body)?;
             }
@@ -101,7 +109,11 @@ impl Piped {
             return Ok((None, parsed, body));
         };
         let mut changed = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
-        let mut state = State::routed(routing);
+        if verbose {
+            changed.insert(VERBOSE.to_owned(), true.into());
+            changed.extend(own.map(|own| (KEY.to_owned(), own)));
+        }
+        let mut state = State::routed(routing, Watch::new(verbose));
         let mut at = Some(0);
         while let Some(from) = at {
             let ran = pipeline.before(&mut changed, &mut state, from);
@@ -111,6 +123,9 @@ impl Piped {
                 asked::ask(node, &mut state.models, caller).await;
             }
         }
+        // Other nodes may not know it.
+        changed.remove(VERBOSE);
+        changed.remove(KEY);
         if pipeline.asks_first() {
             changed = neural_queries::resolved(changed, &pipeline, (node, caller)).await;
         }
@@ -155,6 +170,7 @@ impl Piped {
         if self.is_hybrid && has_hits {
             used.extend(&self.pipeline.fusing);
         }
+        let mut watch = self.state.watch.after();
         let mut at = Some(0);
         while let Some(from) = at {
             let mut context = Context {
@@ -162,6 +178,7 @@ impl Piped {
                 search: &self.search,
                 models: &mut models,
                 used: &mut used,
+                watch: &mut watch,
             };
             let ran = self.pipeline.after(answer, &mut context, from);
             Counter::of(node).add(&std::mem::take(&mut used));
@@ -169,6 +186,9 @@ impl Piped {
             if at.is_some() {
                 asked::ask(node, &mut models, caller).await;
             }
+        }
+        if let Some(shown) = watch.shown() {
+            answer["processor_results"] = shown;
         }
         Ok(())
     }

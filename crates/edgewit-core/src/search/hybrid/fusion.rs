@@ -21,6 +21,8 @@ use crate::{
 pub struct Fusion {
     pub normalization: Normalization,
     pub combination: Combination,
+    /// Whether the pipeline has a `hybrid_score_explanation`, which tells how the score of a hit came to be.
+    pub explains: bool,
 }
 
 const WEIGHTS: &str = "weights";
@@ -60,6 +62,7 @@ impl Fusion {
                 technique: Technique::Rrf,
                 ..Combination::default()
             },
+            explains: false,
         };
         let Some(mut options) = config.opt_map("combination")? else {
             return Ok(fusion);

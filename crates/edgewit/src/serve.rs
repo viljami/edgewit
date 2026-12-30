@@ -9,7 +9,15 @@
 
 mod path;
 
-use std::{future::Future, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    future::Future,
+    net::SocketAddr,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
+    time::Duration,
+};
 
 use axum::{Router, extract::ConnectInfo, http::Request};
 use edgewit_security::certificate::Certificate;
@@ -18,6 +26,7 @@ use hyper_util::{
     server::{conn::auto::Builder, graceful::GracefulShutdown},
     service::TowerToHyperService,
 };
+use serde_json::{Value, json};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::{TcpListener, TcpStream},
@@ -49,6 +58,53 @@ pub struct Connections {
     pub max_concurrent_streams: u32,
     /// `limits.max_connections`: the connections open at once.
     pub max_connections: usize,
+    /// Whether they are those of the node's HTTP API, which `_nodes/stats` counts.
+    pub counted: bool,
+}
+
+/// How many connections there are and were to the HTTP API.
+#[derive(Debug, Default)]
+struct Opened {
+    now: AtomicU64,
+    ever: AtomicU64,
+}
+
+static HTTP: Opened = Opened {
+    now: AtomicU64::new(0),
+    ever: AtomicU64::new(0),
+};
+
+/// `http` of `_nodes/stats`.
+pub(crate) fn stats() -> Value {
+    json!({"current_open": HTTP.now.load(Relaxed), "total_opened": HTTP.ever.load(Relaxed)})
+}
+
+/// A connection to the HTTP API, for as long as it is open.
+struct Open;
+
+impl Open {
+    fn new() -> Self {
+        HTTP.now.fetch_add(1, Relaxed);
+        HTTP.ever.fetch_add(1, Relaxed);
+        Self
+    }
+}
+
+impl Drop for Open {
+    fn drop(&mut self) {
+        HTTP.now.fetch_sub(1, Relaxed);
+    }
+}
+
+impl Connections {
+    /// The same, counted for `_nodes/stats`.
+    #[must_use]
+    pub fn with_counts(self) -> Self {
+        Self {
+            counted: true,
+            ..self
+        }
+    }
 }
 
 impl Default for Connections {
@@ -63,6 +119,7 @@ impl From<&crate::config::Limits> for Connections {
         Self {
             max_concurrent_streams: limits.max_concurrent_streams,
             max_connections: usize::try_from(limits.max_connections).unwrap_or(usize::MAX),
+            counted: false,
         }
     }
 }
@@ -172,6 +229,7 @@ fn spawn_connection(
             connections,
             permit,
         } = serving;
+        let open = connections.counted.then(Open::new);
         match tls {
             None => connection(stream, (peer, None), app, connections, watcher).await,
             // A failed or stalled handshake concerns only that client.
@@ -188,7 +246,7 @@ fn spawn_connection(
                 }
             }
         }
-        drop(permit);
+        drop((open, permit));
     });
 }
 

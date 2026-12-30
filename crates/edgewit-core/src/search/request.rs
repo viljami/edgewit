@@ -32,6 +32,13 @@ pub use sort::{
     Among, Away, Missing, NumericType, SortMode, SortScript, SortSpec, Validation, is_default,
 };
 
+/// Whether a search shows what its pipeline did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Verbose(pub bool);
+
+/// A query, with the `hybrid` that it is the union of.
+pub type Queried = (Query, Option<Box<Hybrid>>);
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchRequest {
     pub query: Query,
@@ -85,6 +92,8 @@ pub struct SearchRequest {
     pub stats: Arc<[String]>,
     /// `request_cache`: whether to keep what is found for the next request like it; not part of the body.
     pub kept: Option<bool>,
+    /// `verbose_pipeline`: show what each processor of the search pipeline did.
+    pub verbose_pipeline: Verbose,
     /// `highlight`.
     pub highlight: Option<super::highlight::Highlight>,
     /// `slice`, for a scroll or point in time (ADR 0096).
@@ -139,6 +148,7 @@ impl Default for SearchRequest {
             stored_fields: Vec::new(),
             track_total_hits: Some(DEFAULT_TRACK_TOTAL_HITS),
             track_scores: false,
+            verbose_pipeline: Verbose::default(),
             aggs: None,
             collapse: None,
             filters: super::Filters::new(),
@@ -310,11 +320,7 @@ pub fn search(
             }
             "script_fields" => request.script_fields = super::script_fields::parse(field)?,
             "derived" => request.derived = derived(field)?,
-            "verbose_pipeline" => {
-                if flag(field)? {
-                    return Err(unknown_key(field));
-                }
-            }
+            "verbose_pipeline" => request.verbose_pipeline = Verbose(flag(field)?),
             "highlight" => request.highlight = Some(super::highlight::parse(field)?),
             "fields" => request.fields = super::fetch_fields::parse(field)?,
             "docvalue_fields" => request.docvalue_fields = super::fetch_fields::parse(field)?,
@@ -373,13 +379,22 @@ pub fn count(body: Option<&Node>) -> Result<Query, IndexError> {
 ///
 /// As [`count`].
 pub fn only_query(key: &str, body: Option<&Node>) -> Result<Option<Query>, IndexError> {
+    Ok(queried(key, body)?.map(|(query, _)| query))
+}
+
+/// The same with the `hybrid` that the query may be.
+///
+/// # Errors
+///
+/// As [`count`].
+pub fn queried(key: &str, body: Option<&Node>) -> Result<Option<Queried>, IndexError> {
     let mut query = None;
     for field in body.and_then(Node::fields).unwrap_or_default() {
         if field.name != key {
             let why = format!("request does not support [{}]", field.name);
             return Err(IndexError::parsing(why, field.pos));
         }
-        query = Some(hybrid::top(&field.value).map_err(validate::of_body)?.0);
+        query = Some(hybrid::top(&field.value).map_err(validate::of_body)?);
     }
     Ok(query)
 }

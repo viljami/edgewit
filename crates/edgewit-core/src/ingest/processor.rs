@@ -40,13 +40,18 @@ pub use self::ip2geo::wrong_name as wrong_datasource_name;
 pub(super) use self::reading::parse_list;
 pub use self::{case::url_decode, convert::byte_size, json::read as read_json};
 
-use std::{fmt::Debug, sync::Arc};
+use std::{fmt::Debug, sync::Arc, time::Instant};
 
 use edgewit_neural_stats::usage::Usage;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use self::script::Condition;
-use super::{Pipeline, document::Document, models::Models};
+use super::{
+    Pipeline,
+    counts::{Ended, Operation},
+    document::Document,
+    models::Models,
+};
 use crate::error::{ErrorKind, IndexError};
 
 /// What a document does after a processor.
@@ -84,6 +89,10 @@ pub trait Step: Debug + Send + Sync {
 #[derive(Debug)]
 pub struct Processor {
     kind: String,
+    /// What `_nodes/stats` calls it.
+    name: String,
+    /// Its runs.
+    counted: Arc<Operation>,
     tag: Option<String>,
     description: Option<String>,
     /// Its `if`.
@@ -137,6 +146,8 @@ pub struct Env<'a> {
     pub target: Option<&'a dyn Target>,
     /// Where the processors that ran are counted.
     pub used: Option<&'a mut Vec<Usage>>,
+    /// Where the pipelines and processors that ended are kept, to be counted.
+    pub ended: Option<&'a mut Vec<Ended>>,
 }
 
 /// What processors ask of the index that a document goes to.
@@ -177,6 +188,7 @@ impl<'a> Env<'a> {
             models: None,
             target: None,
             used: None,
+            ended: None,
         }
     }
 
@@ -190,6 +202,13 @@ impl<'a> Env<'a> {
             let why = "no model can be asked here";
             IndexError::of(ErrorKind::IllegalStateException, why)
         })
+    }
+
+    /// Keeps that a run of `operation`, which began at `since`, ended.
+    pub fn ended(&mut self, operation: &Arc<Operation>, since: Instant, failed: bool) {
+        if let Some(ended) = &mut self.ended {
+            ended.push(Ended::now(operation, since, failed));
+        }
     }
 
     /// The failure of the `if` of `processor`, which only the pipeline's `on_failure` handles.
@@ -224,6 +243,27 @@ impl Processor {
     /// How many processors it is, with those of its `on_failure`.
     pub(super) fn count(&self) -> usize {
         1 + self.on_failure.iter().map(Self::count).sum::<usize>()
+    }
+
+    /// Its type as `_nodes/stats` shows it: OpenSearch wraps one with an `if` into another.
+    fn shown_kind(&self) -> &str {
+        match self.condition {
+            Some(_) => "conditional",
+            None => &self.kind,
+        }
+    }
+
+    /// Goes on counting where `old` stands, if that has the same type.
+    pub(super) fn count_on(&mut self, old: &Self) {
+        if self.shown_kind() == old.shown_kind() {
+            self.counted = Arc::clone(&old.counted);
+        }
+    }
+
+    /// What it did, for `_nodes/stats`.
+    pub(super) fn stats(&self) -> Value {
+        let stats = self.counted.shown();
+        json!({ self.name.clone(): {"type": self.shown_kind(), "stats": stats} })
     }
 }
 
@@ -298,7 +338,14 @@ fn run_until_split<'p>(
         if let Some(used) = &mut env.used {
             used.extend(&processor.usage);
         }
-        let flow = match processor.step.run(doc, env) {
+        let since = Instant::now();
+        // As in OpenSearch, a verbose `_simulate` does not count the processors of its own pipeline.
+        let counts = env.trace.is_none() || env.running.len() > 1;
+        let ran = processor.step.run(doc, env);
+        if counts {
+            env.ended(&processor.counted, since, ran.is_err());
+        }
+        let flow = match ran {
             Ok(flow) => {
                 match &flow {
                     Flow::Drop => env.record(processor, Status::Dropped, None),

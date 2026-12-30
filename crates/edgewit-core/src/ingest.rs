@@ -4,6 +4,7 @@
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/index/>
 
 pub mod config;
+pub mod counts;
 pub mod dissect;
 pub mod document;
 pub mod geo;
@@ -18,11 +19,15 @@ pub mod routing;
 pub mod store;
 mod unflatten;
 
-use std::sync::{Arc, OnceLock};
+use std::{
+    sync::{Arc, OnceLock},
+    time::Instant,
+};
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use self::{
+    counts::Operation,
     document::Document,
     geo::Databases,
     processor::{Env, Flow, Processor, parse_list, run_all, set_back},
@@ -70,6 +75,8 @@ pub struct Pipeline {
     on_failure: Vec<Processor>,
     /// Why it cannot run: a stored one whose body is refused now.
     unloaded: Option<IndexError>,
+    /// Its runs.
+    counted: Arc<Operation>,
 }
 
 impl Pipeline {
@@ -110,6 +117,7 @@ impl Pipeline {
             processors,
             on_failure,
             unloaded: None,
+            counted: Arc::default(),
         })
     }
 
@@ -133,7 +141,27 @@ impl Pipeline {
                     refused.reason
                 ),
             )),
+            counted: Arc::default(),
         }
+    }
+
+    /// Goes on counting where `old`, the pipeline that this one replaces, stands. As in OpenSearch, the processors do
+    /// so when there are as many as before, and each when its type is the same.
+    fn count_on(&mut self, old: &Self) {
+        self.counted = Arc::clone(&old.counted);
+        if self.processors.len() == old.processors.len() {
+            for (new, old) in self.processors.iter_mut().zip(&old.processors) {
+                new.count_on(old);
+            }
+        }
+    }
+
+    /// What it did, for `_nodes/stats`.
+    fn stats(&self) -> Value {
+        let mut shown = self.counted.shown();
+        let processors: Vec<Value> = self.processors.iter().map(Processor::stats).collect();
+        shown["processors"] = json!(processors);
+        shown
     }
 
     /// Runs the pipeline, stored as `id`, on `doc`.
@@ -142,9 +170,25 @@ impl Pipeline {
     ///
     /// The failure no `ignore_failure` or `on_failure` handled.
     pub fn run(&self, id: &str, doc: &mut Document, env: &mut Env<'_>) -> Result<Flow, IndexError> {
-        if let Some(error) = &self.unloaded {
-            return Err(error.clone());
+        let since = Instant::now();
+        // As in OpenSearch, a verbose `_simulate` counts only the pipelines that its own one runs.
+        let counts = env.trace.is_none() || !env.running.is_empty();
+        let result = match &self.unloaded {
+            Some(error) => Err(error.clone()),
+            None => self.run_loaded(id, doc, env),
+        };
+        if counts {
+            env.ended(&self.counted, since, result.is_err());
         }
+        result
+    }
+
+    fn run_loaded(
+        &self,
+        id: &str,
+        doc: &mut Document,
+        env: &mut Env<'_>,
+    ) -> Result<Flow, IndexError> {
         env.running.push(id.to_owned());
         let previous = doc
             .ingest_mut()

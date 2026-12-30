@@ -2,7 +2,8 @@
 //! reports `indices` (its index counters, summed as `_stats` sums them), `os`, `process`, `fs` (the file system of
 //! `data_dir`), `breaker` (the memory of searches and requests) and `indexing_pressure` (the document writes in flight) and
 //! `thread_pool` (only `search`: the searches that run and wait) and `adaptive_selection` (the nodes this one asked to
-//! search, ADR 0210) and `weighted_routing`; the other metrics describe a JVM and a transport layer Edgewit does not have and are accepted and
+//! search, ADR 0210) and `weighted_routing`, and what pipelines, scripts
+//! and connections did (ADR 0505); the other metrics describe a JVM and a transport layer Edgewit does not have and are accepted and
 //! left out, as `_nodes` leaves them out. Metric errors are OpenSearch's.
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-stats/>
 
@@ -17,6 +18,7 @@ use edgewit_core::{
     engine::Engine,
     error::IndexError,
     index_stats::{self, Asked},
+    painless::counts,
 };
 use serde_json::{Map, Value, json};
 
@@ -271,6 +273,24 @@ async fn respond(
     .await
 }
 
+/// Adds the metrics that are the same whoever asks: of scripts, of connections and of what Edgewit never does.
+fn others(out: &mut Value, metrics: &[&str]) {
+    if metrics.contains(&"http") {
+        out["http"] = crate::serve::stats();
+    }
+    if metrics.contains(&"script") {
+        out["script"] = counts::sum();
+    }
+    if metrics.contains(&"script_cache") {
+        out["script_cache"] = counts::by_context();
+    }
+    // It refuses no change of the metadata because of too many others.
+    if metrics.contains(&"cluster_manager_throttling") {
+        let stats = json!({"total_throttled_tasks": 0, "throttled_tasks_per_task_type": {}});
+        out["cluster_manager_throttling"] = json!({"stats": stats});
+    }
+}
+
 /// The node's entry: what every answer carries, and the metrics asked for that Edgewit reports.
 pub(crate) fn stats(
     node: &Node,
@@ -324,6 +344,13 @@ pub(crate) fn stats(
     }
     if metrics.contains(&"indexing_pressure") {
         out["indexing_pressure"] = node.pressure.stats();
+    }
+    others(&mut out, metrics);
+    if metrics.contains(&"ingest") {
+        out["ingest"] = node.pipelines.stats()?;
+    }
+    if metrics.contains(&"search_pipeline") {
+        out["search_pipeline"] = engine.search_pipelines().stats()?;
     }
     if metrics.contains(&"search_backpressure") {
         out["search_backpressure"] = crate::workload::pressure::stats(node);

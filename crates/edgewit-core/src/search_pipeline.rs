@@ -2,17 +2,23 @@
 //! is sent.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/index/>
 
+mod counts;
 mod long;
 mod phase;
 pub mod request;
 pub mod response;
 pub mod store;
+mod watch;
 
 use std::{collections::BTreeMap, sync::Arc};
 
 use edgewit_neural_stats::usage::{self, Usage};
 use edgewit_painless::value::MapKind;
 use serde_json::{Map, Value};
+
+use counts::Half;
+pub use watch::Watch;
+use watch::{Counted, Name};
 
 use crate::{
     error::IndexError,
@@ -40,14 +46,17 @@ pub struct State {
     pub models: Models,
     /// What the processors that ran are counted as.
     pub used: Vec<Usage>,
+    /// What each processor did.
+    pub watch: Watch,
 }
 
 impl State {
     /// That of a search which came with `routing`.
     #[must_use]
-    pub fn routed(routing: Option<String>) -> Self {
+    pub fn routed(routing: Option<String>, watch: Watch) -> Self {
         Self {
             routing,
+            watch,
             ..Self::default()
         }
     }
@@ -83,6 +92,8 @@ pub struct Context<'a> {
     pub models: &'a mut Models,
     /// Where the processors that ran are counted.
     pub used: &'a mut Vec<Usage>,
+    /// What each processor did.
+    pub watch: &'a mut Watch,
 }
 
 /// The name `prefix` gives `original_size` in the [`State`].
@@ -96,6 +107,7 @@ fn original_size(prefix: Option<&str>) -> String {
 /// A processor and whether the search goes on when it fails.
 #[derive(Debug)]
 struct Processor<S: ?Sized> {
+    name: Name,
     ignore_failure: bool,
     usage: Vec<Usage>,
     step: Box<S>,
@@ -104,6 +116,7 @@ struct Processor<S: ?Sized> {
 /// A parsed pipeline.
 #[derive(Debug)]
 pub struct Pipeline {
+    counted: Counted,
     request: Vec<Processor<dyn request::Step>>,
     /// What its phase results processors make of the scores of a `hybrid`.
     pub fusion: Option<Fusion>,
@@ -136,11 +149,11 @@ impl Pipeline {
                 ));
             }
         }
-        let request = processors(&mut map, "request_processors", |config| {
+        let request = processors(&mut map, Half::Request.option(), |config| {
             request::parse(config, scripts)
         })?;
         let phases = processors(&mut map, "phase_results_processors", phase::parse)?;
-        let response = processors(&mut map, "response_processors", response::parse)?;
+        let response = processors(&mut map, Half::Response.option(), response::parse)?;
         if !map.is_empty() {
             let names: Vec<&str> = map.keys().map(String::as_str).collect();
             return Err(IndexError::parse(format!(
@@ -150,8 +163,17 @@ impl Pipeline {
         }
         // The first joins the scores, and leaves nothing to join to those after it.
         let first = phases.into_iter().next();
-        let (fusion, fusing) = first.map(|phase| (*phase.step, phase.usage)).unzip();
+        let (mut fusion, fusing) = first.map(|phase| (*phase.step, phase.usage)).unzip();
+        if let Some(fusion) = &mut fusion {
+            fusion.explains = response
+                .iter()
+                .any(|processor| processor.name.kind == response::EXPLANATION);
+        }
         Ok(Self {
+            counted: Counted {
+                id: id.to_owned(),
+                ..Counted::default()
+            },
             request,
             fusion,
             fusing: fusing.unwrap_or_default(),
@@ -171,16 +193,42 @@ impl Pipeline {
         state: &mut State,
         from: usize,
     ) -> Result<Option<usize>, IndexError> {
+        let ran = self.run_before(body, state, from);
+        if !matches!(ran, Ok(Some(_))) {
+            state.watch.close(ran.is_err());
+        }
+        if let Some(at) = ran? {
+            return Ok(Some(at));
+        }
+        if template_query::is_in(body) {
+            template_query::fill(body, &state.known()?)?;
+        }
+        Ok(None)
+    }
+
+    fn run_before(
+        &self,
+        body: &mut Map<String, Value>,
+        state: &mut State,
+        from: usize,
+    ) -> Result<Option<usize>, IndexError> {
+        if !self.request.is_empty() {
+            state.watch.open(&self.counted, Half::Request);
+        }
         for (at, processor) in self.request.iter().enumerate().skip(from) {
+            let name = &processor.name;
+            let input = || Value::Object(body.clone());
+            state
+                .watch
+                .start(&self.counted, (Half::Request, name), input);
             let ran = processor.step.run(body, state);
             if ran.is_ok() && state.models.take_wait() {
                 return Ok(Some(at));
             }
             state.used.extend(&processor.usage);
-            ran.or_else(|failure| processor.failed(failure))?;
-        }
-        if template_query::is_in(body) {
-            template_query::fill(body, &state.known()?)?;
+            let ran = (ran, processor.ignore_failure);
+            let output = || Value::Object(body.clone());
+            state.watch.end(name, ran, output)?;
         }
         Ok(None)
     }
@@ -229,25 +277,37 @@ impl Pipeline {
         context: &mut Context<'_>,
         from: usize,
     ) -> Result<Option<usize>, IndexError> {
+        let ran = self.run_after(answer, context, from);
+        if !matches!(ran, Ok(Some(_))) {
+            context.watch.close(ran.is_err());
+        }
+        ran
+    }
+
+    fn run_after(
+        &self,
+        answer: &mut Value,
+        context: &mut Context<'_>,
+        from: usize,
+    ) -> Result<Option<usize>, IndexError> {
+        if !self.response.is_empty() {
+            context.watch.open(&self.counted, Half::Response);
+        }
         for (at, processor) in self.response.iter().enumerate().skip(from) {
+            let name = &processor.name;
+            let input = || answer["hits"]["hits"].clone();
+            let half = (Half::Response, name);
+            context.watch.start(&self.counted, half, input);
             let ran = processor.step.run(answer, context);
             if ran.is_ok() && context.models.take_wait() {
                 return Ok(Some(at));
             }
             context.used.extend(&processor.usage);
-            ran.or_else(|failure| processor.failed(failure))?;
+            let ran = (ran, processor.ignore_failure);
+            let output = || answer["hits"]["hits"].clone();
+            context.watch.end(name, ran, output)?;
         }
         Ok(None)
-    }
-}
-
-impl<S: ?Sized> Processor<S> {
-    fn failed(&self, failure: IndexError) -> Result<(), IndexError> {
-        if self.ignore_failure {
-            Ok(())
-        } else {
-            Err(failure)
-        }
     }
 }
 
@@ -279,6 +339,10 @@ fn processors<S: ?Sized>(
             Some(other) => return Err(wrong("ignore_failure", "a boolean", &other)),
         };
         let shown = tag.as_ref().map(|tag| format!(":{tag}"));
+        let name = Name {
+            kind: kind.to_owned(),
+            tag: tag.clone(),
+        };
         let mut config = Config::new(kind, tag, options);
         let step = parse(&mut config)?;
         let left = config.left();
@@ -290,6 +354,7 @@ fn processors<S: ?Sized>(
             )));
         }
         processors.push(Processor {
+            name,
             ignore_failure,
             usage,
             step,

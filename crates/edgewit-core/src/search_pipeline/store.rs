@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::{Map, Value};
 
-use super::Pipeline;
+use super::{Pipeline, counts::Counts};
 use crate::{
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
@@ -25,6 +25,7 @@ pub struct Pipelines {
     bodies: Store<Value>,
     /// The stored scripts, once the node has them.
     scripts: OnceLock<Arc<Scripts>>,
+    counts: Arc<Counts>,
 }
 
 impl Pipelines {
@@ -34,6 +35,7 @@ impl Pipelines {
         Self {
             bodies: Store::new(data_dir, FILE),
             scripts: OnceLock::new(),
+            counts: Arc::default(),
         }
     }
 
@@ -48,7 +50,18 @@ impl Pipelines {
     ///
     /// Those of [`Pipeline::parse`].
     pub fn parse(&self, id: &str, body: &Value) -> Result<Pipeline, IndexError> {
-        Pipeline::parse(id, body, self.scripts.get())
+        let mut pipeline = Pipeline::parse(id, body, self.scripts.get())?;
+        pipeline.counted.counts = Arc::clone(&self.counts);
+        Ok(pipeline)
+    }
+
+    /// `search_pipeline` of `_nodes/stats`: how often each pipeline and each of its processors ran on this node.
+    ///
+    /// # Errors
+    ///
+    /// `i_o_exception` when the pipelines cannot be read.
+    pub fn stats(&self) -> Result<Value, IndexError> {
+        Ok(self.counts.shown(&self.get(None)?))
     }
 
     /// Stores `body` as the pipeline `id`, in place of one of that id.

@@ -8,7 +8,10 @@ use std::{
 };
 
 use axum::response::Response;
-use edgewit_core::search::{hybrid, request::SearchRequest};
+use edgewit_core::search::{
+    hybrid,
+    request::{SearchRequest, Verbose},
+};
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -257,6 +260,9 @@ async fn pipeline(
         routing: params::last(&request.query, "routing").map(str::to_owned),
     };
     let mut parsed = piped::first(&body)?;
+    if let Some(verbose) = params::boolean(&request.query, "verbose_pipeline")? {
+        parsed.verbose_pipeline = Verbose(verbose);
+    }
     let (noted, body) = ubi::take(&mut parsed, body);
     let by = (&*held.node, request.reader.subject());
     let (piped, parsed, body) =

@@ -413,7 +413,7 @@ fn reduced(
         }
     }
     let found = Found { total, max_score };
-    let Found { total, max_score } = fuse(request, &mut hits, legs, found)?;
+    let (Found { total, max_score }, parts) = fuse(request, &mut hits, legs, found)?;
     match &request.collapse {
         Some(collapse) => {
             best(&fields, &mut hits, usize::MAX);
@@ -433,6 +433,8 @@ fn reduced(
             if request.hybrid.is_some() && scoring {
                 shown["_score"] = score_value(hit.score);
             }
+            let score = scoring.then_some(hit.score);
+            parts.explain((hit.target, hit.global), score, &mut shown);
             shown
         })
         .collect();

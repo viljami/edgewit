@@ -44,6 +44,17 @@ impl Normalization {
         }
     }
 
+    /// What an explanation calls it.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        let more = match self {
+            Self::MinMax(bounds) => bounds.shown.clone(),
+            Self::Rrf(constant) => format!(", rank_constant [{constant}]"),
+            Self::L2 | Self::ZScore => String::new(),
+        };
+        format!("{}{more}", self.name())
+    }
+
     /// Changes the scores of the `queries` that each of `shards` answered.
     ///
     /// # Errors

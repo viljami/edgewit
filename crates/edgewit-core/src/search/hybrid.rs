@@ -15,6 +15,7 @@ use crate::{
 };
 
 pub mod combination;
+mod explained;
 pub mod fused;
 pub mod fusion;
 pub mod gathered;
@@ -23,6 +24,7 @@ mod scored;
 mod sorted;
 pub mod weights;
 
+pub use explained::Parts;
 pub use fusion::Fusion;
 
 const NAME: &str = "hybrid";
