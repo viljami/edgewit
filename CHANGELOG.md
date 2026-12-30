@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [36.2.2](https://github.com/viljami/edgewit/compare/v36.2.1...v36.2.2) - 2026-12-30
+
+### Fixed
+
+- hold the limits of scripts for a whole search
+
 ## [36.2.1](https://github.com/viljami/edgewit/compare/v36.2.0...v36.2.1) - 2026-12-30
 
 ### Fixed
