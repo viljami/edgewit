@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [36.0.0](https://github.com/viljami/edgewit/compare/v35.1.0...v36.0.0) - 2026-12-30
+
+### Fixed
+
+- [**breaking**] a sidecar cannot take the name of an API that Edgewit serves
+
 ## [35.1.0](https://github.com/viljami/edgewit/compare/v35.0.0...v35.1.0) - 2026-12-30
 
 ### Added
