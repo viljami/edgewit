@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [34.1.0](https://github.com/viljami/edgewit/compare/v34.0.0...v34.1.0) - 2026-12-30
+
+### Added
+
+- algorithms that learn from rows, in the API and in PPL
+
 ## [34.0.0](https://github.com/viljami/edgewit/compare/v33.2.0...v34.0.0) - 2026-12-29
 
 ### Added
