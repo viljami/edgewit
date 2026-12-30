@@ -899,7 +899,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "axum",
  "axum-test",
@@ -976,7 +976,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-agent-memory"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "edgewit-ml",
  "rstest",
@@ -985,7 +985,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-agents"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "edgewit-ml",
  "rstest",
@@ -995,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-alerting"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "edgewit-core",
  "jiff",
@@ -1006,7 +1006,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-bench"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "reqwest",
  "serde_json",
@@ -1015,7 +1015,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-cluster"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "bytes",
  "edgewit-core",
@@ -1037,7 +1037,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-core"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "crc32fast",
@@ -1082,7 +1082,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-crypto"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "ring",
  "rustls",
@@ -1091,7 +1091,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-detector"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
@@ -1105,7 +1105,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-e2e"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "chrono",
  "edgewit-testkit-ports",
@@ -1123,7 +1123,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-encoder"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-wordpiece",
@@ -1140,7 +1140,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-find"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "rstest",
  "serde",
@@ -1149,7 +1149,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-flow"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "edgewit-find",
  "rstest",
@@ -1159,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-forest"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "num-traits",
  "rstest",
@@ -1169,7 +1169,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-hunspell"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "encoding_rs",
  "rstest",
@@ -1195,7 +1195,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-learn"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-forest",
@@ -1208,7 +1208,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-ltr"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "num-traits",
  "rstest",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-metrics"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
@@ -1229,7 +1229,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-ml"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "edgewit-find",
  "edgewit-learn",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-neural-stats"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "rstest",
  "serde_json",
@@ -1248,7 +1248,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-notifications"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "http",
@@ -1260,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-objectstore"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1290,7 +1290,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-relevance"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "num-traits",
  "rstest",
@@ -1300,7 +1300,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-security"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -1326,7 +1326,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-siem"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "edgewit-alerting",
  "edgewit-core",
@@ -1337,7 +1337,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-sigma"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "jiff",
@@ -1370,7 +1370,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-mmdb"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "maxminddb",
  "serde_json",
@@ -1378,11 +1378,11 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-ports"
-version = "35.0.0"
+version = "35.1.0"
 
 [[package]]
 name = "edgewit-testkit-saml"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "rcgen",
@@ -1391,14 +1391,14 @@ dependencies = [
 
 [[package]]
 name = "edgewit-testkit-snapshot"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "insta",
 ]
 
 [[package]]
 name = "edgewit-transform"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-core",
@@ -1410,7 +1410,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-wordpiece"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "flate2",
  "regex-syntax",
@@ -1420,7 +1420,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-workload"
-version = "35.0.0"
+version = "35.1.0"
 dependencies = [
  "edgewit-core",
  "md-5",

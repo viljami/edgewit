@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [35.1.0](https://github.com/viljami/edgewit/compare/v35.0.0...v35.1.0) - 2026-12-30
+
+### Added
+
+- read documents from a Kafka topic or an Amazon Kinesis stream
+- scripts in ingest pipelines (the script processor and if) ([#939](https://github.com/viljami/edgewit/pull/939))
+- scripts change documents (Painless in updates and copies)
+
+### Fixed
+
+- a script counts its memory before it takes it ([#942](https://github.com/viljami/edgewit/pull/942))
+
 ## [35.0.0](https://github.com/viljami/edgewit/compare/v34.1.0...v35.0.0) - 2026-12-30
 
 ### Added
