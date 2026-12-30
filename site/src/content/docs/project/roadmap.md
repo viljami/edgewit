@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since vNEXT. In this order they come to:
+[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0. In this order they come to:
 
 1. Searches: `script` queries and fields, `script_score` in Painless, sorting by a script, and dates (`java.time`).
 2. Aggregations: `scripted_metric`, and scripts in the others.

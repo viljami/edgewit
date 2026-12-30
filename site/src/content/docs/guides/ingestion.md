@@ -8,7 +8,7 @@ API. This page is the contract for anything that streams into it: how big a requ
 when to retry, and how to make a retry harmless. An example sidecar in the repository follows it, for
 [NATS JetStream](https://docs.nats.io/nats-concepts/jetstream) and [Apache Iggy](https://iggy.apache.org/).
 
-Is your data in Kafka or Amazon Kinesis? An index can [read a topic](../reading-from-kafka/) or [a stream](../reading-from-kinesis/) itself, without a program between them (vNEXT).
+Is your data in Kafka or Amazon Kinesis? An index can [read a topic](../reading-from-kafka/) or [a stream](../reading-from-kinesis/) itself, without a program between them (35.1.0).
 
 Metrics need none of this: an OpenTelemetry client [sends them straight to Edgewit](../metrics/) (10.0.0).
 
@@ -625,7 +625,7 @@ Edgewit runs 45 processors:
 | Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `ip2geo` (25.7.0), `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
 | Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0); `sparse_encoding`: [words that a model finds](../sparse-search/) (22.9.0); `ml_inference`: [ask a model anything](../ask-a-model/) (22.10.0) |
-| Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail`, and `script`: [a script in a pipeline](#scripts-and-conditions) (vNEXT) |
+| Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail`, and `script`: [a script in a pipeline](#scripts-and-conditions) (35.1.0) |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names
 a language. A date without a year, as syslog sends them, is of this year (13.0.0):
@@ -648,7 +648,7 @@ write to runs the pipelines and then sends the document to its shard, so spread 
 
 ### Scripts and conditions
 
-`if` says when a processor runs, and `script` does what no processor does (vNEXT):
+`if` says when a processor runs, and `script` does what no processor does (35.1.0):
 
 ```sh
 curl -X PUT 'localhost:9200/_ingest/pipeline/requests' -H 'Content-Type: application/json' -d '{

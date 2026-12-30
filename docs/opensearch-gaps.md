@@ -23,7 +23,7 @@ refused then. Done in 3.4.0, milestone 2 (ADR 0043): `grok` and `_ingest/process
 (ADR 0153, ADR 0154): `user_agent` and `geoip`. Done in 7.13.0 (ADR 0157): pipelines that move a
 document in a cluster. Edgewit's own since 9.0.0 (ADR 0184): `split_document`.
 Done in 22.6.0 (ADR 0297): `hierarchical_routing`, `acl_routing`, `temporal_routing`, with their search processors, and
-`split_to_fields`. Done in 22.8.0 (ADR 0299): `geojson-feature`. Done in vNEXT (ADR 0487): `script`, and `if` on every processor.
+`split_to_fields`. Done in 22.8.0 (ADR 0299): `geojson-feature`. Done in 35.1.0 (ADR 0487): `script`, and `if` on every processor.
 
 ## 3. Index operations
 
@@ -73,7 +73,7 @@ Still missing:
 | Queries: `script_score` with `painless` | `hybrid` is done (22.5.0, ADR 0296), `neural` in 22.7.0 (ADR 0341), `neural_sparse` in 22.9.0 (ADR 0344), `rank_feature` is done (14.6.0, ADR 0233), `percolate` in 14.13.0 (ADR 0240), `intervals` in 15.4.0 (ADR 0245), `span_*` in 16.1.0 (ADR 0246), `more_like_this` in 16.3.0 (ADR 0249), `distance_feature` and `terms` with values from documents in 17.1.0 (ADR 0251). `knn`, and `script_score` with `knn_score`, are done (12.1.0, ADR 0187) |
 | Aggregations: `scripted_metric` | `hdr` percentiles, and grids and `geo_bounds` on `geo_shape`, are done (23.6.0, ADR 0356), `geohex_grid` too (22.8.0, ADR 0299). `composite` has `missing_bucket` and `missing_order` since 15.2.0 (ADR 0244), `geotile_grid` as a source since 19.4.0 (ADR 0263), and orders addresses as numbers (ADR 0242). `children` and `parent` are done (14.9.0, ADR 0232) |
 | Search body: `_script` in `sort`, `ext` for other plugins than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters` | Refused with a 400. `profile` is done (ADR 0183); `nested` and `_geo_distance` in `sort`, `terms_set` and `collate` in 14.7.0 (ADR 0230) |
-| Painless in queries, sorts and aggregations | Scripts in updates, `_update_by_query` and `_reindex` (ADR 0486) and in ingest pipelines (ADR 0487) are done in vNEXT; pipeline aggregations take arithmetic, comparisons, `if` and `Math` |
+| Painless in queries, sorts and aggregations | Scripts in updates, `_update_by_query` and `_reindex` (ADR 0486) and in ingest pipelines (ADR 0487) are done in 35.1.0; pipeline aggregations take arithmetic, comparisons, `if` and `Math` |
 
 ## 5. Other plugins
 
