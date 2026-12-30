@@ -159,7 +159,7 @@ fn explain_of_a_named_analyzer_shows_only_the_attributes_asked_for() {
 #[case(json!({"tokenizer": {"type": "uax_url_email", "max_token_length": 1_048_577}, "text": "a"}), false,
     "maxTokenLength may not exceed 1048576")]
 #[case(json!({"tokenizer": "keyword", "filter": [{"type": "condition"}], "text": "a"}), false,
-    "filter [condition] is not supported by Edgewit: see the compatibility page")]
+    "must specify either [source] for an inline script or [id] for a stored script")]
 #[case(json!({"char_filter": ["nope"], "text": "a"}), false, "failed to find global char_filter under [nope]")]
 fn refused_as_opensearch_refuses_or_as_not_supported(
     #[case] body: Value,

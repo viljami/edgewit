@@ -1,0 +1,39 @@
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.start > 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.end < 2"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.gaps == 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.gaps > 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.getStart() + interval.getGaps() + interval.getEnd() == 1"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "true"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "false"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "IntervalFilterScript.Interval i = interval; i.start == 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "def i = interval; i.start == 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.zz == 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "def i = interval; i.zz == 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "params.a == 0"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "params.a == 0", "params": {"a": 0}}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.start == 0", "params": {"a": 0}}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.start == 0", "lang": "zz"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.start =="}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "1"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "throw new IllegalArgumentException('no')"}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "interval.start == 1 ? 1/0 == 1 : true"}}}}
+{"match": {"query": "a b", "filter": {"script": "interval.start == 0"}}}
+{"match": {"query": "a b", "filter": {"script": "interval.start == 0", "before": {"match": {"query": "x"}}}}}
+{"match": {"query": "a b", "filter": {"script": []}}}
+{"match": {"query": "a b", "filter": {"script": {"id": "nope"}}}}
+{"match": {"query": "a b", "filter": {"script": {"id": "STORED"}}}}
+{"any_of": {"intervals": [{"match": {"query": "a"}}, {"match": {"query": "b"}}], "filter": {"script": {"source": "interval.start == 0"}}}}
+{"all_of": {"intervals": [{"match": {"query": "a"}}, {"match": {"query": "x"}}], "ordered": true, "filter": {"script": {"source": "interval.gaps == 1"}}}}
+{"all_of": {"intervals": [{"match": {"query": "a", "filter": {"script": {"source": "interval.start == 0"}}}}, {"match": {"query": "b"}}], "filter": {"script": {"source": "interval.end > 1"}}}}
+{"match": {"query": "a b", "ordered": false, "filter": {"script": {"source": "interval.gaps == 0 && interval.end - interval.start == 1"}}}}
+{"match": {"query": "a b", "filter": {"script": {}}}}
+{"match": {"query": "a b", "filter": {"script": {"source": "true", "zz": 1}}}}
+{"any_of": {"intervals": [{}]}}
+{"any_of": {"intervals": [{"nope": {}}]}}
+{"any_of": {"intervals": [{"match": {"zz": "a"}}]}}
+{"match": {"query": "a", "filter": {}}}
+{"match": {"query": "a", "filter": {"before": {}}}}
+{"match": {"query": "a", "filter": {"before": 3}}}
+{"match": {"query": "a", "filter": {"before": {"match": {"zz": "a"}}}}}
+{"match": {"query": "a", "filter": {"before": {"any_of": {"intervals": [{}]}}}}}
+{"match": {"query": "a", "filter": {"before": {"match": {"query": "b"}}, "after": {"match": {"query": "c"}}}}}

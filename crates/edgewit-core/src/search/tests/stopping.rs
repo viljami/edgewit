@@ -3,7 +3,10 @@
 use std::fmt::Write as _;
 
 use super::*;
-use crate::stop::{Signal, listening};
+use crate::{
+    create_body::CreateBody,
+    stop::{Signal, listening},
+};
 
 /// More than a search reads between two looks at the clock.
 const DOCS: usize = 3000;
@@ -89,6 +92,31 @@ fn a_script_stops_after_a_document(#[case] mut body: Value) {
 fn a_script_that_scores_runs_no_longer(#[case] query: Value) {
     let items = many();
     let body = json!({"query": query});
+    assert!(items.search(&body).is_err());
+    assert!(items.search(&at_once(body)).unwrap().timed_out);
+}
+
+/// So does the script of a similarity, which fails for a longer text than those it was tried with.
+#[test]
+fn a_similarity_runs_no_longer() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = open(dir.path());
+    let source = "if (doc.length > 25) { throw new IllegalArgumentException('late') } 1.0";
+    let body = json!({
+        "settings": {"similarity": {"s": {"type": "scripted", "script": {"source": source}}}},
+        "mappings": {"properties": {"t": {"type": "text", "similarity": "s"}}},
+    });
+    let body = CreateBody::parse(body.to_string().as_bytes()).unwrap();
+    let mut meta = IndexMeta::new("items").unwrap();
+    (meta.settings, meta.mappings) = (body.settings, body.mappings);
+    engine.catalog().create(meta).unwrap();
+    let items = Items { dir, engine };
+    for n in 0..100 {
+        let words = if n < 50 { 1 } else { 30 };
+        items.put(&n.to_string(), &json!({"t": "every ".repeat(words)}));
+    }
+    items.engine.refresh("items").unwrap();
+    let body = json!({"query": {"match": {"t": "every"}}});
     assert!(items.search(&body).is_err());
     assert!(items.search(&at_once(body)).unwrap().timed_out);
 }

@@ -301,3 +301,26 @@ fn alternatives_of_two_lengths(texts: Texts, #[case] parts: usize, #[case] found
     let rule = json!({"max_gaps": 0, "mode": "ordered", "intervals": parts});
     assert_eq!(texts.found(&asked(&json!({"t": {"all_of": rule}}))), found);
 }
+
+/// Which places a script takes is in the compat tests (`definition_scripts.rs`).
+#[rstest]
+fn a_script_among_rules(texts: Texts) {
+    let filter = json!({"script": {"source": "interval.end < 100"}});
+    let query = |filter: Option<&Value>| {
+        let mut rule = json!({"query": "a b", "ordered": true});
+        if let Some(filter) = filter {
+            rule["filter"] = filter.clone();
+        }
+        asked(&json!({"t": {"match": rule}}))
+    };
+    assert_eq!(
+        texts.found(&query(Some(&filter))),
+        texts.found(&query(None))
+    );
+    assert_eq!(
+        texts.shown(&query(Some(&filter))),
+        "t:FILTER(interval.end < 100)(ORDERED(a,b))"
+    );
+    let none = json!({"script": {"source": "false"}});
+    assert_ne!(texts.found(&query(Some(&none))), texts.found(&query(None)));
+}

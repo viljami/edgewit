@@ -7,6 +7,7 @@ mod libraries;
 mod limits;
 mod matrix;
 mod memory;
+mod words;
 
 use std::cell::Cell;
 

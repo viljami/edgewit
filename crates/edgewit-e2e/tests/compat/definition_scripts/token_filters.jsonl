@@ -1,0 +1,97 @@
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term.length() > 3"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.position % 2 == 0"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.type == '<NUM>'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.getType().equals('<NUM>') || token.startOffset == 0"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.endOffset < 10"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "keyword_marker", "keywords": ["fox"]}, {"type": "predicate_token_filter", "script": {"source": "token.keyword"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "keyword_marker", "keywords": ["fox"]}, {"type": "predicate_token_filter", "script": {"source": "token.isKeyword()"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "stop", "stopwords": ["Quick"]}, {"type": "predicate_token_filter", "script": {"source": "token.positionIncrement > 1"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "whitespace", "filter": [{"type": "shingle"}, {"type": "predicate_token_filter", "script": {"source": "token.positionLength > 1"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term == 'fox'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term.toString() == 'fox'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.getTerm().equals('fox')"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "'fox'.contentEquals(token.term)"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term.charAt(0) == (char)'f'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term.subSequence(0, 1).toString() == 'f'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "Character.isUpperCase(token.term.charAt(0))"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term.contains('o')"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term.chars().anyMatch(c -> c == 111)"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "def t = token.term; t == 'fox'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "def t = token.term; t.toString() == 'fox'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "('' + token.term) == 'fox'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term instanceof String"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term instanceof CharSequence"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "String s = token.term; s == 'fox'"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term =~ /fo./"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.term ==~ /fo./"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "/fo./.matcher(token.term).matches()"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "[token.term.toString()].contains('fox')"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "'fox' == token.term"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.zz"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "params.a"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "1"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "def x = 1; x"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "null"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "return"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "true"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "false"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "throw new IllegalArgumentException('no')"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.position == 1 ? 1/0 == 1 : true"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "AnalysisPredicateScript.Token t = token; true"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "org.opensearch.analysis.common.AnalysisPredicateScript.Token t = token; true"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token instanceof AnalysisPredicateScript.Token"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter"}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"id": "stored"}}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "true", "lang": "expression"}}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "true", "lang": "mustache"}}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": "true"}], "text": "a"}
+{"tokenizer": "standard", "filter": ["predicate_token_filter"], "text": "a"}
+{"tokenizer": "standard", "filter": ["condition"], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["lowercase"]}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "script": {"source": "true"}}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": [], "script": {"source": "true"}}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "script": {"source": "tr ue"}}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["zz"], "script": {"source": "true"}}], "text": "a"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["lowercase"], "zz": 1, "script": {"source": "true"}}], "text": "A"}
+{"explain": true, "tokenizer": "standard", "filter": [{"type": "condition", "filter": ["lowercase"], "script": {"source": "token.position==0"}}, {"type": "predicate_token_filter", "script": {"source": "token.position==1"}}], "text": "A B"}
+{"filter": [{"type": "condition", "filter": ["lowercase"], "script": {"source": "true"}}], "text": "A B"}
+{"tokenizer": "standard", "filter": [{"type": "predicate_token_filter", "script": {"source": "token.position < 2"}}], "text": ["a b c", "d e f"]}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["uppercase"], "script": {"source": "token.term.length() == 5"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["uppercase", "reverse"], "script": {"source": "token.position % 2 == 0"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": ["lowercase", {"type": "condition", "filter": ["uppercase"], "script": {"source": "token.term.length() > 3"}}, "reverse"], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "true"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "true"}}], "text": "the a the"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "token.position < 2"}}], "text": "the a the b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "token.position > 1"}}], "text": "x the a the"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "token.position != 1"}}], "text": "the the the b the"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "true"}}], "text": "b the"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "token.position == 0"}}], "text": "b the"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["stop"], "script": {"source": "token.position == 1"}}], "text": "b the"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["ngram"], "script": {"source": "true"}}], "text": "abc de"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["ngram"], "script": {"source": "token.position == 1"}}], "text": "abc de fg"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["edge_ngram", "uppercase"], "script": {"source": "true"}}], "text": "abc de"}
+{"tokenizer": "whitespace", "filter": [{"type": "condition", "filter": ["word_delimiter_graph"], "script": {"source": "true"}}], "text": "wi-fi power"}
+{"tokenizer": "whitespace", "filter": [{"type": "condition", "filter": ["word_delimiter_graph"], "script": {"source": "token.position==0"}}], "text": "wi-fi po-wer x"}
+{"tokenizer": "whitespace", "filter": [{"type": "condition", "filter": ["word_delimiter"], "script": {"source": "token.position==1"}}], "text": "a wi-fi po-wer x"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["shingle"], "script": {"source": "true"}}], "text": "a b c"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["shingle"], "script": {"source": "token.position!=1"}}], "text": "a b c d e"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["unique"], "script": {"source": "true"}}], "text": "a a b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["unique"], "script": {"source": "token.position>0"}}], "text": "a a b b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["fingerprint"], "script": {"source": "true"}}], "text": "b a b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["limit"], "script": {"source": "true"}}], "text": "b a b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["limit"], "script": {"source": "token.position!=1"}}], "text": "b a b c d"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["keyword_repeat", "porter_stem"], "script": {"source": "true"}}], "text": "running fast"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["cjk_bigram"], "script": {"source": "true"}}], "text": "日本語 日本"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["min_hash"], "script": {"source": "true"}}], "text": "a b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["reverse"], "script": {"source": "true"}}], "text": ""}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["length"], "script": {"source": "token.term.length() < 3"}}], "text": "a bcd"}
+{"tokenizer": "standard", "filter": [{"type": "stop", "stopwords": ["b"]}, {"type": "condition", "filter": ["trim"], "script": {"source": "token.position == 1"}}], "text": "a b c"}
+{"tokenizer": "standard", "filter": [{"type": "stop", "stopwords": ["b"]}, {"type": "condition", "filter": ["uppercase"], "script": {"source": "token.positionIncrement == 2"}}], "text": "a b c"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["uppercase"], "script": {"source": "throw new IllegalArgumentException('no')"}}], "text": "the Quick brown fox 12"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["flatten_graph"], "script": {"source": "true"}}], "text": "a b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["kstem", "multiplexer"], "script": {"source": "true"}}], "text": "a b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["common_grams"], "script": {"source": "true"}}], "text": "a the b"}
+{"tokenizer": "whitespace", "filter": [{"type": "condition", "filter": ["delimited_payload"], "script": {"source": "true"}}], "text": "a|1 b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["hyphenation_decompounder"], "script": {"source": "true"}}], "text": "a the b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["remove_duplicates"], "script": {"source": "true"}}], "text": "a a b"}
+{"tokenizer": "standard", "filter": [{"type": "condition", "filter": ["truncate"], "script": {"source": "true"}}], "text": "abcdefghijklmnop b"}

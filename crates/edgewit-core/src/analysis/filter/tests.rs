@@ -83,7 +83,6 @@ fn words_to_keep(#[case] settings: Value, #[case] reason: &str) {
 
 /// What OpenSearch has and Edgewit does not is refused by name, never accepted and ignored.
 #[rstest]
-#[case(json!({"type": "condition"}), "filter [condition] is not supported by Edgewit: see the compatibility page")]
 #[case(json!({"type": "dutch_stem", "stem_exclusion_path": "a.txt"}), "[stem_exclusion_path] is not supported by Edgewit: see the compatibility page")]
 fn filters_that_edgewit_does_not_have(#[case] settings: Value, #[case] reason: &str) {
     assert_eq!(define(&settings).unwrap_err().into_error().reason, reason);
@@ -156,6 +155,7 @@ fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
 }
 
 mod concatenate;
+mod condition;
 mod delimited;
 mod hunspell;
 mod hyphenated;

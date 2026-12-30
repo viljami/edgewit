@@ -64,6 +64,17 @@ async fn ready() {
     panic!("no workflow can be made");
 }
 
+/// Waits until OpenSearch has forgotten how the workflow `id` went, which it does after it has answered that the workflow is gone.
+async fn forgotten(id: &str) {
+    for _ in 0..100 {
+        let (status, _) = call("GET", &format!("{API}/{id}/_status"), None).await;
+        if status == 404 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
 /// The answers to requests, in which `NAME` is a new name and `ID` the workflow that the last request made.
 async fn asked(requests: &[(&str, Value)]) -> Vec<Value> {
     ready().await;
@@ -79,6 +90,9 @@ async fn asked(requests: &[(&str, Value)]) -> Vec<Value> {
         let (status, answer) = call(method, &path, sent.as_deref()).await;
         if let (201 | 202, Some(made)) = (status.as_u16(), answer["workflow_id"].as_str()) {
             made.clone_into(&mut id);
+        }
+        if *request == "DELETE FLOW/ID" && status == 200 {
+            forgotten(&id).await;
         }
         let text = answer.to_string().replace(&id, "ID").replace(&name, "NAME");
         let mut answer: Value = serde_json::from_str(&text).expect("JSON");
