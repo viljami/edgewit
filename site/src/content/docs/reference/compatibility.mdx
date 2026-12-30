@@ -82,7 +82,7 @@ or the OpenSearch Docker image's environment variables.
   them, `match_phrase_prefix` (on `text` fields only since 7.0.0), with the `standard`, `simple`, `whitespace`, `keyword` and `stop` analyzers, and 35 language analyzers (see
   [Mappings](../../guides/mappings/#searching-in-your-language)), or [your own](../../guides/custom-analyzers/) (7.7.0), with [synonyms](../../guides/custom-analyzers/#synonyms) and n-grams (7.10.0). `fuzziness`, `prefix_length`,
   `max_expansions` and `fuzzy_transpositions` find misspelled words in `match`, `multi_match` and `match_bool_prefix` (3.55.0).
-  [`intervals`](../../guides/words-near-each-other/) finds words by their order and the gaps between them, with every rule and filter (15.4.0; `script` since vNEXT).
+  [`intervals`](../../guides/words-near-each-other/) finds words by their order and the gaps between them, with every rule and filter (15.4.0; `script` since 36.3.0).
   So do [`span_term`, `span_multi`, `span_near`, `span_or`, `span_not`, `span_first`, `span_containing`, `span_within` and `field_masking_span`](../../guides/words-near-each-other/#span-queries),
   which score by how rare the words are too (16.1.0).
   A `multi_match` of type `phrase_prefix` or `bool_prefix` completes the last word: `new yor` finds `New York` (7.4.0).

@@ -217,7 +217,7 @@ The bucket of 4 stars has 322 votes in 2 shops, so `each` is 161.
 
 ## Choose words and places
 
-A script can decide on the words of a text (vNEXT). *US* and *us* are one word to an analyzer that has `lowercase`. This one leaves
+A script can decide on the words of a text (36.3.0). *US* and *us* are one word to an analyzer that has `lowercase`. This one leaves
 words of two capitals alone:
 
 ```sh
