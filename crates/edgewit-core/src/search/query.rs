@@ -144,26 +144,26 @@ pub fn parse(node: &Node) -> Result<Query, IndexError> {
         return Err(malformed(one_further(node)));
     };
     let Some(first) = fields.first() else {
-        return Err(IndexError::illegal_argument(format!(
-            "query malformed, empty clause found at [{}:{}]",
-            node.pos.line,
-            node.pos.col + 1
-        ))
-        .read_at(node.end));
+        return Err(shape::empty(node));
     };
     // Most of OpenSearch's queries check what they were given once they are read, and `neural_sparse` one token later.
     let end = match first.name.as_str() {
         super::neural_sparse::NAME => node.end,
         _ => first.value.end,
     };
-    let query = shape::misplaced(first)
-        .map_or_else(|| clause(first), Err)
-        .and_then(|query| unnamed::refused(first).map_or(Ok(query), Err))
-        .map_err(|error| error.read_until(end))?;
+    if let Some(error) = shape::misplaced(first) {
+        return Err(error.read_until(end));
+    }
+    // Queries nest: each step here takes room on the stack for every one of them.
+    let query = match clause(first) {
+        Ok(query) => query,
+        Err(error) => return Err(error.read_until(end)),
+    };
+    if let Some(error) = unnamed::refused(first) {
+        return Err(error.read_until(end));
+    }
     if let Some(second) = fields.get(1) {
-        let name = &first.name;
-        let why = format!("[{name}] malformed query, expected [END_OBJECT] but found [FIELD_NAME]");
-        return Err(IndexError::parsing(why, second.pos));
+        return Err(shape::more(first, second));
     }
     super::named::note(first, &query);
     Ok(query)
