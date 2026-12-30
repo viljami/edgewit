@@ -15159,6 +15159,20 @@
         "summary": "Handles `GET /_wlm/{node_id}/stats/{workload_group_id}`."
       }
     },
+    "/favicon.ico": {
+      "get": {
+        "operationId": "icon",
+        "responses": {
+          "200": {
+            "content": {
+              "image/x-icon": {}
+            },
+            "description": "The icon."
+          }
+        },
+        "summary": "Handles `GET /favicon.ico`."
+      }
+    },
     "/{alias}/_rollover": {
       "post": {
         "description": "# Errors\n\n400 for a target that is neither an alias nor a data stream, an old name without a trailing number, a bad body, or an existing new\nindex.",

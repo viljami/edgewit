@@ -1,0 +1,83 @@
+---
+title: 'Two words and a time'
+description: 'PPL finds words. With search terms beside the source, explain and rest, Edgewit has every command of the PPL of OpenSearch 3.10.1.'
+date: 2026-12-30T08:30:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A quarter past three. The phone says that nobody can pay.'
+---
+
+A quarter past three. The phone says that nobody can pay.
+
+You know two things: a word, and since when.
+
+## Find it
+
+```text
+source=logs timeout status>=500 earliest='2026-12-30 03:00:00'
+  | stats count() as n, min(@timestamp) as first by service
+```
+
+| `n` | `first` | `service` |
+|---|---|---|
+| 10 | 2026-12-30 03:04:09 | payments |
+
+What stands beside `source=` is searched for: `timeout` in any field, a `status` of 500 or more, since three. `payments`, for eleven minutes now.
+
+The mail server had two timeouts as well. It said 451 and tried again, so it isn't in the table.
+
+## Has it happened before?
+
+```text
+source=logs timeout status>=500 | timechart span=1h count()
+```
+
+| `@timestamp` | `count()` |
+|---|---|
+| 2026-12-30 00:00:00 | 1 |
+| 2026-12-30 01:00:00 | 1 |
+| 2026-12-30 03:00:00 | 10 |
+
+One at midnight, one after one. Those went away by themselves.
+
+## What else broke?
+
+```text
+source=logs level=error not timeout | fields @timestamp, service, message
+```
+
+| `@timestamp` | `service` | `message` |
+|---|---|---|
+| 2026-12-30 03:06:11 | shop | payment service unavailable |
+| 2026-12-30 03:09:11 | shop | payment service unavailable |
+| 2026-12-30 03:12:11 | shop | payment service unavailable |
+
+The shop is fine. It only says what it hears from `payments`, and `payments` waits for the bank. You call the bank.
+
+## Look behind it
+
+`explain` in front of a query shows the search that it runs:
+
+```text
+explain source=logs timeout or unavailable status>=500
+```
+
+```text
+((timeout OR unavailable)) AND (status:>=500)
+```
+
+`or` binds before `and` here, as in OpenSearch. In `where` it is the other way round, so use brackets when you mix them.
+
+A query can also start with the health of the cluster:
+
+```text
+rest '/_cluster/health' | spath input=response path=status output=status | fields status
+```
+
+With these three, Edgewit has every command of the PPL of OpenSearch 3.10.1. We asked both the same 197 questions, from `error` to
+`earliest=-1d`, and keep the answers as a test.
+
+## Before you upgrade
+
+Edgewit used to read a condition where the words are now. `source=logs status >= 500` finds what it found; `source=logs status + 1 > 500` belongs in `| where`. The
+[upgrade page](../../project/upgrading-to-35/) has the list, and the [guide](../../guides/ppl/#search-for-words) every kind of term.
