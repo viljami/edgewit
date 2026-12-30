@@ -11,10 +11,12 @@ pub use parse::parse;
 use super::{
     composite,
     decimal::Decimal,
+    plan::Plan,
     request::{Agg, AggKind},
 };
 use crate::{error::IndexError, painless::Definition, scripts::Shelf};
 use buckets::Row;
+use coming::Parent;
 
 /// One pipeline aggregation: what it computes and the `buckets_path` it reads, by variable name (`_value` for a
 /// single path).
@@ -38,10 +40,7 @@ pub enum Kind {
     SerialDiff {
         lag: usize,
     },
-    MovingAvg {
-        model: Model,
-        window: usize,
-    },
+    MovingAvg(averages::MovingAvg),
     MovingFn {
         script: Definition,
         window: usize,
@@ -70,14 +69,6 @@ pub enum Sibling {
     Percentiles { percents: Vec<f64>, keyed: bool },
 }
 
-/// A `moving_avg` model.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Model {
-    Simple,
-    Linear,
-    Ewma { alpha: f64 },
-}
-
 impl Kind {
     /// The type name as the request spells it.
     #[must_use]
@@ -86,7 +77,7 @@ impl Kind {
             Self::Derivative { .. } => "derivative",
             Self::CumulativeSum => "cumulative_sum",
             Self::SerialDiff { .. } => "serial_diff",
-            Self::MovingAvg { .. } => "moving_avg",
+            Self::MovingAvg(_) => "moving_avg",
             Self::MovingFn { .. } => "moving_fn",
             Self::BucketScript(_) => "bucket_script",
             Self::BucketSelector(_) => "bucket_selector",
@@ -102,6 +93,9 @@ impl Kind {
     }
 }
 
+/// Where a bucket that shows by key says its place, until the pipelines have run: a JSON object does not keep the order.
+pub(super) const PLACE: &str = " place";
+
 /// The pipeline `agg` is, if it is one.
 fn of(agg: &Agg) -> Option<&Pipeline> {
     match &agg.kind {
@@ -111,26 +105,26 @@ fn of(agg: &Agg) -> Option<&Pipeline> {
 }
 
 /// Whether a pipeline is among `aggs`, at any depth.
-fn has(aggs: &[Agg]) -> bool {
+pub(super) fn has(aggs: &[Agg]) -> bool {
     aggs.iter().any(|agg| of(agg).is_some() || has(&agg.subs))
 }
 
 /// Runs the pipelines of `aggs` on their results in `rendered`, the finished `aggregations` object. `scripts` are the stored
-/// ones, which a pipeline may name.
+/// ones, which a pipeline may name, and `plans` say how `aggs` show their values.
 ///
 /// # Errors
 ///
 /// OpenSearch's `search_phase_execution_exception` for a path that leads to no number, a script that fails, and a
 /// pipeline of buckets inside an aggregation with a single one.
 pub fn run(
-    aggs: &[Agg],
+    (aggs, plans): (&[Agg], &[Plan]),
     rendered: &mut Map<String, Value>,
     scripts: &Shelf,
 ) -> Result<(), IndexError> {
     if !has(aggs) {
         return Ok(());
     }
-    level(aggs, rendered, scripts)
+    level((aggs, plans), rendered, scripts)
         .and_then(|()| {
             aggs.iter().try_for_each(|agg| match of(agg) {
                 Some(pipeline) => beside(agg, pipeline, aggs, rendered),
@@ -142,12 +136,15 @@ pub fn run(
 
 /// Runs the pipelines inside each aggregation of `aggs`, but not those among `aggs`.
 fn level(
-    aggs: &[Agg],
+    (aggs, plans): (&[Agg], &[Plan]),
     rendered: &mut Map<String, Value>,
     scripts: &Shelf,
 ) -> Result<(), IndexError> {
-    for agg in aggs.iter().filter(|agg| !composite::is_chain(agg)) {
-        let subs = composite::subs_of(aggs, agg);
+    for (at, agg) in aggs.iter().enumerate() {
+        if composite::is_chain(agg) {
+            continue;
+        }
+        let (subs, plans_of_subs) = composite::planned_subs(aggs, plans, at);
         if !has(subs) {
             continue;
         }
@@ -155,7 +152,7 @@ fn level(
             continue;
         };
         if agg.kind.is_single() {
-            level(subs, shown, scripts)?;
+            level((subs, plans_of_subs), shown, scripts)?;
             for sub in subs {
                 if let Some(pipeline) = of(sub) {
                     beside(sub, pipeline, subs, shown)?;
@@ -163,13 +160,21 @@ fn level(
             }
             continue;
         }
+        let interval = shown.get("interval").and_then(Value::as_str);
+        let interval = interval.unwrap_or_default().to_owned();
+        let parent = Parent {
+            agg,
+            subs,
+            plan: plans.get(at),
+            interval: &interval,
+        };
         let Some(buckets) = shown.get_mut("buckets") else {
             continue;
         };
         let is_keyed = buckets.is_object();
         let mut rows = Row::all(buckets.take());
         for row in &mut rows {
-            level(subs, &mut row.bucket, scripts)?;
+            level((subs, plans_of_subs), &mut row.bucket, scripts)?;
         }
         for sub in subs {
             match of(sub) {
@@ -178,7 +183,7 @@ fn level(
                         beside(sub, pipeline, subs, &mut row.bucket)?;
                     }
                 }
-                Some(pipeline) => parent::run((sub, pipeline), scripts, (agg, subs), &mut rows)?,
+                Some(pipeline) => parent::run((sub, pipeline), scripts, parent, &mut rows)?,
                 None => {}
             }
         }
@@ -237,8 +242,10 @@ impl Pipeline {
 }
 
 mod arrange;
+mod averages;
 mod buckets;
 pub(super) mod class;
+mod coming;
 mod parent;
 mod parse;
 mod path;

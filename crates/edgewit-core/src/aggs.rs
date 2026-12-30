@@ -146,20 +146,20 @@ impl<'a> Reduction<'a> {
         charge.check("<reduce_aggs>")
     }
 
-    /// The `aggregations` object.
+    /// The `aggregations` object, and the plans that say how it shows its values.
     ///
     /// # Errors
     ///
     /// `too_many_buckets_exception` when the buckets pass `search.max_buckets`, `circuit_breaking_exception` when they
     /// pass the memory searches may use.
-    pub fn finish(self, charge: &Charge) -> Result<Map<String, Value>, IndexError> {
+    pub fn finish(self, charge: &Charge) -> Result<(Map<String, Value>, Vec<Plan>), IndexError> {
         let (mut plans, mut states) = (self.plans.unwrap_or_default(), self.states);
         let shown = weights::settle(self.aggs, &mut plans, &mut states);
         let aggs = shown.as_deref().unwrap_or(self.aggs);
         let mut rendered = render::render(aggs, &plans, states, charge)?;
         limit::check(aggs, &rendered)?;
         meta::add(aggs, &mut rendered);
-        Ok(rendered)
+        Ok((rendered, plans))
     }
 }
 

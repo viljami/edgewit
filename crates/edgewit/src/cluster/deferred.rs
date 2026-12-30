@@ -10,12 +10,14 @@ use edgewit_core::{
     aggs::{
         adjacency::Matrix,
         filters::Filters,
+        plan::{Plan, resolve},
         request::{Agg, AggKind},
         top_hits::{
             condition_dsl, has_deferred, in_order, keep_first, length, picked,
             scope::Scope as Bucket,
         },
     },
+    catalog::IndexMeta,
     engine::Engine,
     search::request,
 };
@@ -43,6 +45,25 @@ struct Scope<'a> {
     left: &'a Left,
 }
 
+/// The aggregations of a request with `top_hits`, and how they show their values.
+pub struct Waiting {
+    aggs: Vec<Agg>,
+    plans: Vec<Plan>,
+}
+
+impl Waiting {
+    /// `aggs`, if there are `top_hits` among them, over the index `first`.
+    #[must_use]
+    pub fn of(aggs: Option<Vec<Agg>>, first: Option<&IndexMeta>) -> Option<Self> {
+        let aggs = aggs.filter(|aggs| has_deferred(aggs))?;
+        let plans = first.and_then(|first| resolve(&aggs, &first.mappings, None).ok());
+        Some(Self {
+            plans: plans.unwrap_or_default(),
+            aggs,
+        })
+    }
+}
+
 /// Adds each `top_hits` of `aggs` to the `aggregations` of `body`, the reduced answer of `raw`, and runs the pipelines
 /// that waited for them.
 ///
@@ -52,10 +73,10 @@ struct Scope<'a> {
 pub async fn fill(
     nodes: Nodes<'_>,
     (index, raw, preference): (&str, &[u8], &Preference),
-    (aggs, left): (Option<Vec<Agg>>, &Left),
+    (waiting, left): (Option<Waiting>, &Left),
     body: &mut Value,
 ) -> Result<(), Response> {
-    let Some(aggs) = aggs.filter(|aggs| has_deferred(aggs)) else {
+    let Some(Waiting { aggs, plans }) = waiting else {
         return Ok(());
     };
     let raw: Value = serde_json::from_slice(raw).unwrap_or_else(|_| json!({}));
@@ -70,7 +91,7 @@ pub async fn fill(
         left,
     };
     level(scope, &Bucket::default(), &aggs, subs(&raw), rendered).await?;
-    edgewit_core::aggs::pipeline::run(&aggs, rendered, &nodes.1.shelf())
+    edgewit_core::aggs::pipeline::run((&aggs, &plans), rendered, &nodes.1.shelf())
         .map_err(|err| OpenSearchError::from(err).into())
 }
 

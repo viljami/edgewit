@@ -205,6 +205,7 @@ pub async fn answer(
     if is_named_last {
         parsed.names = Names::Plain;
     }
+    let waiting = super::deferred::Waiting::of(aggs, gathered.metas.values().next());
     let mut body = reduce(gathered, parsed).await?;
     super::collapse::expand(
         (cluster, engine, reader),
@@ -216,7 +217,7 @@ pub async fn answer(
     super::deferred::fill(
         (cluster, engine, reader),
         (index, raw, &preference),
-        (aggs, &left),
+        (waiting, &left),
         &mut body,
     )
     .await?;

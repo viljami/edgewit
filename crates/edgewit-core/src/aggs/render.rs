@@ -9,7 +9,7 @@ use super::{
     auto_dates::AutoDates,
     composite,
     histogram::{Frame, keys::Grid, limits::Span},
-    measure,
+    measure, pipeline,
     plan::Plan,
     request::{Agg, AggKind, Order},
     scripted,
@@ -318,6 +318,7 @@ fn listed(
 ) -> Result<Value, IndexError> {
     let mut list = Vec::new();
     let mut by_key = Map::new();
+    let has_pipelines = pipeline::has(&agg.subs);
     for (key, text, bucket) in entries {
         if stop::shown() {
             break;
@@ -334,10 +335,13 @@ fn listed(
         }
         out.insert("doc_count".into(), bucket.count.into());
         out.extend(render(&agg.subs, &plan.subs, bucket.subs, charge)?);
-        let shown = Value::Object(out);
+        let mut shown = Value::Object(out);
         breaker::grew(shown.as_object().map_or(0, breaker::bucket));
         charge.check(&agg.name)?;
         if keyed {
+            if has_pipelines {
+                shown[pipeline::PLACE] = by_key.len().into();
+            }
             by_key.insert(name, shown);
         } else {
             list.push(shown);

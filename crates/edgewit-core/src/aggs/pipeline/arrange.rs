@@ -166,6 +166,14 @@ fn check(agg: &Agg, aggs: &[Agg], parent: Option<&AggKind>, failures: &mut Vec<S
             }
         }
         _ => {
+            if let Kind::MovingAvg(asked) = &pipeline.kind
+                && let (true, Some(class)) = (asked.fits, asked.model.fixed())
+            {
+                failures.push(format!(
+                    "The [org.opensearch.search.aggregations.pipeline.{class}@0] model cannot be minimized for \
+                     aggregation [{name}]"
+                ));
+            }
             if let Some(AggKind::Histogram { frame, .. } | AggKind::DateHistogram { frame, .. }) =
                 parent
             {

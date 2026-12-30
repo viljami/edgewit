@@ -3,10 +3,16 @@
 
 use std::cmp::Ordering;
 
-use edgewit_painless::moving;
 use serde_json::Value;
 
-use super::{Kind, Model, Pipeline, buckets::Row, path::Path, with_meta};
+use super::{
+    Kind, Pipeline,
+    averages::Averages,
+    buckets::Row,
+    coming::{self, Parent},
+    path::Path,
+    with_meta,
+};
 use crate::{
     aggs::{
         composite,
@@ -24,13 +30,13 @@ use crate::{
 pub(super) fn run(
     (agg, pipeline): (&Agg, &Pipeline),
     scripts: &Shelf,
-    parent: (&Agg, &[Agg]),
+    parent: Parent<'_>,
     rows: &mut Vec<Row>,
 ) -> Result<(), IndexError> {
     let column = |path: &str, insert_zeros: bool| -> Result<Vec<Option<f64>>, IndexError> {
         let path = Path::read(path)?;
         rows.iter()
-            .map(|row| path.value(parent, &row.bucket, insert_zeros))
+            .map(|row| path.value((parent.agg, parent.subs), &row.bucket, insert_zeros))
             .collect()
     };
     let only = |insert_zeros| {
@@ -38,6 +44,7 @@ pub(super) fn run(
         column(path, insert_zeros)
     };
     let zeros = pipeline.insert_zeros;
+    let mut averages = Averages::default();
     let values = match &pipeline.kind {
         Kind::BucketSelector(script) => {
             let script = NumberScript::on(script, For::BucketSelector, scripts)?;
@@ -63,7 +70,7 @@ pub(super) fn run(
             return sort(
                 rows,
                 &columns,
-                (parent.0, descending, zeros),
+                (parent.agg, descending, zeros),
                 (*from, *size),
             );
         }
@@ -91,7 +98,11 @@ pub(super) fn run(
         Kind::CumulativeSum => cumulative_sum(&only(true)?),
         Kind::Derivative { .. } => derivative(&only(zeros)?),
         Kind::SerialDiff { lag } => serial_diff(&only(zeros)?, *lag),
-        Kind::MovingAvg { model, window } => moving_avg(&only(zeros)?, *model, *window),
+        Kind::MovingAvg(asked) => {
+            coming::check(rows.len(), asked.predict)?;
+            averages = asked.run(&only(zeros)?)?;
+            std::mem::take(&mut averages.before)
+        }
         Kind::Sibling(_) => return Ok(()),
     };
     let unit = match pipeline.kind {
@@ -112,11 +123,11 @@ pub(super) fn run(
         }
         last_key = key;
     }
-    Ok(())
+    coming::add((agg, pipeline), parent, &averages, rows)
 }
 
 /// A number for each bucket; `None` for a path that leads to nothing there.
-type Column = Vec<Option<f64>>;
+pub(super) type Column = Vec<Option<f64>>;
 
 /// The variables of a script in each of `count` buckets, by what `column` reads at the paths.
 fn vars(
@@ -160,22 +171,6 @@ fn serial_diff(values: &[Option<f64>], lag: usize) -> Column {
     let known = |at: usize| values[at].filter(|value| !value.is_nan());
     (0..values.len())
         .map(|at| Some(known(at)? - known(at.checked_sub(lag)?)?))
-        .collect()
-}
-
-fn moving_avg(values: &[Option<f64>], model: Model, window: usize) -> Column {
-    let mut seen: Vec<f64> = Vec::new();
-    values
-        .iter()
-        .map(|value| {
-            let value = value.filter(|value| !value.is_nan())?;
-            let average = (!seen.is_empty()).then(|| model.next(&seen));
-            seen.push(value);
-            if seen.len() > window {
-                seen.remove(0);
-            }
-            average
-        })
         .collect()
 }
 
@@ -290,16 +285,5 @@ fn compare(a: &Value, b: &Value) -> Ordering {
             orders.fold(Ordering::Equal, Ordering::then)
         }
         _ => composite::value_order(Some(a), Some(b)),
-    }
-}
-
-impl Model {
-    /// The model's average of `values`, oldest first, as OpenSearch's `MovAvgModel::next`.
-    fn next(self, values: &[f64]) -> f64 {
-        match self {
-            Self::Simple => moving::unweighted_avg(values),
-            Self::Linear => moving::linear_weighted_avg(values),
-            Self::Ewma { alpha } => moving::ewma(values, alpha),
-        }
     }
 }
