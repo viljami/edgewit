@@ -6,7 +6,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Mask, Masked, People, Restriction, hidden_ssn, ids, owner, people};
-use crate::{error::IndexError, json_tree, search::query};
+use crate::{error::IndexError, json_tree, mapping::Mappings, search::query};
 
 /// Fails on the document of `spock` alone.
 const FAILS_ON_SPOCK: &str =
@@ -78,6 +78,10 @@ fn scripted(result: &str) -> String {
 #[case::sort(json!({"sort": {"_script": {"type": "number", "script": scripted("1")}}}))]
 #[case::field(json!({"script_fields": {"a": {"script": scripted("1")}}}))]
 #[case::aggregation(json!({"aggs": {"a": {"filter": {"script": {"script": scripted("true")}}}}}))]
+#[case::derived(json!({
+    "derived": {"a": {"type": "keyword", "script": format!("{FAILS_ON_SPOCK}; emit('x')").replace("return ;", "")}},
+    "query": {"bool": {"should": [{"term": {"a": "x"}}, {"match_all": {}}]}},
+}))]
 fn a_script_never_runs_on_a_hidden_document(people: People, #[case] body: Value) {
     let everybody = people.try_search_in("people", &body, Restriction::default());
     let restricted = people.search(&body, only_kirk());
@@ -119,7 +123,25 @@ fn a_script_does_not_see_a_hidden_field(
     assert_eq!(root(&error.unwrap_err()), reason);
 }
 
+/// A derived field is hidden as any other, and its script does not see the fields that are.
 #[rstest]
+fn a_derived_field_tells_nothing_of_a_hidden_one(people: People) {
+    let own = json!({"derived": {"a": {
+        "type": "keyword", "script": "if (doc.containsKey('ssn')) { emit('seen') } emit('' + params._source.ssn)",
+    }}, "fields": ["a"], "size": 1});
+    let hidden = Restriction::new(vec![], &[vec!["~ssn".to_owned(), "~a".to_owned()]]);
+
+    let found = people.search(&own, hidden_ssn());
+    let mapped = json!({"derived": {"a": {"type": "long"}, "b": {"type": "long"}}});
+    let mapped = Mappings::parse(&mapped).unwrap();
+
+    assert_eq!(found.hits[0]["fields"]["a"], json!(["null"]));
+    let shown = hidden.fields.unwrap().mappings(&mapped).derived;
+    assert_eq!(shown.into_keys().collect::<Vec<_>>(), ["b"]);
+}
+
+#[rstest]
+#[case::derived(json!({"derived": {"a": {"type": "long", "script": "emit(1)"}}, "query": {"term": {"a": 1}}}))]
 #[case::filter(json!({"query": {"script": {"script": "true"}}}))]
 #[case::sort(json!({"sort": {"_script": {"type": "number", "script": "1"}}}))]
 #[case::field(json!({"script_fields": {"a": {"script": "1"}}}))]

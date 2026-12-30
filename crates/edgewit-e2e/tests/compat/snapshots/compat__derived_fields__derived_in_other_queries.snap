@@ -1,0 +1,34 @@
+---
+source: crates/edgewit-e2e/tests/compat/derived_fields.rs
+expression: found
+---
+{"query":{"bool":{"filter":[{"range":{"n":{"gt":1}}}],"must":[{"term":{"method":"GET"}}],"must_not":[{"term":{"big":false}}]}}}
+  200 {"hits":[["3",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"bool":{"should":[{"term":{"method":"GET"}},{"match":{"path":"a b"}}]}}}
+  200 {"hits":[["3",{"_score":3.0}],["1",{"_score":2.0}],["2",{"_score":1.0}]],"max_score":3.0,"total":3}
+{"query":{"bool":{"must":[{"match":{"method":"GET"}},{"range":{"size":{"gt":50}}}]}}}
+  200 {"hits":[["1",{"_score":2.0}]],"max_score":2.0,"total":1}
+{"query":{"constant_score":{"boost":3,"filter":{"term":{"method":"GET"}}}}}
+  200 {"hits":[["1",{"_score":3.0}],["3",{"_score":3.0}]],"max_score":3.0,"total":2}
+{"query":{"dis_max":{"queries":[{"term":{"method":"GET"}},{"term":{"n":2}}],"tie_breaker":0.5}}}
+  200 {"hits":[["1",{"_score":1.0}],["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":3}
+{"query":{"boosting":{"negative":{"term":{"size":120}},"negative_boost":0.5,"positive":{"term":{"method":"GET"}}}}}
+  200 {"hits":[["3",{"_score":1.0}],["1",{"_score":0.5}]],"max_score":1.0,"total":2}
+{"query":{"function_score":{"functions":[{"filter":{"term":{"ip":"10.0.0.1"}},"weight":5}],"query":{"term":{"method":"GET"}}}}}
+  200 {"hits":[["1",{"_score":5.0}],["3",{"_score":1.0}]],"max_score":5.0,"total":2}
+{"query":{"query_string":{"query":"method:GET"}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"query_string":{"query":"method:GET OR size:7"}}}
+  200 {"hits":[["1",{"_score":1.0}],["2",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":3}
+{"query":{"query_string":{"query":"size:>50"}}}
+  200 {"hits":[["1",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"query_string":{"query":"path:\"a b\""}}}
+  200 {"hits":[["3",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"simple_query_string":{"fields":["method"],"query":"GET"}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"multi_match":{"fields":["met*","n"],"lenient":true,"query":"GET"}}}
+  200 {"hits":[["1",{"_score":1.0}],["3",{"_score":1.0}]],"max_score":1.0,"total":2}
+{"query":{"multi_match":{"fields":["path"],"query":"a b","type":"phrase"}}}
+  200 {"hits":[["3",{"_score":1.0}]],"max_score":1.0,"total":1}
+{"query":{"multi_match":{"query":"GET"}}}
+  500 {"error":{"caused_by":{"reason":"Cannot create IndexableField to execute queries on object derived field","type":"exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"Cannot create IndexableField to execute queries on object derived field","type":"exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":500}

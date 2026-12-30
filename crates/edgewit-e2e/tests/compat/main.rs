@@ -93,6 +93,7 @@ mod definition_scripts;
 mod delete;
 mod delete_by_query;
 mod deployments;
+mod derived_fields;
 mod detectors;
 mod did_you_mean;
 mod distance_feature;

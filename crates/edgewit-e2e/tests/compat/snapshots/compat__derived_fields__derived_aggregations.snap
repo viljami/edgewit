@@ -1,0 +1,64 @@
+---
+source: crates/edgewit-e2e/tests/compat/derived_fields.rs
+expression: answers(bodies.to_vec()).await
+---
+{"aggs":{"a":{"terms":{"field":"many"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":4,"key":"a"},{"doc_count":4,"key":"b"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"method","missing":"none"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":2,"key":"GET"},{"doc_count":1,"key":"POST"},{"doc_count":1,"key":"none"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"method","include":"G.*"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":2,"key":"GET"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"size"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":7.0},{"doc_count":1,"key":33.0},{"doc_count":1,"key":120.0}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"big"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":2,"key":0.0,"key_as_string":"false"},{"doc_count":2,"key":1.0,"key_as_string":"true"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"day"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":1704067200000.0,"key_as_string":"2024-01-01T00:00:00.000Z"},{"doc_count":1,"key":1706745600000.0,"key_as_string":"2024-02-01T00:00:00.000Z"},{"doc_count":1,"key":1709251200000.0,"key_as_string":"2024-03-01T00:00:00.000Z"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"ip"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":"10.0.0.1"},{"doc_count":1,"key":"10.0.0.2"},{"doc_count":1,"key":"10.0.1.3"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"tenth"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":0.10000000149011612},{"doc_count":1,"key":0.20000000298023224},{"doc_count":1,"key":0.30000001192092896},{"doc_count":1,"key":0.4000000059604645}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"terms":{"field":"o2.b.c"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":"x1"},{"doc_count":1,"key":"x2"},{"doc_count":1,"key":"x3"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"rare_terms":{"field":"method"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":"POST"}]}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"multi_terms":{"terms":[{"field":"method"},{"field":"size"}]}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":["GET",33.0],"key_as_string":"GET|33.0"},{"doc_count":1,"key":["GET",120.0],"key_as_string":"GET|120.0"},{"doc_count":1,"key":["POST",7.0],"key_as_string":"POST|7.0"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"composite":{"sources":[{"a":{"terms":{"field":"method"}}}]}}},"size":0}
+  200 {"aggregations":{"a":{"after_key":{"a":"POST"},"buckets":[{"doc_count":2,"key":{"a":"GET"}},{"doc_count":1,"key":{"a":"POST"}}]}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"histogram":{"field":"size","interval":50}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":2,"key":0.0},{"doc_count":0,"key":50.0},{"doc_count":1,"key":100.0}]}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"date_histogram":{"calendar_interval":"month","field":"day"}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":1704067200000,"key_as_string":"2024-01-01T00:00:00.000Z"},{"doc_count":1,"key":1706745600000,"key_as_string":"2024-02-01T00:00:00.000Z"},{"doc_count":1,"key":1709251200000,"key_as_string":"2024-03-01T00:00:00.000Z"}]}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"range":{"field":"size","ranges":[{"to":33}]}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":1,"key":"*-33.0","to":33.0}]}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"ip_range":{"field":"ip","ranges":[{"mask":"10.0.0.0/24"}]}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":2,"from":"10.0.0.0","key":"10.0.0.0/24","to":"10.0.1.0"}]}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"date_range":{"field":"day","ranges":[{"from":"2024-02-01"}]}}},"size":0}
+  200 {"aggregations":{"a":{"buckets":[{"doc_count":2,"from":1706745600000.0,"from_as_string":"2024-02-01T00:00:00.000Z","key":"2024-02-01T00:00:00.000Z-*"}]}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"missing":{"field":"method"}}},"size":0}
+  200 {"aggregations":{"a":{"doc_count":1}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"filter":{"term":{"method":"GET"}}}},"size":0}
+  200 {"aggregations":{"a":{"doc_count":2}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"stats":{"field":"size"}}},"size":0}
+  200 {"aggregations":{"a":{"avg":53.333333333333336,"count":3,"max":120.0,"min":7.0,"sum":160.0}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"max":{"field":"day"}}},"size":0}
+  200 {"aggregations":{"a":{"value":1709251200000.0,"value_as_string":"2024-03-01T00:00:00.000Z"}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"cardinality":{"field":"many"}}},"size":0}
+  200 {"aggregations":{"a":{"value":2}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"value_count":{"field":"many"}}},"size":0}
+  200 {"aggregations":{"a":{"value":12}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"percentiles":{"field":"size"}}},"size":0}
+  200 {"aggregations":{"a":{"values":{"1.0":7.0,"25.0":7.0,"5.0":7.0,"50.0":33.0,"75.0":120.0,"95.0":120.0,"99.0":120.0}}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"weighted_avg":{"value":{"field":"size"},"weight":{"field":"half"}}}},"size":0}
+  200 {"aggregations":{"a":{"value":38.833333333333336}},"hits":[],"max_score":null,"total":4}
+{"aggs":{"a":{"max":{"field":"method"}}},"size":0}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"Script yielding [unknown type] is not supported for aggregation [max]","type":"illegal_argument_exception"},"reason":"Script yielding [unknown type] is not supported for aggregation [max]","type":"illegal_argument_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"Script yielding [unknown type] is not supported for aggregation [max]","type":"illegal_argument_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"aggs":{"a":{"terms":{"field":"path"}}},"size":0}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [path] in order to load field data by uninverting the inverted index. Note that this can use significant memory.","type":"illegal_argument_exception"},"reason":"Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [path] in order to load field data by uninverting the inverted index. Note that this can use significant memory.","type":"illegal_argument_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"Text fields are not optimised for operations that require per-document field data like aggregations and sorting, so these operations are disabled by default. Please use a keyword field instead. Alternatively, set fielddata=true on [path] in order to load field data by uninverting the inverted index. Note that this can use significant memory.","type":"illegal_argument_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"aggs":{"a":{"geo_bounds":{"field":"place"}}},"size":0}
+  500 {"error":{"caused_by":{"reason":"value source of type [geopoint] is not supported by scripts","type":"aggregation_execution_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"value source of type [geopoint] is not supported by scripts","type":"aggregation_execution_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":500}
+{"aggs":{"a":{"significant_terms":{"field":"method"}}},"size":0}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"SignificantText aggregation requires fields to be searchable, but [method] is not","type":"illegal_argument_exception"},"reason":"SignificantText aggregation requires fields to be searchable, but [method] is not","type":"illegal_argument_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"SignificantText aggregation requires fields to be searchable, but [method] is not","type":"illegal_argument_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+{"aggs":{"a":{"significant_text":{"field":"path"}}},"size":0}
+  400 {"error":{"caused_by":{"caused_by":{"reason":"Field [path] has no analyzer, but SignificantText requires an analyzed field","type":"illegal_argument_exception"},"reason":"Field [path] has no analyzer, but SignificantText requires an analyzed field","type":"illegal_argument_exception"},"failed_shards":[{"index":"INDEX","node":"NODE","reason":{"reason":"Field [path] has no analyzer, but SignificantText requires an analyzed field","type":"illegal_argument_exception"},"shard":0}],"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}

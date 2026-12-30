@@ -52,10 +52,6 @@ fn a_body_is_read_as_listed(#[case] list: &str) {
     r#"{"track_total_hits": -2}"#,
     "[track_total_hits] parameter must be positive or equals to -1, got -2"
 )]
-#[case::derived(
-    r#"{"derived": {"a": {"type": "long"}}}"#,
-    "[derived] is not supported by Edgewit"
-)]
 #[case::verbose(
     r#"{"verbose_pipeline": true}"#,
     "Unknown key for a VALUE_BOOLEAN in [verbose_pipeline]."

@@ -94,7 +94,7 @@ fn a_script_that_edgewit_does_not_run_is_refused() {
 #[case::for_another("ctx.a = 1", Some("painless_test"), Some("compile error"))]
 #[case::not_run_here(
     "1",
-    Some("derived_field"),
+    Some("context_aware_grouping"),
     Some("failed to parse/compile stored script [s]")
 )]
 fn a_painless_script_is_read_for_its_context(

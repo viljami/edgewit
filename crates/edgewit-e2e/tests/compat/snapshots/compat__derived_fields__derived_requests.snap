@@ -1,0 +1,38 @@
+---
+source: crates/edgewit-e2e/tests/compat/derived_fields.rs
+expression: "shown.replace(&index, \"INDEX\")"
+---
+GET _mapping/field/a,size 
+  200 {"INDEX":{"mappings":{"a":{"full_name":"a","mapping":{"a":{"format":"yyyy","script":{"lang":"painless","source":"emit(1L)"},"type":"date"}}},"size":{"full_name":"size","mapping":{"size":{"script":{"lang":"painless","source":"if (params._source.line != null) { String[] w = params._source.line.splitOnToken(' '); emit(Long.parseLong(w[4])); }"},"type":"long"}}}}},"error":null}
+GET _mapping/field/a?include_defaults=true 
+  200 {"INDEX":{"mappings":{"a":{"full_name":"a","mapping":{"a":{"format":"yyyy","ignore_malformed":false,"prefilter_field":"","properties":{},"script":{"lang":"painless","source":"emit(1L)"},"type":"date"}}}}},"error":null}
+GET _field_caps?fields=a,size,n 
+  200 {"error":null,"fields":{"a":{"derived":{"aggregatable":true,"searchable":false,"type":"derived"}},"n":{"integer":{"aggregatable":true,"searchable":true,"type":"integer"}},"size":{"derived":{"aggregatable":true,"searchable":false,"type":"derived"}}},"indices":["INDEX"]}
+PUT _doc/1 {"a":"zz"}
+  400 {"error":{"caused_by":{"reason":"should not be invoked","type":"unsupported_operation_exception"},"reason":"failed to parse field [a] of type [derived] in document with id '1'. Preview of field's value: 'zz'","type":"mapper_parsing_exception"},"status":400}
+PUT _doc/1 {"a":{"b":1}}
+  400 {"error":{"caused_by":{"reason":"should not be invoked","type":"unsupported_operation_exception"},"reason":"failed to parse field [a] of type [derived] in document with id '1'. Preview of field's value: '{b=1}'","type":"mapper_parsing_exception"},"status":400}
+PUT _doc/1 {"a.b":1}
+  400 {"error":{"reason":"Could not dynamically add mapping for field [a.b]. Existing mapping for [a] must be of type object but found [derived].","type":"mapper_parsing_exception"},"status":400}
+PUT _doc/1 {"to":"x"}
+  400 {"error":{"caused_by":{"reason":"should not be invoked","type":"unsupported_operation_exception"},"reason":"failed to parse field [a] of type [derived] in document with id '1'. Preview of field's value: 'x'","type":"mapper_parsing_exception"},"status":400}
+PUT _doc/1?refresh=true {"a":[],"n":1}
+  201 {"_id":"1","_index":"INDEX","_version":1,"error":null,"forced_refresh":true,"result":"created"}
+POST _validate/query?explain=true {"query":{"term":{"method":"GET"}}}
+  200 {"error":null,"explanations":[{"explanation":"DerivedFieldQuery (Query: [ ConstantScore(method:GET)])","index":"INDEX","valid":true}],"valid":true}
+POST _explain/1 {"query":{"term":{"many":{"boost":2,"value":"a"}}}}
+  200 {"_id":"1","_index":"INDEX","error":null,"explanation":{"description":"DerivedFieldQuery (Query: [ ConstantScore(many:a)])^2.0","details":[],"value":2.0},"matched":true}
+POST _count {"query":{"term":{"many":"a"}}}
+  200 {"count":1,"error":null}
+POST _count {"derived":{},"query":{"term":{"many":"a"}}}
+  400 {"error":{"col":2,"line":1,"reason":"request does not support [derived]","type":"parsing_exception"},"status":400}
+PUT _settings {"index.query.derived_field.enabled":"zz"}
+  400 {"error":{"reason":"Failed to parse value [zz] as only [true] or [false] are allowed.","type":"illegal_argument_exception"},"status":400}
+PUT _settings {"index.query.derived_field.enabled":false}
+  200 {"acknowledged":true,"error":null}
+POST _search?filter_path=hits.total {"query":{"term":{"many":"a"}}}
+  200 {"error":null,"hits":{"total":{"relation":"eq","value":0}}}
+POST _search {"sort":["many"]}
+  400 {"error":{"caused_by":{"index":"INDEX","reason":"No mapping found for [many] in order to sort on","type":"query_shard_exception"},"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":400}
+POST _search {"derived":{"a":{"script":"emit(1)","type":"long"}}}
+  500 {"error":{"caused_by":{"reason":"[derived field] queries cannot be executed when 'index.query.derived_field.enabled' or 'search.derived_field.enabled' is set to false.","type":"exception"},"grouped":true,"phase":"query","reason":"all shards failed","type":"search_phase_execution_exception"},"status":500}
