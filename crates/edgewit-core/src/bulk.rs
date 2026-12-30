@@ -65,7 +65,7 @@ impl Action {
 pub enum Payload {
     /// The source line of `index` or `create`, as sent.
     Source(String),
-    Update(UpdateRequest),
+    Update(Box<UpdateRequest>),
     /// The source line of `index` or `create` was not valid UTF-8; the byte is its first invalid one. OpenSearch refuses
     /// such a source per item, so the operation fails to parse on its own without failing the whole `_bulk` request.
     NotUtf8(u8),
@@ -145,6 +145,9 @@ pub fn execute(
             items.push(item(&operation, id, 0, Err(error)));
             continue;
         }
+        if let Payload::Update(request) = &mut operation.payload {
+            request.find_script(engine.scripts())?;
+        }
         if let Ok(target) = target
             && let Err(error) = map_dynamic(engine, target, &id, &operation)
         {
@@ -160,11 +163,20 @@ pub fn execute(
         match routed {
             Ok((meta, shard, takes_all)) => {
                 let copies = meta.settings.copies();
+                let position = items.len();
+                let batch = batches
+                    .entry((operation.index.clone(), shard.number()))
+                    .or_insert_with(|| Batch {
+                        meta: Arc::clone(&meta),
+                        shard: Arc::clone(&shard),
+                        ops: Vec::new(),
+                    });
                 let payload = std::mem::replace(&mut operation.payload, Payload::None);
                 let seen = match &payload {
                     Payload::Update(request) => Seen::by(request),
                     _ => None,
                 };
+                let again = scripted::Again::of(&payload, &operation, seen.as_ref());
                 let decide = decider(
                     (Arc::clone(&meta), takes_all),
                     (id.clone(), operation.routing.clone()),
@@ -175,25 +187,15 @@ pub fn execute(
                 let decide = operation
                     .if_match
                     .guard(&meta, &id, shard.primary_term(), decide);
-                batches
-                    .entry((operation.index.clone(), shard.number()))
-                    .or_insert_with(|| Batch {
-                        meta,
-                        shard,
-                        ops: Vec::new(),
-                    })
-                    .ops
-                    .push((
-                        items.len(),
-                        Write {
-                            id: id.clone(),
-                            decide,
-                            generated: operation.id.is_none(),
-                            routing: operation.routing.clone(),
-                            keeps_routing: operation.action == Action::Update,
-                            reads: operation.action == Action::Update,
-                        },
-                    ));
+                let write = Write {
+                    id: id.clone(),
+                    decide,
+                    generated: operation.id.is_none(),
+                    routing: operation.routing.clone(),
+                    keeps_routing: operation.action == Action::Update,
+                    reads: operation.action == Action::Update,
+                };
+                batch.ops.push((position, Step { write, again }));
                 // Filled in once the batch has run.
                 items.push(Item {
                     seen: seen.clone(),
@@ -230,14 +232,17 @@ fn write(
     items: &mut [Item],
 ) -> Result<(), IndexError> {
     for Batch { meta, shard, ops } in batches {
-        let (positions, ops): (Vec<usize>, Vec<Write<'static>>) = ops.into_iter().unzip();
+        let (positions, ops): (Vec<usize>, Vec<Step>) = ops.into_iter().unzip();
         if let Err(error) = ready(&meta, &shard) {
             for position in positions {
                 items[position].result = Err(error.clone());
             }
             continue;
         }
-        for (position, result) in positions.into_iter().zip(shard.write_all(ops)) {
+        for (position, result) in positions
+            .into_iter()
+            .zip(scripted::write(engine, &meta, &shard, ops))
+        {
             items[position].result =
                 result.map_err(|error| moved_away(engine, &meta, &shard, error));
         }
@@ -290,6 +295,10 @@ fn map_dynamic(
             .into_iter()
             .collect(),
         Payload::Update(request) => {
+            // What a script leaves is known once it has run.
+            if request.script.is_some() {
+                return Ok(());
+            }
             routed = Routed::Part;
             request.doc.iter().chain(&request.upsert).cloned().collect()
         }
@@ -307,7 +316,7 @@ fn map_dynamic(
 struct Batch {
     meta: Arc<IndexMeta>,
     shard: Arc<Shard>,
-    ops: Vec<(usize, Write<'static>)>,
+    ops: Vec<(usize, Step)>,
 }
 
 /// The index an operation writes to. A name no index can have is reported as OpenSearch reports it, in place of
@@ -442,8 +451,10 @@ pub fn source_line(source: &str) -> String {
 
 mod line;
 mod parser;
+mod scripted;
 mod target;
 
+use scripted::Step;
 use target::Target;
 
 #[cfg(test)]

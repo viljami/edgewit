@@ -6,6 +6,7 @@ use crate::json_tree::Pos;
 pub use java::{is_of_opensearch, java_name};
 pub use kind::ErrorKind;
 pub use resource::ResourceType;
+pub use thrown::Thrown;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexError {
@@ -480,5 +481,6 @@ mod kind;
 mod place;
 mod resource;
 mod search;
+mod thrown;
 #[cfg(test)]
 pub mod told;

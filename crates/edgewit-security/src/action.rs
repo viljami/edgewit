@@ -245,7 +245,7 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_render", "template", ..] => cluster(&["indices:data/read/search/template/render"]),
         ["_script_language"] => cluster(&["cluster:admin/script_language/get"]),
         ["_script_context"] => cluster(&["cluster:admin/script_context/get"]),
-        ["_scripts", ..] => cluster(&[storage::scripts(method)]),
+        ["_scripts", rest @ ..] => cluster(&[storage::scripts(method, rest)]),
         [
             "_search",
             kind @ ("pipeline" | "scroll" | "point_in_time"),

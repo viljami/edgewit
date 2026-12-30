@@ -6,6 +6,7 @@ use edgewit_core::{
     error::{ErrorKind, IndexError},
     if_version::IfVersion,
     json_tree::{self, Node},
+    painless::{self, Definition},
     reindex::{Request, Routing},
     search, suggest,
 };
@@ -22,6 +23,16 @@ pub(super) enum Copy {
     Local(Box<Request>),
     /// Another cluster (ADR 0136).
     Remote(Box<remote::Request>),
+}
+
+impl Copy {
+    /// The script that changes each document on its way.
+    pub(super) fn script(&mut self) -> Option<&mut Definition> {
+        match self {
+            Self::Local(request) => request.script.as_mut(),
+            Self::Remote(request) => request.script.as_mut(),
+        }
+    }
 }
 
 /// The request from the URL parameters and the body.
@@ -42,10 +53,11 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
             "dest" => dest = value.as_object(),
             "max_docs" | "size" => max_docs = Some(value.clone()),
             "conflicts" => proceed = conflicts(value)?,
-            "script" => return Err(no_scripts()),
+            "script" => {}
             other => return Err(unknown_part(text, other)),
         }
     }
+    let script = script(text)?;
     let source = source.cloned().unwrap_or_default();
     let dest = dest.cloned().unwrap_or_default();
     let remote = source.get("remote").map(remote).transpose()?;
@@ -93,6 +105,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
             pipeline,
             routing,
             versions,
+            script,
         })));
     }
     Ok(Copy::Local(Box::new(Request {
@@ -106,6 +119,7 @@ pub(super) fn parse(query: &[(String, String)], body: &[u8]) -> Result<Copy, Ope
         pipeline,
         routing,
         versions,
+        script,
         whole: false,
     })))
 }
@@ -347,10 +361,27 @@ fn number(value: &Value) -> Result<i64, OpenSearchError> {
     })
 }
 
-fn no_scripts() -> OpenSearchError {
-    OpenSearchError::illegal_argument(
-        "[script] is not supported by Edgewit: there is no scripting language",
-    )
+/// The `script` of the request `body`, which has to be an object here.
+fn script(body: &[u8]) -> Result<Option<Definition>, OpenSearchError> {
+    let tree = search::request::body(body)?;
+    let mut fields = tree
+        .as_ref()
+        .and_then(Node::fields)
+        .unwrap_or_default()
+        .iter();
+    let Some(field) = fields.rfind(|field| field.name == "script") else {
+        return Ok(None);
+    };
+    if field.value.fields().is_none() {
+        let token = field.value.token();
+        let what = format!("script doesn't support values of type: {token}");
+        return Err(IndexError::x_content(field.value.pos, "reindex", &what, None).into());
+    }
+    let script = painless::read(&field.value).map_err(|why| {
+        let what = "failed to parse field [script]";
+        IndexError::x_content(why.at, "reindex", what, Some(*why.error))
+    })?;
+    Ok(Some(script))
 }
 
 /// OpenSearch's error for the part `name` of the request `body`.

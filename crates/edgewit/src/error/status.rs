@@ -18,9 +18,7 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::RepositoryMissingException
         | ErrorKind::SnapshotMissingException
         | ErrorKind::SearchContextMissingException => StatusCode::NOT_FOUND,
-        ErrorKind::RemoteStatusException(status) => {
-            StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
-        }
+        ErrorKind::RemoteStatusException(status) => of_remote(status),
         ErrorKind::IoException
         | ErrorKind::NoSuchFileException
         | ErrorKind::ResponseException
@@ -52,7 +50,8 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
         | ErrorKind::MapperException
         | ErrorKind::PatternParse
         | ErrorKind::KeyParse
-        | ErrorKind::FindMatch => StatusCode::INTERNAL_SERVER_ERROR,
+        | ErrorKind::FindMatch
+        | ErrorKind::Thrown(_) => StatusCode::INTERNAL_SERVER_ERROR,
         ErrorKind::InvalidIndexNameException
         | ErrorKind::ResourceAlreadyExistsException
         | ErrorKind::IndexClosedException
@@ -108,6 +107,10 @@ pub(super) fn of(error: &IndexError) -> StatusCode {
             StatusCode::SERVICE_UNAVAILABLE
         }
     }
+}
+
+fn of_remote(status: u16) -> StatusCode {
+    StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 /// The status of a block, the first part of its description, as OpenSearch reports it.

@@ -18,10 +18,12 @@ pub(super) fn action(method: &str, segments: &[&str]) -> Access {
 }
 
 /// A request on the stored scripts.
-pub(super) fn scripts(method: &str) -> &'static str {
-    match method {
-        "GET" | "HEAD" => "cluster:admin/script/get",
-        "DELETE" => "cluster:admin/script/delete",
+pub(super) fn scripts(method: &str, path: &[&str]) -> &'static str {
+    match (path, method) {
+        (["painless", "_execute"], _) => "cluster:admin/scripts/painless/execute",
+        (["painless", "_context"], _) => "cluster:admin/scripts/painless/context",
+        (_, "GET" | "HEAD") => "cluster:admin/script/get",
+        (_, "DELETE") => "cluster:admin/script/delete",
         _ => "cluster:admin/script/put",
     }
 }

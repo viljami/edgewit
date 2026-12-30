@@ -442,11 +442,17 @@ pub(crate) fn render_item(item: Item, refresh: Refresh) -> Value {
                 "_shards".into(),
                 json!({"total": item.copies, "successful": successful, "failed": 0}),
             );
-            fields.insert("_seq_no".into(), written.seq_no.into());
-            fields.insert("_primary_term".into(), written.primary_term.into());
-            if refresh == Refresh::Yes && written.outcome != Outcome::Noop {
+            if refresh == Refresh::Yes {
                 fields.insert("forced_refresh".into(), true.into());
             }
+            if written.is_of_nothing() {
+                fields.insert("_version".into(), (-1).into());
+                fields.insert("get".into(), json!({"found": false}));
+                fields.insert("status".into(), StatusCode::OK.as_u16().into());
+                return entry(item.action, fields);
+            }
+            fields.insert("_seq_no".into(), written.seq_no.into());
+            fields.insert("_primary_term".into(), written.primary_term.into());
             if let Some(seen) = &item.seen {
                 fields.insert("get".into(), seen.get(&written));
             }
@@ -463,8 +469,12 @@ pub(crate) fn render_item(item: Item, refresh: Refresh) -> Value {
         }
     };
     fields.insert("status".into(), status.as_u16().into());
+    entry(item.action, fields)
+}
+
+fn entry(action: bulk::Action, fields: Map<String, Value>) -> Value {
     let mut entry = Map::new();
-    entry.insert(item.action.as_str().into(), Value::Object(fields));
+    entry.insert(action.as_str().into(), Value::Object(fields));
     Value::Object(entry)
 }
 

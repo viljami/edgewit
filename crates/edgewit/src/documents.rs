@@ -318,6 +318,18 @@ pub(crate) fn dropped(index: &str, id: &str) -> Value {
     })
 }
 
+/// OpenSearch's answer to an update that found no document, and whose script made none.
+pub(crate) fn nothing(index: &str, id: &str) -> Value {
+    json!({
+        "_index": index,
+        "_id": id,
+        "_version": -1,
+        "result": "noop",
+        "_shards": {"total": 0, "successful": 0, "failed": 0},
+        "get": {"found": false},
+    })
+}
+
 /// OpenSearch's answer to a write: 201 with `Location` when created, 404 for a delete that found nothing, else 200;
 /// with `get`, the written document as `_update` returns it when asked for its `_source`. The document is named by its id
 /// and its custom `routing`, which a `Location` has too.

@@ -15,8 +15,9 @@ use edgewit_core::{
     error::IndexError,
     if_match::IfMatch,
     if_version::IfVersion,
+    painless::Definition,
     progress::Progress,
-    reindex::{Applied, Reindexed, Routing},
+    reindex::{Applied, Origin, Reindexed, Routing, scripted},
 };
 use serde_json::{Map, Value};
 use tokio::runtime::Handle;
@@ -81,6 +82,8 @@ pub struct Request {
     pub routing: Routing,
     /// `dest.version_type`: who counts the versions of the copies.
     pub versions: IfVersion,
+    /// What changes each document on its way (ADR 0486).
+    pub script: Option<Definition>,
 }
 
 /// As OpenSearch describes the task: with the user, without the password and without the headers.
@@ -239,6 +242,8 @@ fn pages(
             .into_iter()
             .map(|hit| hit.operation(request))
             .collect::<Result<_, _>>()?;
+        let (operations, noops) = scripted(request.script.as_ref(), operations)?;
+        copied.done.noops += noops;
         let going = copied.done.add_batch(write(operations)?, request.proceed);
         progress.set(copied.done.status());
         if !going || left == 0 {
@@ -251,14 +256,19 @@ fn pages(
 
 impl scroll::Hit {
     /// The write that copies this document.
-    fn operation(self, request: &Request) -> Result<Operation, IndexError> {
+    fn operation(self, request: &Request) -> Result<(Origin, Operation), IndexError> {
         let Some(source) = self.source else {
             return Err(IndexError::illegal_argument(format!(
                 "[{}][{}] didn't store _source",
                 self.index, self.id
             )));
         };
-        Ok(Operation {
+        let origin = Origin {
+            index: self.index,
+            routing: self.routing.clone(),
+            version: self.version,
+        };
+        let operation = Operation {
             action: if request.create {
                 Action::Create
             } else {
@@ -270,7 +280,8 @@ impl scroll::Hit {
             payload: Payload::Source(source.get().to_owned()),
             pipeline: request.pipeline.clone(),
             if_match: IfMatch::at(request.versions.of(self.version.unwrap_or_default())),
-        })
+        };
+        Ok((origin, operation))
     }
 }
 

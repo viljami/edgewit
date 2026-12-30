@@ -1,5 +1,5 @@
 //! `POST /{index}/_update_by_query`: writes every document a query matches again with its current source, so it is
-//! indexed with the index's mappings as they are now, after its ingest pipelines. Scripts are refused: Edgewit has no scripting language.
+//! indexed with the index's mappings as they are now, after a `script` changed it (ADR 0486) and after its ingest pipelines.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-by-query/>
 
 use axum::{
@@ -20,7 +20,7 @@ use crate::{
 ///
 /// # Errors
 ///
-/// 400 for a bad parameter or body (a script included), 404 for a missing index, 409 when a document was gone by
+/// 400 for a bad parameter or body, or a script that fails, 404 for a missing index, 409 when a document was gone by
 /// the time it was written and `conflicts` is not `proceed`, 503 during recovery.
 #[utoipa::path(
     post,

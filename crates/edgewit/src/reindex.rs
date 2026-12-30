@@ -1,7 +1,7 @@
 //! `POST /_reindex`: copies the documents a query matches from one index expression into another index. Each node
 //! copies its own primaries; a single node writes through `_bulk`, a cluster node through the cluster's `_bulk`.
-//! With `source.remote`, one node reads the documents from another cluster ([`remote`], ADR 0136). Scripts are
-//! refused. It runs as a task, in the background with `wait_for_completion=false` (ADR 0041).
+//! With `source.remote`, one node reads the documents from another cluster ([`remote`], ADR 0136). A `script` may change
+//! each document on its way (ADR 0486). It runs as a task, in the background with `wait_for_completion=false` (ADR 0041).
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/reindex/>
 
 pub mod remote;
@@ -31,6 +31,7 @@ use crate::{
     cluster::take::{self, Take},
     delete_by_query::{CANCELED, answer, failure, late},
     documents::Refresh,
+    error::OpenSearchError,
     ingest::{
         Ingest, Stage,
         batch::{Batch, Place, in_order},
@@ -38,7 +39,7 @@ use crate::{
     params, render,
     search::scrolled,
     security::{
-        Caller,
+        Caller, bodies,
         restrictions::{self, Reader},
     },
     state::AppState,
@@ -70,7 +71,7 @@ pub const WHOLE: &str = "x-edgewit-whole";
 ///
 /// # Errors
 ///
-/// 400 for a bad parameter or body (a script included) or a remote that `reindex.remote.allowlist` does not name, 404
+/// 400 for a bad parameter or body, a script that fails, or a remote that `reindex.remote.allowlist` does not name, 404
 /// for a missing source index, 409 when a document conflicted and `conflicts` is not `proceed`, 503 during recovery;
 /// what a remote answers instead of its documents, with its status.
 #[utoipa::path(
@@ -94,7 +95,12 @@ pub async fn post(
     let rate = rethrottle::check(&query)?;
     let started = Instant::now();
     let reader = Reader::new(caller.as_deref());
-    let request = request::parse(&query, &body)?;
+    let mut request = request::parse(&query, &body)?;
+    if let Some(script) = request.script() {
+        script
+            .find(state.engine.scripts())
+            .map_err(OpenSearchError::from)?;
+    }
     let ingest = match &state.cluster {
         Some(cluster) => ingest.before_routing(cluster),
         None => ingest,
@@ -116,13 +122,8 @@ pub async fn post(
                 let peers = engine.peers();
                 let copy = (&*request, patience);
                 let done = remotes.copy(&runtime, copy, progress, &mut |operations| {
-                    write(
-                        &engine,
-                        peers.as_deref(),
-                        operations,
-                        refresh,
-                        Some(&ingest),
-                    )
+                    let to = (&*engine, peers.as_deref());
+                    write_moved(to, operations, refresh, &ingest, &request.dest)
                 })?;
                 Ok(done.respond(progress, started))
             });
@@ -156,13 +157,8 @@ pub async fn post(
             return Ok(respond(&late, progress, started));
         }
         let done = reindex::run(&engine, source, &request, progress, &mut |operations| {
-            write(
-                &engine,
-                peers.as_deref(),
-                operations,
-                refresh,
-                Some(&ingest),
-            )
+            let to = (&*engine, peers.as_deref());
+            write_moved(to, operations, refresh, &ingest, &request.dest)
         })?;
         Ok(respond(&done, progress, started))
     });
@@ -183,6 +179,43 @@ fn targets(
         busy::refuse_search()?;
     }
     Ok(targets)
+}
+
+/// [`write()`] for the documents that the caller may write where a script moved them, away from `dest`; the others fail.
+fn write_moved(
+    (engine, peers): (&Engine, Option<&dyn Peers>),
+    operations: Vec<Operation>,
+    refresh: bool,
+    ingest: &Ingest,
+    dest: &str,
+) -> Result<Vec<Applied>, IndexError> {
+    let mut refused = Vec::new();
+    let allowed = operations.into_iter().filter_map(|operation| {
+        let caller = ingest.caller.as_ref();
+        let caller = caller.filter(|_| operation.index != dest);
+        let checked = caller.map_or(Ok(()), |caller| {
+            bodies::allow_write(engine.catalog(), caller, &operation.index)
+        });
+        match checked {
+            Ok(()) => Some(operation),
+            Err(error) => {
+                let kind = error.kind.as_str().to_owned();
+                let reason = error.reason.clone();
+                refused.push(Applied::Failed(Failure {
+                    index: operation.index,
+                    id: operation.id.unwrap_or_default(),
+                    kind,
+                    reason,
+                    status: OpenSearchError::from(error).status().as_u16(),
+                }));
+                None
+            }
+        }
+    });
+    let allowed = allowed.collect();
+    let mut done = write(engine, peers, allowed, refresh, Some(ingest))?;
+    done.extend(refused);
+    Ok(done)
 }
 
 /// Writes `operations` through the cluster's `_bulk` when `peers` is set, else through this node's, running their
@@ -319,6 +352,7 @@ fn applied<'a>(items: impl Iterator<Item = &'a Value>) -> Vec<Applied> {
             // reindex counts as updated.
             match item["result"].as_str() {
                 Some("created") => Applied::Created,
+                Some("deleted" | "not_found") => Applied::Deleted,
                 _ => Applied::Updated,
             }
         })
@@ -336,7 +370,7 @@ fn respond(done: &Reindexed, progress: &Progress, started: Instant) -> (StatusCo
         ("total", done.total),
         ("created", done.created),
         ("updated", done.updated),
-        ("deleted", 0),
+        ("deleted", done.deleted),
         ("batches", done.batches),
         ("version_conflicts", done.version_conflicts),
         ("noops", done.noops),

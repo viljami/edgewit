@@ -1,4 +1,5 @@
-//! `POST /{index}/_update/{id}` (spec §5): partial updates with `doc`, `upsert`, `doc_as_upsert` and `detect_noop`.
+//! `POST /{index}/_update/{id}` (spec §5): partial updates with `doc` or a `script`, `upsert`, `scripted_upsert`,
+//! `doc_as_upsert` and `detect_noop`.
 //! <https://docs.opensearch.org/3.10/api-reference/document-apis/update-document/>
 
 use edgewit_core::settings::Level;
@@ -7,7 +8,7 @@ use std::sync::Arc;
 use crate::{
     active_shards::ActiveShards,
     auto_create::AutoCreate,
-    documents::{Refresh, WRITE_PARAMS, dropped, if_match, wanted, written_response},
+    documents::{Refresh, WRITE_PARAMS, dropped, if_match, nothing, wanted, written_response},
     error::OpenSearchError,
     indices::{blocking, reject_path},
     ingest::{Ingest, again::runs_for},
@@ -39,13 +40,13 @@ mod pipelines;
 
 use pipelines::Update;
 
-/// Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it (or inserts the upsert)
+/// Handles `POST /{index}/_update/{id}`. Reads the current document, merges `doc` into it or runs the script on it (or inserts the upsert)
 /// and writes the result as one operation; an update that changes nothing is a `noop` and takes no `_seq_no`.
 ///
 /// # Errors
 ///
-/// OpenSearch's errors: 400 for a bad parameter, body or merged document, 404 for a missing index or document
-/// (`document_missing_exception`), 503 during recovery. `script` is a 400: Edgewit has no scripts.
+/// OpenSearch's errors: 400 for a bad parameter, body or merged document, and for a script that fails, 404 for a missing index or document
+/// (`document_missing_exception`), 503 during recovery.
 #[utoipa::path(
     post,
     path = "/{index}/_update/{id}",
@@ -87,20 +88,15 @@ pub async fn update(
     let routing = crate::documents::read::routing(&query);
     let updated = blocking(move || {
         id::check(&id)?;
-        let body = std::str::from_utf8(&body).map_err(|err| {
-            IndexError::of(
-                ErrorKind::JsonParseException,
-                format!("invalid UTF-8: {err}"),
-            )
-        })?;
-        let request = UpdateRequest::parse_with(
-            body,
+        let mut request = UpdateRequest::parse_with(
+            text(&body)?,
             Given {
                 if_match: condition,
                 retry_on_conflict: retries,
                 source,
             },
         )?;
+        request.find_script(engine.scripts())?;
         let seen = Seen::by(&request);
         condition.check_alias(engine.catalog(), &index)?;
         auto_create.ensure_for_update(&engine, &index)?;
@@ -109,7 +105,8 @@ pub async fn update(
         meta.settings.allow(&meta.name, Level::Write)?;
         meta.settings.followed(&meta.name)?;
         busy::refuse_write()?;
-        if runs_for(&engine, &index, None) {
+        let has_pipelines = runs_for(&engine, &index, None);
+        if has_pipelines || request.script.is_some() {
             active.wait(&meta, &shard)?;
             let routing = of_document(&meta, &index, routing.as_deref())?;
             let update = Update {
@@ -119,6 +116,7 @@ pub async fn update(
                 index: &index,
                 id: &id,
                 routing: routing.as_deref(),
+                has_pipelines,
                 seen: seen.as_ref(),
             };
             let Some(written) = update.write(meta.clone(), Arc::clone(&shard))? else {
@@ -155,10 +153,20 @@ pub async fn update(
     .await?;
     Ok(match updated {
         Updated::Dropped(answer) => render::json(&answer, pretty),
+        Updated::Written(meta, (id, _), written, _) if written.is_of_nothing() => {
+            render::json(&nothing(&meta.name, &id), pretty)
+        }
         Updated::Written(meta, (id, routing), written, get) => {
             let document = (id.as_str(), routing.as_deref());
             written_response(&meta, document, written, refresh, pretty, get)
         }
+    })
+}
+
+fn text(body: &[u8]) -> Result<&str, IndexError> {
+    std::str::from_utf8(body).map_err(|err| {
+        let reason = format!("invalid UTF-8: {err}");
+        IndexError::of(ErrorKind::JsonParseException, reason)
     })
 }
 

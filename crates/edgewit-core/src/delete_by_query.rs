@@ -9,6 +9,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     if_match::IfMatch,
     matches::pick::{Pick, Reads},
+    painless::Definition,
     progress::{Progress, Status},
     search::{Filters, Target, limits, request::SearchRequest},
     settings::Level,
@@ -26,6 +27,8 @@ pub struct Deleted {
     pub deleted: u64,
     /// Documents written again with their current source (`_update_by_query`).
     pub updated: u64,
+    /// Documents that a script leaves as they are.
+    pub noops: u64,
     pub batches: u64,
     /// Matched documents that were changed or gone when their write came.
     pub version_conflicts: u64,
@@ -52,6 +55,7 @@ impl Deleted {
             total: self.total,
             deleted: self.deleted,
             updated: self.updated,
+            noops: self.noops,
             batches,
             version_conflicts: self.version_conflicts,
             ..Status::default()
@@ -64,7 +68,7 @@ impl Deleted {
 pub enum Rewrite {
     #[default]
     Delete,
-    /// Writes the current source again (no scripts), so the document is indexed with today's mappings.
+    /// Writes the current source again, or what a script makes of it, so the document is indexed with today's mappings.
     Update,
 }
 
@@ -84,6 +88,8 @@ pub struct Found {
     pub routing: Option<String>,
     pub source: String,
     seq_no: u64,
+    /// Whether a script deletes it.
+    is_deleted: bool,
 }
 
 impl Found {
@@ -94,11 +100,12 @@ impl Found {
         rewrite: Rewrite,
         left: Option<Left>,
     ) -> (String, Decide<'a>) {
+        let is_deleted = self.is_deleted || rewrite == Rewrite::Delete;
         let decide: Decide<'a> = Box::new(move |current| {
-            Ok(match (current, rewrite) {
-                (None, _) => Change::Noop,
-                (Some(_), Rewrite::Delete) => Change::Delete,
-                (Some(doc), Rewrite::Update) => match left {
+            Ok(match current {
+                None => Change::Noop,
+                Some(_) if is_deleted => Change::Delete,
+                Some(doc) => match left {
                     None => Change::Index(doc.source.clone()),
                     Some(left) => left?.map_or(Change::Noop, Change::Index),
                 },
@@ -130,6 +137,8 @@ pub trait Pipelines {
 #[derive(Debug, Clone)]
 pub struct Request {
     pub rewrite: Rewrite,
+    /// What changes each document of an update (ADR 0486).
+    pub script: Option<Definition>,
     /// What it searches for: a query, and which of the matches it takes.
     pub search: SearchRequest,
     /// Stop after this many matches.
@@ -172,7 +181,8 @@ pub fn run(
         // As its pipelines leave it.
         let mut now = target.clone();
         let (meta, _) = target;
-        let runs = request.rewrite == Rewrite::Update && pipelines.run_for(meta);
+        let runs = request.rewrite == Rewrite::Update
+            && (request.script.is_some() || pipelines.run_for(meta));
         meta.settings.followed(&meta.name)?;
         let Some(mut matches) = reads.next().transpose()? else {
             break;
@@ -191,19 +201,24 @@ pub fn run(
             routing: doc.routing.filter(|_| runs),
             source: if runs { doc.source } else { String::new() },
             seq_no: doc.seq_no,
+            is_deleted: false,
         }) {
             if progress.is_cancelled() {
                 outcome.cancelled = true;
                 break;
             }
             batches += 1;
-            let batch = batch?;
-            let left: Vec<Option<Left>> = if runs {
-                let left = pipelines.run(&mut now, &batch).into_iter();
-                left.map(Some).collect()
+            let mut batch = batch?;
+            let read = batch.len();
+            let mut left: Vec<Option<Left>> = if let Some(script) = &request.script {
+                scripted::run(script, &now.0.name, &mut batch)?
             } else {
-                vec![None; batch.len()]
+                vec![None; read]
             };
+            outcome.noops += (read - batch.len()) as u64;
+            if runs {
+                scripted::through(pipelines, &mut now, &batch, &mut left);
+            }
             let (meta, shard) = &now;
             let ops = batch.iter().zip(left);
             let ops = ops.map(|(found, left)| found.write((meta, shard), request.rewrite, left));
@@ -212,9 +227,13 @@ pub fn run(
                 id: id.to_owned(),
                 error,
             };
-            for (Found { id, .. }, result) in batch.iter().zip(shard.write_batch(ops.collect())) {
+            for (Found { id, is_deleted, .. }, result) in
+                batch.iter().zip(shard.write_batch(ops.collect()))
+            {
                 match result {
-                    Ok(_) if request.rewrite == Rewrite::Delete => outcome.deleted += 1,
+                    Ok(_) if *is_deleted || request.rewrite == Rewrite::Delete => {
+                        outcome.deleted += 1;
+                    }
                     Ok(_) => outcome.updated += 1,
                     Err(err) if err.kind == ErrorKind::VersionConflictEngineException => {
                         outcome.version_conflicts += 1;
@@ -232,9 +251,9 @@ pub fn run(
             if !outcome.failures.is_empty() {
                 break;
             }
-            done += batch.len() as u64;
+            done += read as u64;
             if Some(done) != request.max_docs {
-                progress.pace().wait_after(batch.len());
+                progress.pace().wait_after(read);
             }
         }
         if refresh {
@@ -258,6 +277,8 @@ fn fits(targets: &[Target], batch: usize) -> Result<(), IndexError> {
     }
     Ok(())
 }
+
+mod scripted;
 
 #[cfg(test)]
 mod tests;

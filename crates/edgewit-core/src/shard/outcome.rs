@@ -30,7 +30,15 @@ pub struct Written {
     pub outcome: Outcome,
     pub version: u64,
     pub seq_no: u64,
-    /// The shard's primary term (ADR 0105).
+    /// The shard's primary term (ADR 0105); 0 when nothing was written and there is no document.
     pub primary_term: u64,
     pub copies: u64,
+}
+
+impl Written {
+    /// Whether nothing was written because there was no document, which a script did not want to make.
+    #[must_use]
+    pub const fn is_of_nothing(&self) -> bool {
+        self.primary_term == 0
+    }
 }

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::UpdateRequest;
 use crate::{
     search::source::SourceFilter,
-    shard::{Change, Written},
+    shard::{Change, Outcome, Written},
     store::StoredDoc,
 };
 
@@ -45,6 +45,13 @@ impl Seen {
     /// The `get` of the answer to an update that was `written`.
     #[must_use]
     pub fn get(&self, written: &Written) -> Value {
+        if written.outcome == Outcome::Deleted {
+            return json!({
+                "_seq_no": written.seq_no,
+                "_primary_term": written.primary_term,
+                "found": true,
+            });
+        }
         let source = self.source.get().map(|source| serde_json::from_str(source));
         let source = match source {
             Some(Ok(Value::Object(source))) => Value::Object(self.filter.apply(source)),

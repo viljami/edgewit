@@ -89,6 +89,7 @@ const fn package(kind: ErrorKind) -> Option<&'static str> {
         | ErrorKind::NullPointerException
         | ErrorKind::NumberFormatException
         | ErrorKind::RuntimeException
+        | ErrorKind::Thrown(_)
         | ErrorKind::UnsupportedOperationException => "java.lang.",
         ErrorKind::IoException => "java.io.",
         ErrorKind::NoSuchFileException => "java.nio.file.",

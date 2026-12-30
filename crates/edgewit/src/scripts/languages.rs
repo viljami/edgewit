@@ -22,7 +22,9 @@ const LANGUAGES: [(&str, &[&str]); 4] = [
             "aggregation_selector",
             "bucket_aggregation",
             "moving-function",
+            "painless_test",
             "trigger",
+            "update",
         ],
     ),
 ];
@@ -99,10 +101,15 @@ fn methods(context: &str) -> Vec<Value> {
         "moving-function" => return vec![method("execute", "double", window)],
         "score" => method("execute", "double", explanation),
         "trigger" => method("execute", "boolean", trigger),
+        "painless_test" => method("execute", "java.lang.Object", json!([])),
+        "update" => method("execute", "void", json!([])),
         _ => method("execute", "java.lang.String", json!([])),
     }];
     if context == "score" {
         methods.push(map("getDoc"));
+    }
+    if context == "update" {
+        methods.push(map("getCtx"));
     }
     methods.push(map("getParams"));
     if context == "score" {

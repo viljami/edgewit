@@ -15,6 +15,7 @@ use serde_json::json;
 use crate::{indices::blocking, params, render};
 
 pub mod languages;
+pub mod painless;
 
 /// `cluster_manager_timeout` is that of [`crate::manager_timeout`].
 const PUT_PARAMS: &[&str] = &["context", "cluster_manager_timeout", "timeout"];
@@ -23,11 +24,11 @@ const DELETE_PARAMS: &[&str] = &["cluster_manager_timeout", "timeout"];
 
 type Params = Query<Vec<(String, String)>>;
 
-/// Handles `PUT /_scripts/{id}`: stores a script, or replaces it. With `?context=template` the template must parse.
+/// Handles `PUT /_scripts/{id}`: stores a script, or replaces it. With `context` the script must do for what it names.
 ///
 /// # Errors
 ///
-/// 400 for a refused body, a language that Edgewit does not run, or a template that does not parse.
+/// 400 for a refused body, a language that Edgewit does not run, or a script that does not do for its context.
 #[utoipa::path(
     put,
     path = "/_scripts/{id}",
@@ -66,7 +67,7 @@ pub async fn post(
     put(state, path, uri, query, body).await
 }
 
-/// Handles `PUT /_scripts/{id}/{context}`: stores a script that must do for `context`, `template` for a search template.
+/// Handles `PUT /_scripts/{id}/{context}`: stores a script that must do for `context`, such as `update`, or `template` for a search template.
 ///
 /// # Errors
 ///
@@ -76,7 +77,7 @@ pub async fn post(
     path = "/_scripts/{id}/{context}",
     params(
         ("id" = String, Path, description = "The script's id."),
-        ("context" = String, Path, description = "What the script is for: `template`.")
+        ("context" = String, Path, description = "What the script is for, such as `update` or `template`.")
     ),
     responses((status = 200, description = "The script was stored.", content_type = "application/json"))
 )]

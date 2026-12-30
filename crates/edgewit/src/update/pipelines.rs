@@ -1,4 +1,5 @@
-//! An update through the ingest pipelines of its index (ADR 0472). They run on the whole document that the update leaves, and not
+//! An update whose document is known only once its script has run (ADR 0486) or the ingest pipelines of its index (ADR 0472).
+//! Pipelines run on the whole document that the update leaves, and not
 //! while the shard waits for them: the update is written when the document is still the one they ran on, else they run
 //! again.
 
@@ -20,7 +21,7 @@ use crate::ingest::{Ingest, again::Whole};
 /// How often the pipelines of an update run when other writes change its document each time.
 const TRIES: usize = 100;
 
-/// An update of a document of an index with pipelines.
+/// An update by a script, or of a document of an index with pipelines.
 pub(super) struct Update<'a> {
     pub engine: &'a Engine,
     pub ingest: &'a Ingest,
@@ -29,6 +30,7 @@ pub(super) struct Update<'a> {
     pub index: &'a str,
     pub id: &'a str,
     pub routing: Option<&'a str>,
+    pub has_pipelines: bool,
     /// Keeps the document as the pipelines get it, which is what OpenSearch shows.
     pub seen: Option<&'a Seen>,
 }
@@ -56,7 +58,12 @@ impl Update<'_> {
                 Attempt::Written(written) => return Ok(Some(written)),
                 Attempt::Wants(document) => document,
             };
-            let Some(left) = self.pipelines(&document)? else {
+            let left = if self.has_pipelines {
+                self.pipelines(&document)?
+            } else {
+                Some(document.clone())
+            };
+            let Some(left) = left else {
                 return Ok(None);
             };
             let is_mapped = self
@@ -115,6 +122,15 @@ impl Update<'_> {
                     Some(ran) if ran.of == document => {
                         self.show(&Change::Index(Value::Object(document).to_string()), None);
                         Ok(Some(ran.left))
+                    }
+                    None if !self.has_pipelines
+                        && meta.mappings.dynamic_fields(&document)?.is_none() =>
+                    {
+                        self.show(
+                            &Change::Index(Value::Object(document.clone()).to_string()),
+                            None,
+                        );
+                        Ok(Some(document))
                     }
                     _ => {
                         wanted = Some(document);

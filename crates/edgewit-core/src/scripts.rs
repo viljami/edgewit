@@ -1,5 +1,5 @@
 //! Stored scripts (ADR 0220): `PUT|POST|GET|DELETE /_scripts/{id}`. Edgewit stores the ones it can run, search templates in
-//! mustache, in `<data_dir>/scripts.json`, which goes to every node with the other metadata files (ADR 0022).
+//! mustache and scripts in painless (ADR 0486), in `<data_dir>/scripts.json`, which goes to every node with the other metadata files (ADR 0022).
 //! <https://docs.opensearch.org/3.10/api-reference/script-apis/index/>
 
 use std::path::Path;
@@ -11,6 +11,7 @@ use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
     mustache::{Escape, Template},
+    painless::{self, For, PAINLESS},
     search,
     template::store::Store,
 };
@@ -25,7 +26,7 @@ pub const MAX_BYTES: usize = 65_535;
 pub const MUSTACHE: &str = "mustache";
 
 /// The option that says how a template writes its values, and what it is for a source given as an object.
-const CONTENT_TYPE: &str = "content_type";
+pub(crate) const CONTENT_TYPE: &str = "content_type";
 const JSON: &str = "application/json; charset=UTF-8";
 
 /// The one of OpenSearch's script contexts that a mustache template is for.
@@ -84,7 +85,7 @@ impl StoredScript {
             ));
         }
         check_size("stored", body.len(), id)?;
-        if script.lang != MUSTACHE {
+        if ![MUSTACHE, PAINLESS].contains(&script.lang.as_str()) {
             return Err(IndexError::illegal_argument(format!(
                 "unable to put stored script with unsupported lang [{}]",
                 script.lang
@@ -153,6 +154,9 @@ impl StoredScript {
         let Some(source) = source else {
             return refused("must specify source for stored script");
         };
+        if source.is_empty() && lang == PAINLESS {
+            return refused("source cannot be empty");
+        }
         if options.keys().any(|name| name != CONTENT_TYPE) {
             let shown = crate::ingest::java::to_string(&Value::Object(options));
             return refused(&format!("illegal compiler options [{shown}] specified"));
@@ -168,12 +172,25 @@ impl StoredScript {
     ///
     /// # Errors
     ///
-    /// 400 for a context that there is not or that mustache is not for, and for a template that does not parse.
+    /// 400 for a context that there is not or that the language is not for, and for a script that does not compile.
     pub fn check(&self, id: &str, context: &str) -> Result<(), IndexError> {
         let wrapped = |cause: IndexError| {
             IndexError::illegal_argument(format!("failed to parse/compile stored script [{id}]"))
                 .with_caused_by(cause)
         };
+        if self.lang == PAINLESS {
+            return match For::named(context) {
+                Some(context) => painless::compile(context, &self.source).map(|_| ()),
+                None if context == TEMPLATE_CONTEXT || OTHER_CONTEXTS.contains(&context) => {
+                    Err(wrapped(IndexError::illegal_argument(format!(
+                        "Edgewit runs no painless scripts for the context [{context}]"
+                    ))))
+                }
+                None => Err(wrapped(IndexError::illegal_argument(format!(
+                    "Unknown context [{context}]"
+                )))),
+            };
+        }
         if OTHER_CONTEXTS.contains(&context) {
             return Err(wrapped(IndexError::illegal_argument(format!(
                 "mustache engine does not know how to handle context [{context}]"
@@ -196,6 +213,13 @@ impl StoredScript {
     ///
     /// Those of [`Template::parse`], and `illegal_argument_exception` for an unknown `content_type`.
     pub fn template(&self) -> Result<Template, IndexError> {
+        if self.lang != MUSTACHE {
+            let why = format!(
+                "a search template is in [{MUSTACHE}], not in [{}]",
+                self.lang
+            );
+            return Err(IndexError::illegal_argument(why));
+        }
         let escape = match self.options.get(CONTENT_TYPE).and_then(Value::as_str) {
             None | Some(JSON | "application/json") => Escape::Json,
             Some("text/plain") => Escape::Plain,

@@ -120,6 +120,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         {
             Kind::Local
         }
+        ["_scripts", "painless", "_execute"] => Kind::Local,
         [
             "_index_template"
             | "_component_template"
