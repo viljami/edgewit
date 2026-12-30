@@ -139,7 +139,7 @@ When no field has the value you need, a script makes it:
 { "_script": { "type": "number", "order": "desc", "script": "doc['price'].value * doc['amount'].value" } }
 ```
 
-`type` is `number` or `string`, and `mode` and `nested` work as for fields (vNEXT). It takes longer than a field, since every match is computed. See
+`type` is `number` or `string`, and `mode` and `nested` work as for fields (36.1.0). It takes longer than a field, since every match is computed. See
 [Search with a script](../scripts/#search-with-a-script).
 
 ## What differs from OpenSearch

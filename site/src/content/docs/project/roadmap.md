@@ -9,7 +9,7 @@ on the [releases page](../releases/).
 
 ## Next
 
-[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, and find, score and sort them in searches since vNEXT.
+[Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, and find, score and sort them in searches since 36.1.0.
 In this order they come to:
 
 1. Aggregations: `scripted_metric`, and scripts in the others.

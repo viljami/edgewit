@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 36.1.0
 ---
 
 [Scripts in searches](../../guides/scripts/#search-with-a-script): `script_score` and the query `script` in Painless, sorting by `_script`, columns made by
