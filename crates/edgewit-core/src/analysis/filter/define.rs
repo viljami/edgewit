@@ -13,6 +13,7 @@ use super::{
     min_hash::MinHash,
     normalization::Normalization,
     parts::Parts,
+    predicate::Predicate,
     shingle::Shingles,
     words::{self, Words},
 };
@@ -27,9 +28,6 @@ use crate::{
     error::IndexError,
     java_regex::JavaRegex,
 };
-
-/// OpenSearch's token filters that Edgewit does not have.
-const OPENSEARCH_ONLY: [&str; 2] = ["condition", "predicate_token_filter"];
 
 /// The filters that OpenSearch has no version of without a definition.
 const NEEDS_SETTINGS: [&str; 13] = [
@@ -183,13 +181,7 @@ impl Filter {
             "dutch_stem" => with_exclusion(named::of_snowball("dutch")?, params)?,
             "french_stem" => with_exclusion(named::of_snowball("french")?, params)?,
             "german_stem" => with_exclusion(Stemmer::Caumanns, params)?,
-            _ if OPENSEARCH_ONLY.contains(&kind) => {
-                return Err(not_supported(
-                    &format!("filter [{kind}]"),
-                    "see the compatibility page",
-                )
-                .into());
-            }
+            "predicate_token_filter" => Self::Chosen(Predicate::define(name, params)?),
             _ => return Ok(None),
         }))
     }

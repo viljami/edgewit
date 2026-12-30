@@ -48,6 +48,8 @@ impl Object {
             | Self::Bytes(_)
             | Self::Big(_)
             | Self::Count(_)
+            | Self::Facts(..)
+            | Self::Letters(_)
             | Self::Exception(..)
             | Self::Pattern(_)
             | Self::Matcher(_)
@@ -74,6 +76,7 @@ impl Object {
             }
             Self::Map(_, of) | Self::Set(_, of) => of.borrow().own(),
             Self::Bytes(bytes) => bytes.len(),
+            Self::Letters(text) => text.len(),
             Self::Big(number) => usize::try_from(number.bits() / 8).unwrap_or(usize::MAX),
             Self::Exception(_, Some(why), _) => why.len(),
             _ => 0,

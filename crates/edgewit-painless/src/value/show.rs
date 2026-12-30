@@ -70,6 +70,7 @@ fn write_object(to: &mut String, of: &Value, object: &Object) {
         }
         Object::Pattern(pattern) => write_text(to, &pattern.source),
         Object::Builder(text) => write_text(to, &text.borrow()),
+        Object::Letters(text) => write_text(to, text),
         Object::Optional(class, value) => {
             to.push_str(class);
             match value {
@@ -288,6 +289,8 @@ fn class_of_object(of: &Object) -> String {
         Object::Count(_) => {
             "org.opensearch.search.aggregations.bucket.terms.heuristic.ScriptHeuristic.LongAccessor"
         }
+        Object::Facts(class, _) => class,
+        Object::Letters(_) => "org.apache.lucene.analysis.tokenattributes.PackedTokenAttributeImpl",
         Object::Time(time) => time.class(),
         Object::Plain(class, _) => class.get().name,
         Object::Function(Function::Order(_)) => "java.util.Comparator",

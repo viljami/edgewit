@@ -171,7 +171,10 @@ pub fn needs_score(script: &Script) -> bool {
 
 /// The documents that the role of the user shows. A query may ask its script about a document before it knows that the role
 /// hides it, and whether that ends in an error would tell something of it.
-fn shown(ctx: &Context<'_>, context: For) -> Result<Option<Vec<DocAddress>>, IndexError> {
+pub(super) fn shown(
+    ctx: &Context<'_>,
+    context: For,
+) -> Result<Option<Vec<DocAddress>>, IndexError> {
     let Some(role) = ctx.role else {
         return Ok(None);
     };
@@ -181,7 +184,10 @@ fn shown(ctx: &Context<'_>, context: For) -> Result<Option<Vec<DocAddress>>, Ind
         ));
     }
     // The others run on documents that were found.
-    if !matches!(context, For::Filter | For::Score | For::TermsSet) {
+    if !matches!(
+        context,
+        For::Filter | For::Score | For::TermsSet | For::Interval
+    ) {
         return Ok(None);
     }
     let alone = Context {

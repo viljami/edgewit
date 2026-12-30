@@ -1,12 +1,20 @@
 //! One similarity from its settings, as OpenSearch's `SimilarityProviders` reads them.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
+
+use serde_json::Value;
 
 use super::{
-    Formula, Similarity,
+    Formula, Scripted, Similarity,
     formulas::{Dfr, Distribution, Effect, Ib, Independence, Lambda, Model, Normalization},
 };
-use crate::{analysis::params, error::IndexError, java_number, search::describe::java_float};
+use crate::{
+    analysis::params,
+    error::IndexError,
+    java_number,
+    painless::{self, Definition},
+    search::describe::java_float,
+};
 
 const TYPE: &str = "type";
 const OVERLAPS: &str = "discount_overlaps";
@@ -22,7 +30,7 @@ const NORMALIZATION: [&str; 5] = [
 ///
 /// # Errors
 ///
-/// OpenSearch's for settings that it refuses, and Edgewit's `illegal_argument_exception` for `scripted`.
+/// OpenSearch's for settings that it refuses, and Edgewit's `illegal_argument_exception` for a stored script.
 pub(super) fn define(name: &str, settings: BTreeMap<&str, &str>) -> Result<Similarity, IndexError> {
     let Some(&kind) = settings.get(TYPE) else {
         return Err(IndexError::illegal_argument(format!(
@@ -91,12 +99,7 @@ pub(super) fn define(name: &str, settings: BTreeMap<&str, &str>) -> Result<Simil
                  [scripted] similarity instead.",
             ));
         }
-        "scripted" => {
-            return Err(params::not_supported(
-                &format!("similarity [{kind}]"),
-                "see the compatibility page",
-            ));
-        }
+        "scripted" => given.scripted(name)?,
         _ => {
             return Err(IndexError::illegal_argument(format!(
                 "Unknown Similarity type [{kind}] for [{name}]"
@@ -196,17 +199,41 @@ impl Given<'_> {
         Err(illegal(name, value, "must be a non-negative finite value"))
     }
 
+    fn counts_overlaps(&self) -> Result<bool, IndexError> {
+        match self.get(OVERLAPS) {
+            None | Some("true") => Ok(false),
+            Some("false") => Ok(true),
+            Some(other) => Err(IndexError::illegal_argument(format!(
+                "Failed to parse value [{other}] as only [true] or [false] are allowed."
+            ))),
+        }
+    }
+
+    fn scripted(&self, name: &str) -> Result<(Formula, bool), IndexError> {
+        let of = |name: &str| {
+            let settings = self.settings.iter();
+            let settings = settings.map(|(key, value)| (*key, Value::from(*value)));
+            painless::of_settings(name, settings)
+        };
+        let counts_overlaps = self.counts_overlaps()?;
+        let score = of("script")?;
+        let mut keys = self.settings.keys();
+        let has_weight = keys.any(|key| key.starts_with("weight_script."));
+        let weight = has_weight.then(|| of("weight_script")).transpose()?;
+        let mut scripts = std::iter::once(&score).chain(&weight);
+        if scripts.any(Definition::is_stored) {
+            return Err(params::not_supported(
+                &format!("a stored script in the similarity [{name}]"),
+                "write the script itself as its [source]",
+            ));
+        }
+        let scripted = Scripted::new(score, weight)?;
+        Ok((Formula::Scripted(Arc::new(scripted)), counts_overlaps))
+    }
+
     fn bm25(&self) -> Result<(Formula, bool), IndexError> {
         let (k1, b) = (self.float("k1", 1.2)?, self.float("b", 0.75)?);
-        let discounts = match self.get(OVERLAPS) {
-            None | Some("true") => true,
-            Some("false") => false,
-            Some(other) => {
-                return Err(IndexError::illegal_argument(format!(
-                    "Failed to parse value [{other}] as only [true] or [false] are allowed."
-                )));
-            }
-        };
+        let counts_overlaps = self.counts_overlaps()?;
         self.not_negative("k1", "k1", k1)?;
         if !(0.0..=1.0).contains(&b) {
             return Err(illegal("b", b, "must be between 0 and 1"));
@@ -216,7 +243,7 @@ impl Given<'_> {
         } else {
             Formula::LegacyBm25 { k1, b }
         };
-        Ok((formula, !discounts))
+        Ok((formula, counts_overlaps))
     }
 
     /// The one of `known` that `setting` names, which OpenSearch calls a `what`.

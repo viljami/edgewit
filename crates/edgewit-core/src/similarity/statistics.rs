@@ -5,8 +5,13 @@ use num_traits::AsPrimitive;
 use super::{
     Formula, Length,
     formulas::{dirichlet, jelinek_mercer},
+    scripted::Seen,
 };
-use crate::search::bm25::{Stats, byte4_to_int};
+use crate::{
+    error::IndexError,
+    search::bm25::{Stats, byte4_to_int},
+    stop,
+};
 
 /// How often a word is in the texts of a field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -31,19 +36,29 @@ impl Held {
 /// The counts of a word and of its field, as the numbers that Lucene computes with.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Counts {
-    pub all: Stats,
+    pub all: Texts,
     pub word: Held,
+}
+
+/// What the texts of a field count together.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Texts {
+    pub documents: u64,
+    pub words: u64,
+    /// The different words of each text, added up: counted for a script alone.
+    pub different: u64,
+    pub length: Length,
 }
 
 impl Counts {
     /// The documents with text in the field.
     pub fn documents(self) -> f64 {
-        self.all.doc_count.as_()
+        self.all.documents.as_()
     }
 
     /// The words of the field.
     pub fn words(self) -> f64 {
-        self.all.sum_total_term_freq.as_()
+        self.all.words.as_()
     }
 
     /// The documents with the word.
@@ -57,14 +72,18 @@ impl Counts {
 
     /// The length of a text, which is kept as `length`.
     pub fn length(self, length: u8) -> f64 {
-        match self.all.weighing.length {
-            Length::One => 1.0,
-            Length::Places | Length::Words => byte4_to_int(length).into(),
+        self.whole_length(length).into()
+    }
+
+    pub fn whole_length(self, length: u8) -> u32 {
+        match self.all.length {
+            Length::One => 1,
+            Length::Places | Length::Words => byte4_to_int(length),
         }
     }
 
     pub fn single_words(self) -> f32 {
-        self.all.sum_total_term_freq.as_()
+        self.all.words.as_()
     }
 
     pub fn single_occurrences(self) -> f32 {
@@ -105,17 +124,40 @@ pub struct Terms {
     formula: Formula,
     counts: Vec<Counts>,
     boost: f32,
+    /// What a script gives for each of the words before it sees a text; none for the other formulas.
+    weights: Vec<f64>,
 }
 
 impl Terms {
     /// The words that `held` counts among the texts of `all`; `None` where BM25 or the boost alone weighs them.
     #[must_use]
-    pub fn of(all: Stats, held: &[Held], boost: f32) -> Option<Self> {
-        let formula = all.weighing.formula;
-        formula.counts_occurrences().then(|| Self {
-            formula,
-            counts: held.iter().map(|&word| Counts { all, word }).collect(),
+    pub fn of(stats: &Stats, held: &[Held], boost: f32) -> Option<Self> {
+        let formula = &stats.weighing.formula;
+        if !formula.counts_occurrences() {
+            return None;
+        }
+        let all = Texts {
+            documents: stats.doc_count,
+            words: stats.sum_total_term_freq,
+            different: stats.sum_doc_freq,
+            length: stats.weighing.length,
+        };
+        let counts: Vec<Counts> = held.iter().map(|&word| Counts { all, word }).collect();
+        let weights = match formula {
+            Formula::Scripted(script) => {
+                let weigh = |&counts| {
+                    let weight = script.weight(counts, boost);
+                    weight.unwrap_or_else(failed)
+                };
+                counts.iter().map(weigh).collect()
+            }
+            _ => Vec::new(),
+        };
+        Some(Self {
+            formula: formula.clone(),
+            counts,
             boost,
+            weights,
         })
     }
 
@@ -123,6 +165,10 @@ impl Terms {
     /// if each were there as often as the phrase.
     #[must_use]
     pub fn score(&self, freq: f32, length: u8) -> f32 {
+        if let Formula::Scripted(script) = &self.formula {
+            let seen = self.seen(freq, length);
+            return script.together(&seen).unwrap_or_else(failed);
+        }
         let each = self
             .counts
             .iter()
@@ -133,10 +179,23 @@ impl Terms {
         }
     }
 
+    /// The words of the clause in a text, as a script sees them.
+    pub(super) fn seen(&self, freq: f32, length: u8) -> Vec<Seen> {
+        let words = self.counts.iter().zip(&self.weights);
+        let seen = words.map(|(&counts, &weight)| Seen {
+            counts,
+            boost: self.boost,
+            weight,
+            freq,
+            length: counts.whole_length(length),
+        });
+        seen.collect()
+    }
+
     pub(super) fn of_word(&self, counts: Counts, freq: f32, length: u8) -> f32 {
         let (freq, length) = (f64::from(freq), counts.length(length));
         let boost = f64::from(self.boost);
-        single(match self.formula {
+        single(match &self.formula {
             Formula::Dfr(dfr) => {
                 let frequency = dfr.normalization.frequency(counts, freq, length);
                 boost
@@ -150,17 +209,27 @@ impl Terms {
                 boost * ib.distribution.score(frequency, lambda)
             }
             Formula::Dfi(measure) => boost * measure.score(counts, freq, length),
-            Formula::Dirichlet { mu } => dirichlet(mu, counts, (freq, length), boost),
+            Formula::Dirichlet { mu } => dirichlet(*mu, counts, (freq, length), boost),
             Formula::JelinekMercer { lambda } => {
-                boost * jelinek_mercer(lambda, counts, freq, length)
+                boost * jelinek_mercer(*lambda, counts, freq, length)
             }
-            Formula::Bm25 { .. } | Formula::LegacyBm25 { .. } | Formula::Boost => boost,
+            // The first three are not weighed here, and a script sees more.
+            Formula::Bm25 { .. }
+            | Formula::LegacyBm25 { .. }
+            | Formula::Boost
+            | Formula::Scripted(_) => boost,
         })
     }
 
-    pub(super) fn parts(&self) -> (Formula, &[Counts], f32) {
-        (self.formula, &self.counts, self.boost)
+    pub(super) fn parts(&self) -> (&Formula, &[Counts], f32) {
+        (&self.formula, &self.counts, self.boost)
     }
+}
+
+/// Has the search end with the error of a script, and counts on with 0.
+fn failed<T: Default>(error: IndexError) -> T {
+    stop::fail(error);
+    T::default()
 }
 
 /// Java's `(float)`.

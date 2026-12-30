@@ -67,6 +67,16 @@ pub struct Collected {
     pub legs: Option<Legs>,
 }
 
+/// What is known of the scores of the matches before there are any.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scores {
+    /// Every match scores the same, as a `constant_score`-like query gives it.
+    Same,
+    Ordered,
+    /// One may be a `NaN`, which only a script gives: it beats no threshold, but its match counts.
+    Unordered,
+}
+
 /// What a shard's collector keeps.
 pub struct TopHits {
     pub fields: Arc<Vec<SortField>>,
@@ -81,8 +91,7 @@ pub struct TopHits {
     pub place: usize,
     /// The first global doc id of each segment.
     pub bases: Arc<Vec<u64>>,
-    /// Whether every match scores the same, as a `constant_score`-like query gives it.
-    pub constant: bool,
+    pub scores: Scores,
     /// Whether the index keeps its documents in the order of the sort (`index.sort`).
     pub sorted: bool,
     /// How many matches must be counted before a segment may stop early; `u64::MAX` to count every one.
@@ -100,10 +109,10 @@ impl TopHits {
     /// [`Self::in_doc_order`]) does better.
     fn prunable(&self) -> bool {
         self.scoring
-            && !self.constant
+            && self.scores == Scores::Ordered
             && self.keep > 0
             && self.after.is_none()
-            && matches!(self.fields.as_slice(), [field] if field.kind == SortKind::Score && field.spec.descending)
+            && by_score(&self.fields)
     }
 
     /// Whether matches arrive in the sort's own order, so the first `keep` of a segment are its best: the sort only
@@ -111,11 +120,16 @@ impl TopHits {
     fn in_doc_order(&self) -> bool {
         self.sorted
             || self.fields.iter().all(|field| match field.kind {
-                SortKind::Score => self.constant,
+                SortKind::Score => self.scores == Scores::Same,
                 SortKind::Doc | SortKind::ShardDoc => !field.spec.descending,
                 _ => false,
             })
     }
+}
+
+/// Whether the hits are sorted by score alone, best first.
+fn by_score(fields: &[SortField]) -> bool {
+    matches!(fields, [field] if field.kind == SortKind::Score && field.spec.descending)
 }
 
 /// Orders hits by their keys, then by target and doc id.
@@ -263,7 +277,7 @@ impl TopHits {
         // Without hits to keep, any order will do. The first hits may all be of one group.
         let early = (self.keep == 0 || self.in_doc_order()) && self.groups.is_none();
         // All that a later match changes is the count.
-        let counted = early && (self.constant || !scoring);
+        let counted = early && (self.scores == Scores::Same || !scoring);
         let alive = reader.alive_bitset();
         let mut scorer = weight.scorer(reader, 1.0)?;
         let mut doc = scorer.doc();
@@ -407,7 +421,8 @@ impl SegmentCollector for SegmentHits {
         }
         self.collected.total += 1;
         self.collected.max_score = max(self.collected.max_score, Some(score));
-        if self.keep == 0 {
+        // As Lucene, which takes no `NaN` for one of the best scores.
+        if self.keep == 0 || score.is_nan() && by_score(&self.fields) {
             return;
         }
         let global = self.base + u64::from(doc);

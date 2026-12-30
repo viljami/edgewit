@@ -93,7 +93,7 @@ impl Analyzers {
             match built.define(name, &params) {
                 Ok(analyzer) => _ = built.defined.insert(name.to_owned(), analyzer),
                 Err(Refusal::Definition(error)) => return Err(error),
-                Err(Refusal::Use(error)) => failed.push((name, error)),
+                Err(refusal) => failed.push((name, refusal.into_error())),
             }
         }
         for (name, params) in definitions.components("normalizer")? {
@@ -421,7 +421,7 @@ fn parts<T>(
                 )));
             }
             Err(Refusal::Definition(error)) => return Err(error),
-            Err(Refusal::Use(error)) => Err(error),
+            Err(refusal) => Err(refusal.into_error()),
         };
         parts.insert(name.to_owned(), part);
     }

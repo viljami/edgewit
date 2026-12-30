@@ -31,9 +31,11 @@ pub(super) fn truth(of: &[Value], at: usize) -> Result<bool, Fault> {
 pub(super) fn text(of: &[Value], at: usize) -> Result<Arc<str>, Fault> {
     match of.get(at) {
         Some(Value::Text(text)) => Ok(text.clone()),
-        Some(value @ Value::Object(object)) if matches!(&**object, Object::Builder(_)) => {
-            Ok(crate::value::show(value).into())
-        }
+        Some(value @ Value::Object(object)) => match &**object {
+            Object::Builder(_) => Ok(crate::value::show(value).into()),
+            Object::Letters(text) => Ok(text.clone()),
+            _ => Err(null()),
+        },
         _ => Err(null()),
     }
 }

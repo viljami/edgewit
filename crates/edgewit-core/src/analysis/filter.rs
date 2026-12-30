@@ -6,10 +6,12 @@ use std::collections::BTreeMap;
 
 use super::{budget::Budget, refusal::Refusal, stemmer::Stemmer, token::Tokens};
 use crate::java_regex::{JavaRegex, Replacement};
+use condition::Condition;
 use delimited::{Delimited, Encoding, Meaning};
 use grams::Grams;
 use normalization::Normalization;
 use parts::Parts;
+use predicate::Predicate;
 use shingle::Shingles;
 use synonyms::Synonyms;
 pub use synonyms::rule;
@@ -18,6 +20,7 @@ use words::Words;
 pub(crate) mod cjk;
 mod compound;
 mod concatenate;
+mod condition;
 pub mod define;
 pub mod defined;
 mod delimited;
@@ -30,6 +33,7 @@ mod min_hash;
 mod multiplexer;
 pub mod normalization;
 pub mod parts;
+mod predicate;
 mod several;
 pub mod shingle;
 mod synonyms;
@@ -164,6 +168,10 @@ pub enum Filter {
     TypeAsPayload,
     /// `multiplexer`: what each of the chains makes of a word.
     Several(Vec<Vec<Filter>>),
+    /// `predicate_token_filter`: keeps the tokens that a script takes.
+    Chosen(Predicate),
+    /// `condition`: filters for the tokens that a script takes.
+    Condition(Box<Condition>),
 }
 
 impl Filter {
@@ -239,6 +247,8 @@ impl Filter {
                 }
             }
             Self::Several(chains) => multiplexer::apply(tokens, chains),
+            Self::Chosen(predicate) => predicate.keep(tokens),
+            Self::Condition(condition) => condition.apply(tokens),
             _ => tokens.change(|word| self.change(word)),
         }
     }
@@ -307,8 +317,7 @@ impl Filter {
         match self {
             Self::Synonyms(synonyms) => synonyms.is_updateable(),
             Self::Hunspell(hunspell) => hunspell.is_updateable(),
-            Self::Several(chains) => chains.iter().flatten().any(Self::is_updateable),
-            _ => false,
+            _ => self.within().any(Self::is_updateable),
         }
     }
 
@@ -317,6 +326,9 @@ impl Filter {
     pub fn stacks(&self) -> bool {
         if let Self::CjkBigram(bigrams) = self {
             return bigrams.stacks();
+        }
+        if let Self::Condition(condition) = self {
+            return condition.filters.iter().any(Self::stacks);
         }
         matches!(
             self,
@@ -360,18 +372,22 @@ impl Filter {
     /// How many filters it is, with those in it.
     #[must_use]
     pub fn count(&self) -> usize {
-        match self {
-            Self::Several(chains) => chains.iter().flatten().map(Self::count).sum::<usize>() + 1,
-            _ => 1,
-        }
+        self.within().map(Self::count).sum::<usize>() + 1
     }
 
     /// Whether the filter, or one in it, is one that `is`.
     fn has(&self, is: &impl Fn(&Self) -> bool) -> bool {
-        match self {
-            Self::Several(chains) => chains.iter().flatten().any(|filter| filter.has(is)),
-            _ => is(self),
-        }
+        is(self) || self.within().any(|filter| filter.has(is))
+    }
+
+    /// The filters in it.
+    fn within(&self) -> impl Iterator<Item = &Self> {
+        let (chains, filters) = match self {
+            Self::Several(chains) => (chains.as_slice(), [].as_slice()),
+            Self::Condition(condition) => ([].as_slice(), condition.filters.as_slice()),
+            _ => ([].as_slice(), [].as_slice()),
+        };
+        chains.iter().flatten().chain(filters)
     }
 
     /// Whether the filter sets payloads, which `_analyze` then shows.
@@ -397,15 +413,18 @@ impl Filter {
     pub fn refuses(&self) -> bool {
         self.has(&|filter| match filter {
             Self::Delimited(delimited) => delimited.meaning() != IDENTITY,
-            _ => matches!(filter, Self::Concatenate(_)),
+            _ => matches!(
+                filter,
+                Self::Concatenate(_) | Self::Chosen(_) | Self::Condition(_)
+            ),
         })
     }
 
     /// Whether the filter reads or sets Lucene's `KeywordAttribute`, which `_analyze` then shows.
     #[must_use]
     pub fn marks(&self) -> bool {
-        if let Self::Several(chains) = self {
-            return chains.iter().flatten().any(Self::marks);
+        if let Self::Several(_) = self {
+            return self.within().any(Self::marks);
         }
         matches!(
             self,
@@ -419,6 +438,8 @@ impl Filter {
                 | Self::Repeat
                 | Self::Parts(_)
                 | Self::PartsGraph(_)
+                | Self::Chosen(_)
+                | Self::Condition(_)
                 | Self::Normalize(
                     Normalization::Bengali | Normalization::Hindi | Normalization::Thai
                 )

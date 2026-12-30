@@ -95,20 +95,7 @@ impl Filter {
             Self::Grams(grams) => spent(grams.most(tokens)),
             Self::Hunspell(hunspell) => spent(hunspell.most(tokens)),
             Self::Shingles(shingles) => spent(shingles.most(tokens)),
-            Self::Captures { patterns, .. } => {
-                let groups: usize = patterns.iter().map(JavaRegex::groups).sum();
-                let anywhere = patterns.iter().any(JavaRegex::looks_around);
-                let places = if anywhere { tokens.longest + 1 } else { 1 };
-                let texts = groups.saturating_mul(places).saturating_add(1);
-                let count = tokens
-                    .bytes
-                    .saturating_mul(groups)
-                    .saturating_add(tokens.count);
-                spent(Size {
-                    count,
-                    ..tokens.times(1, texts)
-                })
-            }
+            Self::Captures { patterns, .. } => spent(captured(patterns, tokens)),
             Self::Common { .. } => {
                 let pairs = Size {
                     count: tokens.count,
@@ -126,6 +113,12 @@ impl Filter {
             }
             Self::MinHash(hashes) => spent(hashes.most()),
             Self::Synonyms(synonyms) => spent(tokens.and(synonyms.most(tokens.count))),
+            // Each word is as it was, or what the filters make of it.
+            Self::Condition(condition) => {
+                let filters = condition.filters.iter();
+                let grown = filters.fold(tokens, |size, filter| filter.grows(size).0);
+                spent(tokens.and(grown))
+            }
             Self::Several(chains) => {
                 let nothing = Size {
                     count: 0,
@@ -146,3 +139,19 @@ impl Filter {
 
 #[cfg(test)]
 mod tests;
+
+/// The most that the groups of `patterns` take out of `tokens`, with the tokens themselves.
+fn captured(patterns: &[JavaRegex], tokens: Size) -> Size {
+    let groups: usize = patterns.iter().map(JavaRegex::groups).sum();
+    let anywhere = patterns.iter().any(JavaRegex::looks_around);
+    let places = if anywhere { tokens.longest + 1 } else { 1 };
+    let texts = groups.saturating_mul(places).saturating_add(1);
+    let count = tokens
+        .bytes
+        .saturating_mul(groups)
+        .saturating_add(tokens.count);
+    Size {
+        count,
+        ..tokens.times(1, texts)
+    }
+}

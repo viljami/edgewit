@@ -63,6 +63,7 @@ mod decimals;
 mod documents;
 mod entries;
 mod exceptions;
+pub mod facts;
 mod format;
 mod functions;
 mod given;
@@ -88,7 +89,7 @@ mod tools;
 pub use shown::{Function, Member, Shown, functions, shown};
 
 /// Every file's classes.
-static FILES: [&[Listed]; 33] = [
+static FILES: [&[Listed]; 34] = [
     objects::CLASSES,
     strings::CLASSES,
     characters::CLASSES,
@@ -113,6 +114,7 @@ static FILES: [&[Listed]; 33] = [
     big::CLASSES,
     documents::CLASSES,
     scores::CLASSES,
+    facts::CLASSES,
     times::FILES[0],
     times::FILES[1],
     times::FILES[2],

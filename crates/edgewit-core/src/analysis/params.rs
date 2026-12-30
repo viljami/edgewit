@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value};
 
 use super::{files, tokenizer::is_whitespace};
-use crate::error::IndexError;
+use crate::{
+    error::IndexError,
+    painless::{self, Definition},
+};
 
 /// The settings of a component, by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -20,12 +23,19 @@ impl Params {
     /// From an object in a request, such as `{"type": "length", "min": 2}`.
     #[must_use]
     pub fn new(object: &Map<String, Value>) -> Self {
-        let settings = object.iter();
-        Self {
-            settings: settings
-                .map(|(name, value)| (name.clone(), value.clone()))
-                .collect(),
-            without_files: false,
+        let mut params = Self::default();
+        params.flatten("", object);
+        params
+    }
+
+    /// Adds the settings in `object`, with `before` in front of their names.
+    fn flatten(&mut self, before: &str, object: &Map<String, Value>) {
+        for (name, value) in object {
+            let name = format!("{before}{name}");
+            match value {
+                Value::Object(inner) => self.flatten(&format!("{name}."), inner),
+                _ => self.insert(&name, value.clone()),
+            }
         }
     }
 
@@ -48,6 +58,19 @@ impl Params {
     #[must_use]
     pub fn has(&self, name: &str) -> bool {
         self.settings.contains_key(name)
+    }
+
+    /// The script that the settings under `name` define.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`of_settings`](painless::of_settings).
+    pub(super) fn script(&self, name: &str) -> Result<Definition, IndexError> {
+        let settings = self.settings.iter();
+        painless::of_settings(
+            name,
+            settings.map(|(key, value)| (key.as_str(), value.clone())),
+        )
     }
 
     #[must_use]

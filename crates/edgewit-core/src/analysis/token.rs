@@ -73,6 +73,8 @@ pub struct Tokens<'a> {
     pub budget: Budget,
     /// Why a filter could not read the token after the last one.
     pub refused: Option<IndexError>,
+    /// Whether a filter ended the text without a look at the tokens after the last one, as `limit` does.
+    pub cut: bool,
 }
 
 impl Tokens<'_> {

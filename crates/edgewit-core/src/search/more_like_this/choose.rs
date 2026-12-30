@@ -93,13 +93,15 @@ impl Searched<'_> {
             value: word.into(),
             boost,
         };
-        let (Some(weighing), Some(words)) = (self.once, &self.words) else {
+        let (Some(weighing), Some(words)) = (&self.once, &self.words) else {
             return Ok(clause(boost / self.boost));
         };
+        let occurrences = words.occurrences()?;
         let stats = Stats {
-            weighing,
+            weighing: weighing.clone(),
             doc_count: words.documents_with_any,
-            sum_total_term_freq: words.occurrences()?,
+            sum_total_term_freq: occurrences,
+            sum_doc_freq: occurrences,
         };
         // Lucene's `BM25Scorer.score` for a word that is there once, in a field without `norms`.
         Ok(Query::ConstantScore {

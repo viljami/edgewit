@@ -349,7 +349,10 @@ impl Parts<'_> {
             let part = filter
                 .part
                 .finish(&filter.name, &chain, self.analyzers, &[])
-                .map_err(Refusal::into_error)?;
+                .map_err(|refusal| match refusal {
+                    Refusal::Missing { name, .. } => self.unknown("filter", &name),
+                    refusal => refusal.into_error(),
+                })?;
             let filter = Component::new(filter.name, part);
             if normalizer && !filter.part.normalizes() {
                 return Err(IndexError::illegal_argument(format!(
@@ -367,6 +370,19 @@ impl Parts<'_> {
         })
     }
 
+    /// OpenSearch's error for no `what` called `name`.
+    fn unknown(&self, what: &str, name: &str) -> IndexError {
+        if self.indexed {
+            unknown(what, "", name)
+        } else if needs_settings(name) {
+            IndexError::illegal_argument(
+                "Analysis settings required - can't instantiate analysis factory",
+            )
+        } else {
+            unknown(what, "global ", name)
+        }
+    }
+
     /// The component that `wanted` names or defines, a `what`.
     fn find<T>(
         &self,
@@ -375,17 +391,10 @@ impl Parts<'_> {
         named: impl Fn(&str) -> Result<Option<T>, IndexError>,
         define: impl Fn(&str, &str, &Params) -> Result<Option<T>, Refusal>,
     ) -> Result<Component<T>, IndexError> {
-        let unknown = |name: &str, scope: &str| {
-            IndexError::illegal_argument(format!("failed to find {scope}{what} under [{name}]"))
-        };
         match wanted {
             request::Component::Named(name) => match named(name)? {
                 Some(part) => Ok(Component::new(name, part)),
-                None if self.indexed => Err(unknown(name, "")),
-                None if needs_settings(name) => Err(IndexError::illegal_argument(
-                    "Analysis settings required - can't instantiate analysis factory",
-                )),
-                None => Err(unknown(name, "global ")),
+                None => Err(self.unknown(what, name)),
             },
             request::Component::Anonymous(settings) => {
                 let Some(kind) = settings.get("type").and_then(Value::as_str) else {
@@ -401,11 +410,15 @@ impl Parts<'_> {
                 let name = format!("__anonymous__{kind}");
                 let part = define(&name, kind, &Params::new(settings))
                     .map_err(Refusal::into_error)?
-                    .ok_or_else(|| unknown(kind, "global "))?;
+                    .ok_or_else(|| unknown(what, "global ", kind))?;
                 Ok(Component::new(name, part))
             }
         }
     }
+}
+
+fn unknown(what: &str, scope: &str, name: &str) -> IndexError {
+    IndexError::illegal_argument(format!("failed to find {scope}{what} under [{name}]"))
 }
 
 /// Whether OpenSearch has a component `name` only with settings of its own.

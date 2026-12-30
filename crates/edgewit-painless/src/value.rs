@@ -81,9 +81,13 @@ pub enum Object {
     Lookup(Box<dyn Lookup>),
     /// What `params._fields` has of a field: the list of what is stored.
     Stored(Value),
-    /// A latitude and a longitude.
     /// A count that OpenSearch hands to a script: a `Number` of no class that scripts know.
     Count(i64),
+    /// An object of a class of `classes::facts`, with what its methods give.
+    Facts(&'static str, Vec<Value>),
+    /// The letters of a word, in a class that scripts do not know.
+    Letters(Arc<str>),
+    /// A latitude and a longitude.
     Point(f64, f64),
     /// Bytes that no text has to be made of.
     Bytes(Arc<[u8]>),

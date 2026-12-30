@@ -49,7 +49,7 @@ impl Scored<'_> {
 
 impl Stats {
     /// `weight(field:term in doc) [PerFieldSimilarity], result of:` for one clause.
-    pub(super) fn explain(self, clause: &Scored<'_>) -> Explanation {
+    pub(super) fn explain(&self, clause: &Scored<'_>) -> Explanation {
         let mut weight = Explanation::new_with_string(
             format!(
                 "weight({} in {}){}, result of:",
@@ -84,7 +84,7 @@ impl Stats {
         weight
     }
 
-    fn explain_idf(self, clause: &Scored<'_>) -> Explanation {
+    fn explain_idf(&self, clause: &Scored<'_>) -> Explanation {
         let mut terms = clause.held.iter().map(|term| {
             let mut idf = Explanation::new(
                 "idf, computed as log(1 + (N - n + 0.5) / (n + 0.5)) from:",
@@ -112,7 +112,7 @@ impl Stats {
         sum
     }
 
-    fn explain_tf(self, clause: &Scored<'_>) -> Explanation {
+    fn explain_tf(&self, clause: &Scored<'_>) -> Explanation {
         let length = match self.weighing.length {
             Length::Places | Length::Words => byte4_to_int(clause.length),
             Length::One => 1,

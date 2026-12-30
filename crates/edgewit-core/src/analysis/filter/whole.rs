@@ -50,6 +50,7 @@ pub fn limit(tokens: &mut Tokens<'_>, max: usize, all: bool) {
     if !all {
         // It read no more tokens than those.
         tokens.refused = None;
+        tokens.cut = true;
         tokens.end_offset = match tokens.reads {
             Reads::Token => last.end,
             Reads::Delimiter => {

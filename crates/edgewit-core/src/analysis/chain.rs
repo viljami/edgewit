@@ -59,6 +59,7 @@ impl Chain {
                 flat: false,
                 budget,
                 refused: None,
+                cut: false,
             };
         }
         let mut filtered = Filtered::new(text);
@@ -83,6 +84,7 @@ impl Chain {
             flat: false,
             budget,
             refused: None,
+            cut: false,
         }
     }
 

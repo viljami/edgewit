@@ -7,6 +7,7 @@ use tantivy::query::EmptyQuery;
 
 use self::{
     build::Builder,
+    choice::Choice,
     query::IntervalsQuery,
     source::{Alike, Source},
 };
@@ -22,12 +23,15 @@ use crate::{
     error::{ErrorKind, IndexError},
     fields,
     mapping::{FieldType, Mappings},
+    painless::Definition,
 };
 
 mod build;
+mod choice;
 mod parse;
 mod places;
 mod query;
+mod shown;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -103,11 +107,22 @@ pub enum Like {
     },
 }
 
-/// Which places of a rule count: those that lie to the places of another `rule` as `relation` says.
+/// Which places of a rule count.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Filter {
-    pub relation: String,
-    pub rule: Rule,
+pub enum Filter {
+    /// Those that lie to the places of another `rule` as `relation` says.
+    Lies { relation: String, rule: Rule },
+    /// Those that a script takes.
+    Script(Definition),
+}
+
+impl Filter {
+    fn rule(&self) -> Option<&Rule> {
+        match self {
+            Self::Lies { rule, .. } => Some(rule),
+            Self::Script(_) => None,
+        }
+    }
 }
 
 impl Intervals {
@@ -132,7 +147,7 @@ impl Rule {
             }
         };
         fields.extend(field.map(String::as_str));
-        let filter = filter.map(|filter| &filter.rule);
+        let filter = filter.and_then(|filter| filter.rule());
         for rule in rules.iter().chain(filter) {
             rule.add_fields(fields);
         }
@@ -171,8 +186,8 @@ impl Rule {
                 filter
             }
         };
-        if let Some(filter) = filter {
-            filter.rule.each_field(with);
+        if let Some(Filter::Lies { rule, .. }) = filter.as_deref_mut() {
+            rule.each_field(with);
         }
     }
 }
@@ -198,13 +213,15 @@ pub fn compile(ctx: &Context<'_>, query: &Intervals) -> Result<Compiled, IndexEr
     let builder = Builder {
         mappings,
         index: Some((ctx.searcher, ctx.schema.text)),
+        script: &|definition| Choice::on(ctx, definition),
     };
     let source = builder
         .rule(&query.rule, &query.field)
         .map_err(|error| match error.kind {
-            ErrorKind::IllegalArgumentException | ErrorKind::NumberFormatException => {
-                uncreated::by(ctx, error)
-            }
+            ErrorKind::IllegalArgumentException
+            | ErrorKind::NumberFormatException
+            | ErrorKind::ResourceNotFoundException
+            | ErrorKind::ScriptException => uncreated::by(ctx, error),
             _ => error,
         })?;
     Ok(Box::new(IntervalsQuery {
@@ -278,6 +295,7 @@ fn outline(mappings: &Mappings, query: &Intervals) -> Option<Source> {
     let builder = Builder {
         mappings,
         index: None,
+        script: &|definition| Ok(Choice::outline(definition)),
     };
     builder.rule(&query.rule, &query.field).ok()
 }

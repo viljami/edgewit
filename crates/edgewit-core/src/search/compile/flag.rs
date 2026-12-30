@@ -70,6 +70,7 @@ fn weight(
     let stats = Stats {
         doc_count,
         sum_total_term_freq,
+        sum_doc_freq: sum_total_term_freq,
         weighing: similarity.weighing(false),
     };
     stats.once(Held::once(with_value), boost)
