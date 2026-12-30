@@ -107,6 +107,7 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 These are validated, kept and shown, and change nothing. A client that relies on one gets no protection from it:
 
 - Index settings: the ones of ADR 0104 and ADR 0285, such as `index.codec` and `index.merge.policy.max_merged_segment`.
+- `index.ingestion_source.num_processor_threads`, `internal_queue_size`, `warmup.*`, `pointer_based_lag_update_interval` and consumer properties that tune OpenSearch's Kafka client (ADR 0490).
 
 ## 8. Order
 

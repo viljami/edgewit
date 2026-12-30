@@ -188,6 +188,8 @@
 
 | `POST`, `PUT [/{index}]/_bulk/stream` | [A `_bulk` that stays open](../../guides/ingestion/#one-request-that-stays-open): each batch is answered while the client still sends, by `batch_size` and `batch_interval` (25.11.0). Needs no plugin |
 
+| `POST /{index}/ingestion/_pause`, `POST /{index}/ingestion/_resume`, `GET /{index}/ingestion/_state` | An index that [reads a Kafka topic](../../guides/reading-from-kafka/) or an [Amazon Kinesis stream](../../guides/reading-from-kinesis/): halt it, have it go on, also from another offset or time, and see where each shard is (vNEXT) |
+
 | `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 
 | `POST [/{index}]/_prometheus/api/v1/write` | [Prometheus remote write](../../guides/metrics/#from-a-prometheus) 1.0, a document for each sample (10.0.0). Not in OpenSearch |

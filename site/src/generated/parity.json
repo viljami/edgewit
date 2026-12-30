@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 759,
+	"served": 762,
 	"areas": [
 		{
 			"area": "core",
@@ -82,12 +82,8 @@
 		{
 			"area": "ingestion",
 			"total": 3,
-			"served": 0,
-			"missing": [
-				"POST /{index}/ingestion/_pause",
-				"POST /{index}/ingestion/_resume",
-				"GET /{index}/ingestion/_state"
-			]
+			"served": 3,
+			"missing": []
 		},
 		{
 			"area": "insights",
