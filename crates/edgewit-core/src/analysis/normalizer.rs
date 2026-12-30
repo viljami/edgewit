@@ -90,7 +90,7 @@ impl Normalizer {
             })?;
             // One that needs the rest of the chain, such as synonyms, makes other words.
             let filter = filter
-                .finish(&wanted, &chain, analyzers, true)
+                .finish(&wanted, &chain, analyzers, &[])
                 .ok()
                 .filter(Filter::normalizes)
                 .ok_or_else(|| refused(format!("may not use filter [{wanted}]")))?;

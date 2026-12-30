@@ -334,7 +334,7 @@ impl Analyzers {
                 .filter(&wanted)
                 .map_err(Refusal::Use)?
                 .ok_or_else(|| missing("filter", &wanted))?
-                .finish(&wanted, &chain, self, true)?;
+                .finish(&wanted, &chain, self, &[])?;
             chain.filters.push(Component::new(wanted, filter));
         }
         let gap = params

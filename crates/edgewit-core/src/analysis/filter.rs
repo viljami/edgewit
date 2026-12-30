@@ -357,6 +357,15 @@ impl Filter {
         }
     }
 
+    /// How many filters it is, with those in it.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        match self {
+            Self::Several(chains) => chains.iter().flatten().map(Self::count).sum::<usize>() + 1,
+            _ => 1,
+        }
+    }
+
     /// Whether the filter, or one in it, is one that `is`.
     fn has(&self, is: &impl Fn(&Self) -> bool) -> bool {
         match self {
