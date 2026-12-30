@@ -8,6 +8,8 @@ API. This page is the contract for anything that streams into it: how big a requ
 when to retry, and how to make a retry harmless. An example sidecar in the repository follows it, for
 [NATS JetStream](https://docs.nats.io/nats-concepts/jetstream) and [Apache Iggy](https://iggy.apache.org/).
 
+Is your data in Kafka or Amazon Kinesis? An index can [read a topic](../reading-from-kafka/) or [a stream](../reading-from-kinesis/) itself, without a program between them (vNEXT).
+
 Metrics need none of this: an OpenTelemetry client [sends them straight to Edgewit](../metrics/) (10.0.0).
 
 ## The `_bulk` contract

@@ -19,7 +19,7 @@
 
 | Analysis and scores | the filters `condition` and `predicate_token_filter`, and `similarity` of `type: scripted`, which need scripts |
 
-| Index APIs | Tiers (`_tier`), ingestion from Kafka and Kinesis |
+| Index APIs | Tiers (`_tier`); an index that [reads a stream](../../guides/reading-from-kafka/) from a Kafka with Kerberos, OAuth or Java key stores |
 
 | Cluster APIs | The settings `exporter.remote.*` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 

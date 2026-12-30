@@ -18109,6 +18109,75 @@
         },
         "summary": "Handles `POST /{index}/_validate/query`, as `GET`."
       }
+    },
+    "/{index}/ingestion/_pause": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter, 404 for a missing index.",
+        "operationId": "pause",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The indices read no further. `failures` names those that read no stream."
+          }
+        },
+        "summary": "Handles `POST /{index}/ingestion/_pause`."
+      }
+    },
+    "/{index}/ingestion/_resume": {
+      "post": {
+        "description": "# Errors\n\n400 for a bad parameter or body, 404 for a missing index.",
+        "operationId": "resume",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The indices read on. `failures` names the shards that could not be told."
+          }
+        },
+        "summary": "Handles `POST /{index}/ingestion/_resume`, whose body may say where shards go on from."
+      }
+    },
+    "/{index}/ingestion/_state": {
+      "get": {
+        "description": "# Errors\n\n400 for a bad parameter or a closed index, 404 for a missing one.",
+        "operationId": "state",
+        "parameters": [
+          {
+            "description": "An index expression: names, `*` wildcards, commas or `_all`.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`ingestion_state`: what the shards of each index are at."
+          }
+        },
+        "summary": "Handles `GET /{index}/ingestion/_state`."
+      }
     }
   }
 }

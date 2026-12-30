@@ -110,6 +110,8 @@ export default defineConfig({
 						{ label: 'Sharing a node', slug: 'guides/sharing-a-node' },
 						{ label: 'Index definition files', slug: 'guides/index-definitions' },
 						{ label: 'Streaming data in', slug: 'guides/ingestion' },
+						{ label: 'Reading from Kafka', slug: 'guides/reading-from-kafka' },
+						{ label: 'Reading from Kinesis', slug: 'guides/reading-from-kinesis' },
 						{ label: 'Metrics from devices', slug: 'guides/metrics' },
 						{ label: 'Transforms', slug: 'guides/transforms' },
 						{ label: 'Rollups', slug: 'guides/rollups' },
