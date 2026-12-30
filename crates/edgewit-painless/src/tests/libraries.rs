@@ -1,5 +1,7 @@
 //! What only the scripts of one context have.
 
+use std::cell::Cell;
+
 use rstest::rstest;
 
 use super::{context, params};
@@ -18,6 +20,7 @@ use crate::{
 /// is a text that none of them takes.
 fn run(script: &str, library: Library) -> Result<String, Box<Report>> {
     let limits = Limits {
+        taken: &Cell::default(),
         bytes: 10_000,
         stop: &|| Ok(()),
         help: &|name, of| {

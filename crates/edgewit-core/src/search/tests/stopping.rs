@@ -60,6 +60,46 @@ fn a_search_without_time_stops_early_and_says_so(#[case] mut body: Value) {
     assert_eq!(late.aggregations.is_some(), whole.aggregations.is_some());
 }
 
+/// A script can take long for one document, so the clock is looked at after each.
+#[rstest]
+#[case::query(json!({"query": {"script": {"script": "doc['n'].value >= 0"}}}))]
+#[case::score(json!({"query": {"script_score": {"query": {"match_all": {}}, "script": {"source": "1"}}}}))]
+#[case::function(json!({"query": {"function_score": {"script_score": {"script": "1"}}}}))]
+#[case::sort(json!({"sort": {"_script": {"type": "number", "script": "doc['n'].value"}}}))]
+fn a_script_stops_after_a_document(#[case] mut body: Value) {
+    let items = many();
+    body["track_total_hits"] = json!(true);
+    let whole = items.search(&body).unwrap();
+    assert_eq!((whole.timed_out, whole.total.unwrap().0), (false, 3000));
+
+    let late = items.search(&at_once(body)).unwrap();
+    let total = late.total.unwrap().0;
+    assert!(late.timed_out);
+    assert!(total <= 3 * 64, "{total}");
+}
+
+/// An aggregation gets its documents in blocks, and its script stops inside of one.
+#[rstest]
+#[case::values(json!({"stats": {"script": "doc['n'].value"}}), "/m/count")]
+#[case::metric(json!({"scripted_metric": {
+    "init_script": "state.n = 0", "map_script": "state.n++", "combine_script": "state.n",
+    "reduce_script": "int all = 0; for (n in states) { if (n != null) { all += n } } all",
+}}), "/m/value")]
+fn a_script_stops_inside_a_block(#[case] agg: Value, #[case] count: &str) {
+    let items = many();
+    let body = json!({"size": 0, "aggs": {"m": agg}});
+    let counted = |found: SearchResult| {
+        let found = Value::Object(found.aggregations.unwrap());
+        found.pointer(count).unwrap().as_u64()
+    };
+    assert_eq!(counted(items.search(&body).unwrap()), Some(3000));
+
+    let late = items.search(&at_once(body)).unwrap();
+    assert!(late.timed_out);
+    let ran = counted(late);
+    assert!(ran <= Some(3), "{ran:?}");
+}
+
 #[test]
 fn a_search_that_stopped_inside_must_not_takes_no_wrong_hit() {
     let items = many();

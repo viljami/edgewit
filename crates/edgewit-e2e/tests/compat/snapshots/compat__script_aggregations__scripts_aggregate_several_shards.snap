@@ -1,0 +1,32 @@
+---
+source: crates/edgewit-e2e/tests/compat/script_aggregations.rs
+expression: "answers.join(\"\\n\")"
+---
+{"aggs":{"a":{"scripted_metric":{"combine_script":"return state.sum","init_script":"state.sum = 0L","map_script":"state.sum += doc['n'].value","reduce_script":"long sum = 0; for (s in states) { if (s != null) { sum += s } } return sum"}}},"size":0}
+  200 {"value":780}
+{"aggs":{"a":{"scripted_metric":{"combine_script":"return state","init_script":"state.at = null; state.k = null","map_script":"def at = doc['at'].value; if (state.at == null || at.isAfter(state.at)) { state.at = at; state.k = doc['k'].value }","reduce_script":"def last = null; for (s in states) { if (s != null && s.at != null && (last == null || s.at.isAfter(last.at))) { last = s } } return last"}}},"size":0}
+  200 {"value":{"at":"2024-01-01T00:40:00.000Z","k":"c"}}
+{"aggs":{"a":{"scripted_metric":{"combine_script":"return state.words","init_script":"state.words = new TreeMap()","map_script":"state.words.merge(doc['k'].value, 1, (a, b) -> a + b)","reduce_script":"Map all = new TreeMap(); for (s in states) { for (e in s.entrySet()) { all.merge(e.getKey(), e.getValue(), (a, b) -> a + b) } } return all"}}},"size":0}
+  200 {"value":{"a":14,"b":13,"c":13}}
+{"aggs":{"a":{"scripted_metric":{"combine_script":"return state.n","map_script":{"id":"INDEX-map"},"params":{"by":2},"reduce_script":{"id":"INDEX-reduce"}}}},"size":0}
+  200 {"value":160}
+{"aggs":{"a":{"aggs":{"newest":{"scripted_metric":{"combine_script":"return state","init_script":"state.at = null; state.k = null","map_script":"def at = doc['at'].value; if (state.at == null || at.isAfter(state.at)) { state.at = at; state.k = doc['k'].value }","reduce_script":"def last = null; for (s in states) { if (s != null && s.at != null && (last == null || s.at.isAfter(last.at))) { last = s } } return last"}},"sum":{"scripted_metric":{"combine_script":"return state.sum","init_script":"state.sum = 0L","map_script":"state.sum += doc['n'].value","reduce_script":"long sum = 0; for (s in states) { if (s != null) { sum += s } } return sum"}}},"terms":{"field":"k"}}},"size":0}
+  200 {"buckets":[{"doc_count":14,"key":"a","newest":{"value":{"at":"2024-01-01T00:27:00.000Z","k":"a"}},"sum":{"value":273}},{"doc_count":13,"key":"b","newest":{"value":{"at":"2024-01-01T00:33:00.000Z","k":"b"}},"sum":{"value":247}},{"doc_count":13,"key":"c","newest":{"value":{"at":"2024-01-01T00:40:00.000Z","k":"c"}},"sum":{"value":260}}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}
+{"aggs":{"a":{"aggs":{"sum":{"scripted_metric":{"combine_script":"return state.sum","init_script":"state.sum = 0L","map_script":"state.sum += doc['n'].value","reduce_script":"long sum = 0; for (s in states) { if (s != null) { sum += s } } return sum"}}},"histogram":{"extended_bounds":{"max":60,"min":0},"field":"n","interval":15}}},"size":0}
+  200 {"buckets":[{"doc_count":15,"key":0.0,"sum":{"value":105}},{"doc_count":15,"key":15.0,"sum":{"value":330}},{"doc_count":10,"key":30.0,"sum":{"value":345}},{"doc_count":0,"key":45.0,"sum":{"value":0}},{"doc_count":0,"key":60.0,"sum":{"value":0}}]}
+{"aggs":{"a":{"aggs":{"sum":{"sum":{"field":"n"}}},"terms":{"order":{"sum":"desc"},"script":"doc['k'].value + doc['n'].value % 2"}}},"size":0}
+  200 {"buckets":[{"doc_count":7,"key":"a1","sum":{"value":147.0}},{"doc_count":7,"key":"c0","sum":{"value":140.0}},{"doc_count":7,"key":"b1","sum":{"value":133.0}},{"doc_count":7,"key":"a0","sum":{"value":126.0}},{"doc_count":6,"key":"c1","sum":{"value":120.0}},{"doc_count":6,"key":"b0","sum":{"value":114.0}}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}
+{"aggs":{"a":{"aggs":{"x":{"avg":{"script":{"id":"INDEX-value"}}}},"terms":{"field":"k","order":{"x":"desc"}}}},"size":0}
+  200 {"buckets":[{"doc_count":13,"key":"c","x":{"value":40.0}},{"doc_count":14,"key":"a","x":{"value":39.0}},{"doc_count":13,"key":"b","x":{"value":38.0}}],"doc_count_error_upper_bound":0,"sum_other_doc_count":0}
+{"aggs":{"a":{"cardinality":{"field":"k","script":"_value + doc['n'].value % 3"}}},"size":0}
+  200 {"value":3}
+{"aggs":{"a":{"composite":{"sources":[{"half":{"terms":{"script":"doc['n'].value < 20 ? 'low' : 'high'"}}},{"k":{"terms":{"field":"k"}}}]}}},"size":0}
+  200 {"after_key":{"half":"low","k":"c"},"buckets":[{"doc_count":7,"key":{"half":"high","k":"a"}},{"doc_count":6,"key":{"half":"high","k":"b"}},{"doc_count":7,"key":{"half":"high","k":"c"}},{"doc_count":7,"key":{"half":"low","k":"a"}},{"doc_count":7,"key":{"half":"low","k":"b"}},{"doc_count":6,"key":{"half":"low","k":"c"}}]}
+{"aggs":{"a":{"composite":{"after":{"half":"high","k":"b"},"sources":[{"half":{"terms":{"script":"doc['n'].value < 20 ? 'low' : 'high'"}}},{"k":{"terms":{"field":"k"}}}]}}},"size":0}
+  200 {"after_key":{"half":"low","k":"c"},"buckets":[{"doc_count":7,"key":{"half":"high","k":"c"}},{"doc_count":7,"key":{"half":"low","k":"a"}},{"doc_count":7,"key":{"half":"low","k":"b"}},{"doc_count":6,"key":{"half":"low","k":"c"}}]}
+{"aggs":{"a":{"multi_terms":{"size":3,"terms":[{"field":"k"},{"script":"doc['n'].value % 2 == 0"}]}}},"size":0}
+  200 {"buckets":[{"doc_count":7,"key":["a","false"],"key_as_string":"a|false"},{"doc_count":7,"key":["a","true"],"key_as_string":"a|true"},{"doc_count":7,"key":["b","false"],"key_as_string":"b|false"}],"doc_count_error_upper_bound":0,"sum_other_doc_count":19}
+{"aggs":{"a":{"weighted_avg":{"value":{"script":"doc['n'].value"},"weight":{"script":"doc['n'].value % 2"}}}},"size":0}
+  200 {"value":20.0}
+{"aggs":{"a":{"aggs":{"best":{"moving_fn":{"buckets_path":"sum","script":"MovingFunctions.holt(values, 0.5, 0.2)","window":3}},"each":{"bucket_script":{"buckets_path":{"count":"_count","sum":"sum"},"script":{"id":"INDEX-each"}}},"full":{"bucket_selector":{"buckets_path":{"count":"_count"},"script":"params.count == 7"}},"sum":{"sum":{"field":"n"}}},"histogram":{"field":"n","interval":7}}},"size":0}
+  200 {"buckets":[{"best":{"value":null},"doc_count":7,"each":{"value":3.0},"key":0.0,"sum":{"value":21.0}},{"best":{"value":21.0},"doc_count":7,"each":{"value":10.0},"key":7.0,"sum":{"value":70.0}},{"best":{"value":45.5},"doc_count":7,"each":{"value":17.0},"key":14.0,"sum":{"value":119.0}},{"best":{"value":84.7},"doc_count":7,"each":{"value":24.0},"key":21.0,"sum":{"value":168.0}},{"best":{"value":133.7},"doc_count":7,"each":{"value":31.0},"key":28.0,"sum":{"value":217.0}}]}

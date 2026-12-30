@@ -26,6 +26,10 @@ fn counts(with: u64, documents: u64, background_with: u64, background: u64) -> C
     }
 }
 
+fn scored(by: &Heuristic, counts: &Counts) -> Result<f64, IndexError> {
+    by.scorer(&Shelf::default())?.score(counts)
+}
+
 /// The scores OpenSearch 3.10.1 gives.
 #[rstest]
 #[case::jlh("jlh", json!({}), (4, 8, 5, 40), 1.5)]
@@ -50,7 +54,7 @@ fn a_heuristic_scores_a_value(
     #[case] expected: f64,
 ) {
     let counts = counts(with, documents, background_with, background);
-    let score = heuristic(name, &options).score(&counts).unwrap();
+    let score = scored(&heuristic(name, &options), &counts).unwrap();
     assert!(
         score.total_cmp(&expected).is_eq() || (score - expected).abs() < 1e-12,
         "{score}"
@@ -66,9 +70,7 @@ fn mutual_information_is_in_bits(
     #[case] expected: f64,
 ) {
     let counts = counts(with, documents, background_with, background);
-    let score = heuristic("mutual_information", &json!({}))
-        .score(&counts)
-        .unwrap();
+    let score = scored(&heuristic("mutual_information", &json!({})), &counts).unwrap();
     assert!((score - expected).abs() < 1e-12, "{score}");
 }
 
@@ -77,7 +79,7 @@ fn mutual_information_is_in_bits(
 fn a_background_apart_from_the_bucket() {
     let apart = heuristic("chi_square", &json!({"background_is_superset": false}));
     let within = heuristic("chi_square", &json!({}));
-    let score = |by: &Heuristic, counts: Counts| by.score(&counts).unwrap();
+    let score = |by: &Heuristic, counts: Counts| scored(by, &counts).unwrap();
     assert!(
         (score(&apart, counts(4, 8, 4, 32)) - score(&within, counts(4, 8, 8, 40))).abs() < 1e-12
     );
@@ -95,7 +97,7 @@ fn counts_that_cannot_be_are_refused(
     #[case] why: &str,
 ) {
     let counts = counts(with, documents, background_with, background);
-    let refused = heuristic(name, &json!({})).score(&counts).unwrap_err();
+    let refused = scored(&heuristic(name, &json!({})), &counts).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::IllegalArgumentException);
     assert!(refused.reason.starts_with(why), "{}", refused.reason);
 }

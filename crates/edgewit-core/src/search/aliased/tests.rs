@@ -105,9 +105,10 @@ fn an_aggregation_on_the_index_reads_its_name(#[case] body: Value) {
 
     let named = format!("{:?}", aggs(&asked, &meta(plain)));
 
-    let read = "field: Some(\"_index\"), missing: Some(String(\"logs\"))";
     assert_ne!(places, 0);
-    assert_eq!(named.matches(read).count(), places, "{named}");
+    assert_eq!(named.matches("Some(\"_index\")").count(), places, "{named}");
+    let named = named.matches("Some(String(\"logs\"))").count();
+    assert_eq!(named, places);
 }
 
 #[test]

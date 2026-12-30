@@ -301,6 +301,7 @@ mod routing_writes;
 mod sampler_aggs;
 mod score_sorts;
 mod scores_on_demand;
+mod script_aggregations;
 mod script_copies;
 mod script_execute;
 mod script_score;

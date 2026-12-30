@@ -45,7 +45,7 @@ fn a_value_is_compared_with_the_whole_index() {
 fn values_that_no_document_of_the_bucket_has() {
     let asked = json!({"significant_terms": {
         "field": "tag", "min_doc_count": 0, "size": 100, "shard_size": 100, "include": ["t0", "t39"],
-        "script_heuristic": {"script": "params._superset_freq"},
+        "script_heuristic": {"script": "params._superset_freq * 1.0"},
     }});
     let shown = visits().aggregate("visits", &low(&asked)).unwrap();
     let rows: Vec<&Value> = shown["low"]["x"]["buckets"]

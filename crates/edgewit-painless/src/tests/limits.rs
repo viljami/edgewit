@@ -135,6 +135,7 @@ fn a_script_stops_when_it_is_told_to(#[case] script: &'static str) {
             bytes: 1_000_000,
             stop: &stop,
             help: &|_, _| Ok(Value::Null),
+            taken: &Cell::default(),
         };
         let script = Script::new(script, &context()).unwrap();
         let report = script.run(vec![Value::Null], &limits).unwrap_err();

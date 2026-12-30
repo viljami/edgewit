@@ -3,8 +3,8 @@
 //!
 //! A line break in a script or an answer is written as `\n`.
 
-use super::{deep, run};
-use crate::Report;
+use super::{context, deep, run, run_in};
+use crate::{Report, check::Context};
 use rstest::rstest;
 
 /// `IllegalArgumentException` as OpenSearch writes it in a response.
@@ -33,10 +33,32 @@ fn described(report: &Report) -> String {
     format!("{kind} error at {offset} in {start}..{end}, {class}{why}")
 }
 
+/// `MovingFunctions` in the script of a `moving_fn`: a call, and what it gave.
+#[test]
+fn moving_functions_answer_as_in_opensearch() {
+    let recorded: Vec<&str> = include_str!("answers/moving.txt").lines().collect();
+    let context = Context {
+        library: Some("moving-function"),
+        ..context()
+    };
+    for pair in recorded.chunks(2) {
+        let script = format!("return MovingFunctions.{}", pair[0]);
+        let answer = match run_in(&context, &script, 1_000_000) {
+            Ok(answer) => answer,
+            Err(report) => {
+                let why = report.fault.why.unwrap_or_default();
+                format!("{}: {why}", snake(report.fault.class))
+            }
+        };
+        assert_eq!(format!("=> {answer}"), pair[1], "{}", pair[0]);
+    }
+}
+
 #[rstest]
 #[case::library(include_str!("answers/library.txt"))]
 #[case::more_of_the_library(include_str!("answers/library2.txt"))]
 #[case::times(include_str!("answers/times.txt"))]
+#[case::times_and_numbers(include_str!("answers/times2.txt"))]
 #[case::language(include_str!("answers/language.txt"))]
 fn a_script_answers_as_in_opensearch(#[case] recorded: &'static str) {
     deep(move || {

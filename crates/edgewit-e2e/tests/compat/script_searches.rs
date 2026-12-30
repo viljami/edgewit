@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// An index with a field of each type that scripts read, and four documents.
-async fn index(prefix: &str) -> String {
+pub async fn index(prefix: &str) -> String {
     let index = unique_name(prefix);
     let mut properties: Map<String, Value> = [
         ("n", "long"),
@@ -73,7 +73,7 @@ async fn index(prefix: &str) -> String {
 }
 
 /// The hits of an answer without what every hit has, or the error.
-fn brief(answer: &Value) -> Value {
+pub fn brief(answer: &Value) -> Value {
     let Some(hits) = answer["hits"]["hits"].as_array() else {
         let mut answer = answer.clone();
         if let Some(Value::Array(shards)) = answer["error"].get_mut("failed_shards") {

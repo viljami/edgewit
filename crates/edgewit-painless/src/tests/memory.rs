@@ -1,6 +1,8 @@
 //! The memory of a script is counted before it is taken: what is a thousand times larger than what the script holds
 //! is refused before it is made.
 
+use std::cell::Cell;
+
 use super::{context, deep, within};
 use crate::{
     Report, Script,
@@ -117,6 +119,7 @@ fn with_text(script: &str, bytes: usize) -> Result<Option<i32>, Box<Report>> {
         bytes,
         stop: &|| Ok(()),
         help: &|_, _| Ok(Value::Null),
+        taken: &Cell::default(),
     };
     let script = Script::new(script, &context()).unwrap();
     let params = super::map(vec![("s", Value::text("a".repeat(1000)))]);
@@ -184,6 +187,7 @@ fn a_format_stops_when_it_is_told_to() {
         bytes: BYTES,
         stop: &stop,
         help: &|_, _| Ok(Value::Null),
+        taken: &Cell::default(),
     };
     let text = format!(
         "return String.format('{}', new def[] {{1}})",

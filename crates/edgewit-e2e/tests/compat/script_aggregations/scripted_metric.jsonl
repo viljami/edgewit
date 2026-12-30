@@ -1,0 +1,73 @@
+{"size": 0, "aggs": {"a": {"scripted_metric": {"init_script": "state.l=[]", "map_script": "state.l.add(doc['n'].size()==0?0:doc['n'].value)", "combine_script": "return state.l", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return [1,2L,3.5f,4.5d,'a',true,null,(byte)1,(short)2,(char)'c',[1:2],['a':[1]]]", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return doc", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=doc['n']", "combine_script": "return state.x", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "if (doc['dt'].size()>0) state.x=doc['dt'].value", "combine_script": "return state.x", "reduce_script": "[states, states[0].getYear()]"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "Set s=new HashSet(); s.add(1); return s", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "Map s=new TreeMap(); s.put('a',1); return s", "reduce_script": "states[0] instanceof TreeMap"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return new StringBuilder('a')", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return new BigInteger('12')", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return new int[]{1,2}", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return new String[]{'a'}", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "if (doc['g'].size()>0) state.x=doc['g'].value", "combine_script": "return state.x", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.c = (state.c==null?0:state.c)+1", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.s = (state.s==null?0:state.s)+_score", "combine_script": "state", "reduce_script": "states"}}}, "query": {"match": {"t": "quick"}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.s=1", "combine_script": "return state", "reduce_script": "states"}}}, "query": {"term": {"k": "zzz"}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.s=1", "combine_script": "return null", "reduce_script": "states"}}}, "query": {"term": {"k": "zzz"}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.s=state", "combine_script": "return state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.s=1", "combine_script": "def l=[]; l.add(l); return l", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.s=1", "combine_script": "return 1", "reduce_script": "def l=[]; l.add(l); return l"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "throw new IllegalArgumentException('x')", "combine_script": "return 1", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "throw new IllegalArgumentException('x')", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return 1", "reduce_script": "throw new IllegalArgumentException('x')"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "reduce_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"init_script": "state.x=1", "combine_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": null}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": 3}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "1", "zz": 3}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "1", "params": "a"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": "a"}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"init_script": {"source": "state.x=[params.p]"}, "map_script": "state.x.add(params.p)", "combine_script": "params.p+params.q", "reduce_script": "[states,params.p,params]", "params": {"p": 2, "q": [1]}}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": {"source": "state.x=1", "params": {"p": 1}}, "combine_script": "1", "reduce_script": "states", "params": {"p": 2}}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": {"source": "states", "params": {"p": 1}}, "params": {"p": 2}}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=params.keySet().size(); state.y=params.doc['n'].size(); state.z=params._source.keySet().size()", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "params.c=(params.c==null?0:params.c)+1; state.x=params.c", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "params.l.add(1); state.x=params.l.size()", "combine_script": "[state,params.l]", "reduce_script": "[states,params.l]", "params": {"l": []}}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state = [:]; state.x=1", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=interval", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "state", "reduce_script": "states"}, "aggs": {"b": {"max": {"field": "n"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf"}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=doc['tf'].size()", "combine_script": "state.x", "reduce_script": "double s=0; for (x in states) s+=x; s"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf", "order": {"b": "asc"}}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "1"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf", "order": {"b.value": "asc"}}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "1"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf"}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "5"}}, "c": {"bucket_script": {"buckets_path": {"q": "b.value"}, "script": "params.q*2"}}, "d": {"cumulative_sum": {"buckets_path": "b"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf"}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "5"}}, "c": {"bucket_script": {"buckets_path": {"q": "b.value"}, "script": "params.q*2"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf"}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "'x'"}}, "c": {"bucket_script": {"buckets_path": {"q": "b.value"}, "script": "params.q*2"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "tf"}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "5"}}, "c": {"bucket_script": {"buckets_path": {"q": "b"}, "script": "params.q*2"}}}}}}
+{"size": 0, "aggs": {"a": {"nested": {"path": "ne"}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=(state.x==null?0:state.x)+doc['ne.x'].value", "combine_script": "state", "reduce_script": "states"}}}}}}
+{"size": 0, "aggs": {"a": {"filter": {"term": {"k": "zz"}}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return 'combined'", "reduce_script": "states"}}}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "n", "interval": 4}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return 'combined'", "reduce_script": "states"}}}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": {"id": "nope"}, "combine_script": "1", "reduce_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": {"source": "1", "lang": "expression"}, "combine_script": "1", "reduce_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": {"source": "1", "lang": "zz"}, "combine_script": "1", "reduce_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "return 1", "combine_script": "1", "reduce_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "state.y=2", "reduce_script": "states.size()"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "1"}, "meta": {"a": 1}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "Double.NaN", "reduce_script": "[states,1.0/0]"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "ZonedDateTime.ofInstant(Instant.ofEpochMilli(0),ZoneId.of('Z'))"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "1", "reduce_script": "new StringBuilder('a')"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "[1:2]", "reduce_script": "[states,states[0].containsKey(1),states[0].containsKey('1')]"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "Map m=new HashMap(); m.put(null,2); m", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"histogram": {"field": "n", "interval": 2}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return 'combined'", "reduce_script": "states"}}}}}}
+{"size": 0, "aggs": {"a": {"terms": {"field": "k", "min_doc_count": 0}, "aggs": {"b": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "return 'combined'", "reduce_script": "states"}}}}}, "query": {"term": {"k": "a"}}}
+{"size": 0, "aggs": {"a": {"sampler": {"shard_size": 2}, "aggs": {"b": {"terms": {"script": "_score"}}, "c": {"scripted_metric": {"map_script": "state.x=(state.x==null?0:state.x)+_score", "combine_script": "state.x", "reduce_script": "states"}}}}}, "query": {"match": {"t": "quick"}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "params=null; state.x=1", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "doc=null; state.x=1", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "_score=null; state.x=1", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"init_script": "params=null", "map_script": "state.x=1", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"init_script": "state=null", "map_script": "state.x=1", "combine_script": "state", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "params=null; return 1", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "state=null; return 1", "reduce_script": "states"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "state", "reduce_script": "params=null; return 1"}}}}
+{"size": 0, "aggs": {"a": {"scripted_metric": {"map_script": "state.x=1", "combine_script": "state", "reduce_script": "states=null; return 1"}}}}
