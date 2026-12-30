@@ -153,6 +153,7 @@ impl Command {
             }
             Self::Make(_)
             | Self::Describe(_)
+            | Self::Rest(_)
             | Self::Timewrap(_)
             | Self::Reverse
             | Self::Head { .. }

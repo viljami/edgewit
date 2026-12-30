@@ -1165,7 +1165,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-learn"
-version = "0.0.0"
+version = "34.1.0"
 dependencies = [
  "base64 0.22.1",
  "edgewit-forest",

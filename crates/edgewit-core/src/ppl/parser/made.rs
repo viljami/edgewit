@@ -1,5 +1,5 @@
 //! The commands that a query starts with instead of a search, and only outside of brackets (ADR 0416): `makeresults`,
-//! `describe` and `show datasources`.
+//! `describe`, `rest` and `show datasources`.
 
 use super::{Command, Parser, searches::invalid};
 use crate::{
@@ -23,6 +23,9 @@ impl Parser {
         }
         if self.take_keyword("describe") {
             return Ok(Some(Command::Describe(self.name()?)));
+        }
+        if self.take_keyword("rest") {
+            return self.rest().map(Some);
         }
         if !self.take_keyword("show") {
             return Ok(None);

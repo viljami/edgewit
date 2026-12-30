@@ -7,7 +7,7 @@ use std::{future::Future, pin::Pin};
 use edgewit_core::{
     mapping::FieldType,
     ppl::{
-        command::Command,
+        command::{Command, Rest},
         illegal,
         parser::Query,
         subsearch::Ask,
@@ -150,6 +150,9 @@ impl Runner<'_> {
     fn shape(&self, table: Table, command: &Command) -> Result<Table, SqlError> {
         if let Command::Describe(_) = command {
             return Ok(Table::of_groups(catalog::field_columns(), Vec::new()));
+        }
+        if let Command::Rest(_) = command {
+            return Ok(Table::of_groups(vec![Rest::column()], Vec::new()));
         }
         let mut found = Vec::new();
         for search in command.searches() {

@@ -159,6 +159,10 @@ impl Runner<'_> {
                 table = Table::of_groups(catalog::field_columns(), rows);
                 continue;
             }
+            if let Command::Rest(rest) = command {
+                table = self.health(rest).await?;
+                continue;
+            }
             if let Command::Learn(learn) = command {
                 table = self.learned(table, learn).await?;
                 continue;

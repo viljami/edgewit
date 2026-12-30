@@ -70,6 +70,7 @@ use self::{
 use crate::{
     config,
     error::OpenSearchError,
+    favicon,
     node::Node,
     tls::{nodes::Nodes, renew::Certificates},
 };
@@ -287,6 +288,9 @@ pub fn protect(router: Router, layer: Arc<Layer>) -> Router {
 }
 
 async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Next) -> Response {
+    if request.method() == axum::http::Method::GET && request.uri().path() == favicon::PATH {
+        return next.run(request).await;
+    }
     let access = classify(request.method().as_str(), request.uri().path());
     if let Access::SecurityApi(rest) = &access
         && let Some(answer) = connection_api::without_credentials(rest, &request)

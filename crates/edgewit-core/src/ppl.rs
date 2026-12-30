@@ -19,6 +19,8 @@ pub mod parser;
 pub mod plan;
 pub mod subsearch;
 pub mod table;
+pub mod terms;
+mod times;
 
 /// A query that does not parse, at `token` (`<EOF>` at the end), with the query up to it.
 #[must_use]

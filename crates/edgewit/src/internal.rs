@@ -221,7 +221,8 @@ pub(crate) async fn answer_with(
     Ok((status, answer.unwrap_or(Value::Null)))
 }
 
-async fn exchange(
+/// Sends a request to `router`; its status and its body as it is.
+pub(crate) async fn exchange(
     router: Router,
     method: Method,
     path: &str,

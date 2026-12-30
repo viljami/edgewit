@@ -9,6 +9,7 @@ use super::{
     command::{Command, named::renamed},
     field_not_found,
     parser::Query,
+    terms::condition,
 };
 use crate::{
     mapping::Mappings,
@@ -30,7 +31,7 @@ pub struct Plan {
     pub rest: Vec<Command>,
 }
 
-/// `query` on an index with `mappings`: the names of its fields without the index or the alias that may stand before them.
+/// `query` on an index with `mappings`: what it searches for as a condition, and the names of its fields without the index or the alias that may stand before them.
 /// After the first command that brings rows of another search, the table knows them.
 #[must_use]
 pub fn unqualified(mut query: Query, mappings: &Mappings) -> Query {
@@ -41,7 +42,12 @@ pub fn unqualified(mut query: Query, mappings: &Mappings) -> Query {
         let is_own = rows::known(name, mappings).is_none() && rows::known(own, mappings).is_some();
         is_own.then(|| own.to_owned())
     };
-    query.filter = query.filter.map(|filter| renamed(&filter, &known));
+    let mut terms = std::mem::take(&mut query.terms);
+    for term in &mut terms {
+        term.rename(&known);
+    }
+    let searched = condition(&terms, mappings);
+    query.filter = searched.or_else(|| query.filter.map(|filter| renamed(&filter, &known)));
     let own = query.commands.iter().take_while(|command| {
         command.searches().is_empty() && !matches!(command, Command::AppendPipe(_))
     });

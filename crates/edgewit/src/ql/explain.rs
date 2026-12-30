@@ -146,17 +146,28 @@ fn of_ppl(
         return Err(OpenSearchError::illegal_argument(why).into_response());
     }
     let (text, _) = crate::ppl::statement(body).ok_or_else(crate::ppl::payload)?;
+    if format == "yaml" {
+        return Err(refused(&ppl::unsupported("The format [yaml]")));
+    }
+    let (written, text) = ppl::parser::explained(&text).unwrap_or((String::new(), &text));
+    of_query(state, reader, &[format, named("mode"), written], text)
+}
+
+/// The operators that answer the PPL query `text`, shown in the standard form alone.
+pub(crate) fn of_query(
+    state: &AppState,
+    reader: &Reader,
+    modes: &[String],
+    text: &str,
+) -> Result<Response, Response> {
     let steps = || {
         check(&state.node, PPL_ENABLED)?;
-        if format == "yaml" {
-            return Err(ppl::unsupported("The format [yaml]"));
-        }
-        for mode in [format, named("mode")] {
+        for mode in modes {
             if ["simple", "extended", "cost"].contains(&mode.as_str()) {
                 return Err(ppl::unsupported(&format!("The explain mode [{mode}]")));
             }
         }
-        let parsed = ppl::parser::parse(&text)?;
+        let parsed = ppl::parser::parse(text)?;
         if parsed.indices() != [parsed.index.as_str()] {
             let what = "Explaining a query that is not one search";
             return Err(ppl::unsupported(what));
