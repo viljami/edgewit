@@ -1,9 +1,9 @@
 | Area | Missing |
 |---|---|
 
-| Queries | `script_score` with `painless`, `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
+| Queries | `template` and the deprecated `common`; `value_type: bitmap` in `terms` |
 
-| Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters`; a stored template in `collate`; `explain` in `inner_hits`; `_script` in `sort` |
+| Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters`; a stored template in `collate`; `explain` in `inner_hits` |
 
 | Search URL | `verbose_pipeline` |
 
@@ -23,7 +23,7 @@
 
 | Cluster APIs | The settings `exporter.remote.*` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 
-| [Scripts](../../guides/scripts/) | Painless in queries, sorts and aggregations; pipeline aggregations take a subset. In updates, copies and ingest pipelines: `java.time`, `java.math` and `java.text`; the language `expression` |
+| [Scripts](../../guides/scripts/) | Painless in aggregations; pipeline aggregations take a subset. `BigDecimal`, `java.text` and a few classes of `java.time`; vectors in `doc`; the language `expression` |
 
 | Copying data | Repositories other than `fs`, `s3`, `azure` and `gcs` |
 

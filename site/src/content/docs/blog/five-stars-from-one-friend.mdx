@@ -1,0 +1,77 @@
+---
+title: 'Five stars from one friend'
+description: 'Edgewit runs Painless scripts in searches: they score, choose and sort documents, and make columns. How a script stays off the documents that its user may not see.'
+date: 2026-12-30T18:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'The best bookshop in town has five stars. It has them from one person, who is the cousin of the owner.'
+---
+
+Four bookshops:
+
+| Shop | Stars | Votes |
+|---|---|---|
+| Harbour books | 4.5 | 12 |
+| Old books | 5.0 | 1 |
+| Books and coffee | 4.1 | 310 |
+| Corner books | | |
+
+Sort by stars, and Old books wins. It has them from one person, who is the cousin of the owner. Sort by votes, and a bad shop with many visitors beats a good one.
+
+The answer is a formula, and the formula is yours:
+
+```sh
+curl 'localhost:9200/shops/_search' -H 'Content-Type: application/json' -d '{
+  "query": {"script_score": {
+    "query": {"exists": {"field": "votes"}},
+    "script": {
+      "source": "doc[\"rating\"].value * saturation(doc[\"votes\"].value, params.half)",
+      "params": {"half": 10}
+    }
+  }}
+}'
+```
+
+Books and coffee comes first with 3.97. Harbour books has 2.45, and Old books 0.45.
+
+`function_score` could always multiply and add. This line it could not say. Edgewit vNEXT can: `script_score` and the query `script`,
+`_script` in `sort`, `script_fields` and `terms_set` take Painless, as in OpenSearch.
+
+## What day was it?
+
+Dates came along, because half of the scripts that people write ask about one:
+
+```text
+doc['opened'].value.getDayOfWeekEnum() == DayOfWeek.MONDAY
+ChronoUnit.DAYS.between(doc['opened'].value, ZonedDateTime.parse(params.now))
+doc['opened'].value.format(DateTimeFormatter.ofPattern('d.M.yyyy'))
+```
+
+A library for dates is a museum of exceptions: the 29th of February, the hour that a clock jumps over in March, the year 0. We asked OpenSearch 289 small questions of this kind, and
+keep its answers as tests.
+
+## The shop without votes
+
+Corner books has no votes, and `doc['votes'].value` is an error for it. In OpenSearch a script in a `bool` runs last, when the other clauses have
+already left that shop out. A search engine that asks the script first gives an error, where OpenSearch gives three shops.
+
+So the script goes last here too. The cheap clauses do the walking. The script sees what is left.
+
+## The shop you may not see
+
+There is a second reason to be careful about who a script gets to see. A user of Edgewit can have a role that hides documents. Now imagine this script:
+
+```text
+if (doc['owner'].value == 'the mayor') { throw new Exception('found') } return true
+```
+
+A search engine scores documents in blocks, before all filters have spoken. The hidden document would never be in the answer, and yet the error would say: it is there.
+
+In Edgewit a script does not run on a document that its user may not see. There is a test for each place that a script can stand in, nine of them, and each has a document in it that shouts when it is touched.
+
+## What is not there yet
+
+Aggregations still refuse scripts, apart from the small ones over buckets. They are [next](../../project/roadmap/).
+
+- [Search with a script](../../guides/scripts/#search-with-a-script): the examples, to run.
+- [Only if](../only-if/): scripts that change documents.
