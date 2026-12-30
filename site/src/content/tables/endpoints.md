@@ -19,7 +19,7 @@
 
 | `POST /_nodes[/{node_id}]/reload_secure_settings` | Answers as OpenSearch without a keystore password; password files are read whenever they are needed (25.4.0) |
 
-| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker` (all four since 30.1.0), `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (28.4.0); the JVM and transport metrics are left out |
+| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker` (all four since 30.1.0), `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (28.4.0), [`ingest`](../../guides/ingestion/#count-what-a-pipeline-does), `script`, `script_cache` and `http` (vNEXT); the JVM and transport metrics are left out |
 
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 
@@ -212,7 +212,7 @@
 | `GET`, `POST /_scripts/painless/_execute`, `GET /_scripts/painless/_context` | Try out a [script](../../guides/scripts/); the classes and methods that scripts may use (35.1.0) |
 | `GET /_script_language`, `GET /_script_context` | The script languages, what each is for, and the methods of its scripts (23.8.0) |
 
-| `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with 18 processors, `?search_pipeline=` and `index.search.default_pipeline` (14.3.0) |
+| `PUT`, `GET`, `DELETE /_search/pipeline/{id}`, `GET /_search/pipeline` | [Search pipelines](../../guides/search-pipelines/) with 19 processors, `?search_pipeline=` and `index.search.default_pipeline` (14.3.0) |
 
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 

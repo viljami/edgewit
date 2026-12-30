@@ -5,9 +5,8 @@
 
 | Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters`; a stored template in `collate`; `explain` in `inner_hits` |
 
-| Search URL | `verbose_pipeline` |
 
-| [Search pipelines](../../guides/search-pipelines/) | `hybrid_score_explanation`, `agentic_query_translator`, `agentic_context`, counts in `_nodes/stats` |
+| [Search pipelines](../../guides/search-pipelines/) | `agentic_query_translator`, `agentic_context` |
 
 | Bucket aggregations | `significant_terms`, `significant_text` and samplers under `nested` |
 

@@ -678,6 +678,20 @@ on its way to `requests-shop`.
 
 [Scripts](../scripts/) has the language, stored scripts and the limits.
 
+### Count what a pipeline does
+
+`_nodes/stats/ingest` counts for each node how often a pipeline and each of its processors ran, how often they failed, and how long they took:
+
+```sh
+curl 'localhost:9200/_nodes/stats/ingest?filter_path=nodes.*.ingest.pipelines.requests'
+```
+
+A processor with an `if` has the type `conditional` and counts the documents for which the condition held. One with `ignore_failure` or `on_failure` counts its failures too, so errors that no
+client sees show up here. The counts start at 0 when the server starts, and go on after a change that keeps the number and types of the processors.
+
+`_nodes/stats/script_cache` counts the scripts compiled for each purpose. A number that grows with every request is a script with values in its text: give them as `params`, and it is
+compiled once.
+
 ### Pipelines and updates
 
 Since 33.0.0 updated documents go through the pipelines of their index too:
