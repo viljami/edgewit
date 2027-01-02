@@ -64,7 +64,7 @@ curl --cert shipper.pem --key shipper-key.pem https://search.example.com:9200/lo
 
 ### Revoked certificates
 
-Give Edgewit the revocation lists of your authorities (vNEXT), PEM or DER:
+Give Edgewit the revocation lists of your authorities (39.2.0), PEM or DER:
 
 ```toml
 [tls]
