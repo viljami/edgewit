@@ -141,6 +141,16 @@ pub fn describe(mappings: &Mappings, query: &RankFeature) -> String {
 }
 
 impl RankFeature {
+    /// The term that stands for its number, as Lucene shows it.
+    #[must_use]
+    pub fn term(&self, mappings: &Mappings) -> String {
+        let Ok(Some(feature)) = Feature::at(mappings, &self.field) else {
+            return "MatchNoDocsQuery(\"\")".to_owned();
+        };
+        let (field, name) = feature.names();
+        format!("{field}:{name}")
+    }
+
     /// Whether a score depends on the other numbers of the shard.
     #[must_use]
     pub fn has_mean(&self) -> bool {

@@ -5,7 +5,7 @@ use num_traits::AsPrimitive;
 use serde_json::{Value, json};
 use tantivy::query::Explanation;
 
-use crate::search::sort::score_value;
+use crate::search::{describe::java_float, sort::score_value};
 
 /// `explanation`, whose value has `boost` in it while its details have not. It is said as tantivy does, and
 /// [`super::tree`] hands the boost down.
@@ -32,9 +32,18 @@ pub fn hand_down(mut node: Value, boost: f32) -> Value {
     node["value"] = score_value(score * boost);
     let description = node["description"].as_str().unwrap_or_default();
     let is_score = description.starts_with("score(");
-    let is_compound = ["weight(", "sum of:", "max of:", "max plus "]
-        .iter()
-        .any(|start| description.starts_with(start));
+    let is_compound = [
+        "weight(",
+        "sum of:",
+        "max of:",
+        "max plus ",
+        "Score based on ",
+    ]
+    .iter()
+    .any(|start| description.starts_with(start));
+    if let Some(name) = with_boost(description, score * boost, &node["details"]) {
+        node["description"] = name.into();
+    }
     let Some(details) = node["details"].as_array_mut() else {
         return node;
     };
@@ -56,6 +65,27 @@ pub fn hand_down(mut node: Value, boost: f32) -> Value {
         }
     }
     node
+}
+
+/// What a clause without `details` is called, whose query is its `description` and whose `score` is its boost.
+fn with_boost(description: &str, score: f32, details: &Value) -> Option<String> {
+    let is_query = description.contains(':') && !description.starts_with("A match");
+    if !is_query
+        || details
+            .as_array()
+            .is_some_and(|details| !details.is_empty())
+    {
+        return None;
+    }
+    let name = match description.rsplit_once('^') {
+        Some((name, boost)) if boost.parse::<f32>().is_ok() => name,
+        _ => description,
+    };
+    Some(if score.to_bits() == 1.0_f32.to_bits() {
+        name.to_owned()
+    } else {
+        format!("{name}^{}", java_float(score))
+    })
 }
 
 #[cfg(test)]

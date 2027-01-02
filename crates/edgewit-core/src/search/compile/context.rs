@@ -1,6 +1,6 @@
 //! What a query is compiled with.
 
-use tantivy::Searcher;
+use tantivy::{DocAddress, Searcher};
 
 use crate::{
     catalog::IndexMeta,
@@ -44,6 +44,8 @@ pub struct Context<'a> {
     pub shard: u32,
     /// With `profile`, what times each clause.
     pub profile: Option<&'a Clauses>,
+    /// With `explain`, the document whose score is explained: what says of each clause what it is.
+    pub explained: Option<DocAddress>,
     /// `search.allow_expensive_queries`.
     pub allows_expensive: bool,
 }
@@ -94,6 +96,7 @@ impl<'a> Place<'a> {
             role: None,
             shard: 0,
             profile: None,
+            explained: None,
             allows_expensive: expensive::are_allowed(),
         }
     }
@@ -129,6 +132,7 @@ impl<'a> Context<'a> {
             role: meta.role(),
             shard: shard.number(),
             profile: None,
+            explained: None,
             allows_expensive: expensive::are_allowed(),
         }
     }

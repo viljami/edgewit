@@ -13,7 +13,10 @@ use tantivy::{
 
 use super::{
     compile::{Compiled, Context, compile},
-    explain::boosted,
+    explain::{
+        boosted,
+        told::{self, Told},
+    },
     gathered::Gathered,
     minimum,
     nested::candidates,
@@ -88,14 +91,23 @@ pub fn boolean(ctx: &Context<'_>, query: &Bool) -> Result<Compiled, IndexError> 
     };
     if !asked_required && should_count == 0 {
         // Only `must_not`: every other document matches, scoring 0, whatever `minimum_should_match` says.
-        let all = Box::new(ConstScoreQuery::new(Box::new(AllQuery), 0.0));
-        clauses.must.push(rewrite::Item::single(all));
+        if ctx.explained.is_some() {
+            clauses.filter.push(told::every());
+        } else {
+            let all = Box::new(ConstScoreQuery::new(Box::new(AllQuery), 0.0));
+            clauses.must.push(rewrite::Item::single(all));
+        }
         clauses.minimum = 0;
     }
     if ctx.nesting.is_unscored() {
         clauses.unscored();
     }
-    Ok(built(clauses, query.boost, is_lone_filter(query)))
+    let is_lone_filter = is_lone_filter(query);
+    Ok(built(
+        clauses,
+        query.boost,
+        (is_lone_filter, ctx.explained.is_some()),
+    ))
 }
 
 /// Whether `query` is one `filter` alone.
@@ -105,7 +117,11 @@ fn is_lone_filter(query: &Bool) -> bool {
 }
 
 /// The query of `clauses`, rewritten, with `boost` around them.
-fn built(mut clauses: rewrite::Clauses, boost: f32, is_lone_filter: bool) -> Compiled {
+fn built(
+    mut clauses: rewrite::Clauses,
+    boost: f32,
+    (is_lone_filter, is_explained): (bool, bool),
+) -> Compiled {
     clauses.rewrite();
     if clauses.is_impossible() {
         return Box::new(EmptyQuery);
@@ -147,6 +163,7 @@ fn built(mut clauses: rewrite::Clauses, boost: f32, is_lone_filter: bool) -> Com
         minimum,
         boost,
         is_lone_filter,
+        is_explained,
     })
 }
 
@@ -164,6 +181,9 @@ pub fn constant_score(query: &dyn TantivyQuery) -> bool {
     if let Some(gathered) = query.downcast_ref::<Gathered>() {
         return gathered.constant;
     }
+    if let Some(told) = query.downcast_ref::<Told>() {
+        return constant_score(told.query.as_ref());
+    }
     query.downcast_ref::<SumBool>().is_some_and(|bool| {
         bool.should.is_empty()
             && bool
@@ -173,15 +193,17 @@ pub fn constant_score(query: &dyn TantivyQuery) -> bool {
     })
 }
 
-struct SumBool {
-    must: Vec<Compiled>,
-    filter: Vec<Compiled>,
-    must_not: Vec<Compiled>,
-    should: Vec<Compiled>,
-    minimum: usize,
+pub(super) struct SumBool {
+    pub must: Vec<Compiled>,
+    pub filter: Vec<Compiled>,
+    pub must_not: Vec<Compiled>,
+    pub should: Vec<Compiled>,
+    pub minimum: usize,
     boost: f32,
     /// Whether it was asked for as one `filter` alone, which is a constant score of 0 to Lucene.
     is_lone_filter: bool,
+    /// Whether an explanation shows its `filter` clauses.
+    is_explained: bool,
 }
 
 impl SumBool {
@@ -206,6 +228,7 @@ impl Clone for SumBool {
             minimum: self.minimum,
             boost: self.boost,
             is_lone_filter: self.is_lone_filter,
+            is_explained: self.is_explained,
         }
     }
 }
@@ -234,6 +257,11 @@ impl TantivyQuery for SumBool {
             should: weights(&self.should)?,
             minimum: self.minimum,
             boost: self.boost,
+            told: if self.is_explained {
+                told::filters(&self.must, &self.filter)
+            } else {
+                Vec::new()
+            },
         }))
     }
 }
@@ -245,6 +273,8 @@ struct SumBoolWeight {
     should: Vec<Box<dyn Weight>>,
     minimum: usize,
     boost: f32,
+    /// What an explanation calls the `filter` clauses.
+    told: Vec<String>,
 }
 
 /// Every document of `weight`'s scorer in a segment, with its score, in document order.
@@ -332,9 +362,9 @@ impl Weight for SumBoolWeight {
 }
 
 impl SumBoolWeight {
-    /// Lucene's `BooleanWeight.explain` for a document that matches with `score`: the scoring clauses that match,
-    /// summed, or with none the required clauses' match; a single clause is its own explanation, as Lucene
-    /// rewrites a `bool` of one clause to it.
+    /// Lucene's `BooleanWeight.explain` for a document that matches with `score`: the scoring clauses that match, and
+    /// what it says of each `filter` clause, summed. Lucene rewrites some of them to one clause first, which then is
+    /// its own explanation: a single one, a `filter` alone, and a `match_all` with only filters beside it.
     fn explanation(&self, reader: &SegmentReader, doc: DocId, score: Score) -> Explanation {
         let explain = |weights: &[Box<dyn Weight>]| -> Vec<Explanation> {
             weights
@@ -344,31 +374,34 @@ impl SumBoolWeight {
         };
         let mut scoring = explain(&self.must);
         scoring.extend(explain(&self.should));
-        let clauses = self.must.len() + self.should.len() + self.filter.len() + self.must_not.len();
-        if clauses == 1 && scoring.len() == 1 {
+        let clauses = self.must.len() + self.should.len() + self.must_not.len();
+        if let ([_], 1, []) = (scoring.as_slice(), clauses, self.told.as_slice()) {
             return scoring.remove(0);
         }
-        if scoring.is_empty() && clauses == 1 {
-            // A lone `filter`: Lucene shows the clause scoring 0, which [`super::explain`] describes.
-            return Explanation::new("filter", 0.0);
-        }
-        if scoring.is_empty() {
-            let mut matched = Explanation::new("match on required clause, product of:", score);
-            matched.add_const("# clause", 0.0);
-            for clause in explain(&self.filter) {
-                matched.add_detail(clause);
+        let is_every = self.should.is_empty()
+            && scoring
+                .first()
+                .is_some_and(|only| told::is_every(only) && !self.told.is_empty());
+        if self.should.is_empty() && self.must_not.is_empty() {
+            let name = told::joined(&self.told, &[], &[], 0);
+            match (self.must.len(), self.told.len()) {
+                (0, 1) => return told::constant(&name, 0.0),
+                (1, _) if is_every => return told::constant(&name, score),
+                _ => {}
             }
-            return matched;
         }
         let mut sum = Explanation::new("sum of:", score);
         for clause in scoring {
             sum.add_detail(clause);
         }
+        for name in &self.told {
+            sum.add_detail(told::required(name.clone()));
+        }
         sum
     }
 }
 
-mod inline;
+pub(super) mod inline;
 pub(super) mod lazy;
 pub(super) mod rewrite;
 mod scorer;

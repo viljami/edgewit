@@ -13,7 +13,7 @@ use crate::error::IndexError;
 
 /// `query`, or the clause it stands for: Lucene replaces a `bool` of one clause by it. A `filter` is only the same
 /// where nothing `scores`.
-pub(super) fn lone_clause(query: &Query, scores: bool) -> &Query {
+pub(in crate::search) fn lone_clause(query: &Query, scores: bool) -> &Query {
     let Query::Bool(inner) = query else {
         return query;
     };

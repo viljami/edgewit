@@ -51,7 +51,7 @@ pub fn compile(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
     super::unreadable::query(ctx, query)?;
     match ctx.profile {
         Some(profile) => profile.compile(query, ctx),
-        None => untimed(query, ctx),
+        None => super::explain::told::compile(query, ctx),
     }
 }
 

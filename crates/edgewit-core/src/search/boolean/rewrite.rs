@@ -39,6 +39,7 @@ pub fn both(must: Compiled, filter: Compiled) -> Compiled {
         minimum: 0,
         boost: 1.0,
         is_lone_filter: false,
+        is_explained: false,
     })
 }
 
@@ -364,6 +365,7 @@ fn any_of(parts: Vec<Compiled>) -> Compiled {
         minimum: 1,
         boost: 1.0,
         is_lone_filter: false,
+        is_explained: false,
     })
 }
 

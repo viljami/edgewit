@@ -347,7 +347,7 @@ fn within(query: &Query, mappings: &Mappings) -> String {
 }
 
 /// Whether Lucene builds `query` as a `BooleanQuery` without a boost, which a query around it shows in parentheses.
-fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
+pub(super) fn is_boolean(query: &Query, mappings: &Mappings) -> bool {
     let unboosted = |boost: f32| (boost - 1.0).abs() < f32::EPSILON;
     match query {
         Query::Bool(query) => {
