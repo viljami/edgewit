@@ -59,12 +59,13 @@
 | `_validate/query` with `rewrite=true` | the query as Lucene rewrites it for what the index holds | the query [as it is built](../../guides/how-a-query-is-read/), as with `explain=true` (19.2.0) |
 
 | `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (7.13.0); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
+| `_explain` and `explain` of a `bool` or a `nested` query | a `bool` with scoring clauses lists each `filter` that matched, with the score 0; `nested` shows the best of the objects that matched and how many did | the same score, without those lines |
 
 | `profile` | the clauses, collectors, aggregations and phases of the search, each timed as it runs | the same structure and names (9.0.0), timed in two more runs, so the answer stays the same (see [Slow searches](../../guides/slow-searches/)); the words of a `match` are one clause, and an aggregation's time includes those inside it |
 
 | `rescore` | scores the best hits of each shard again | the same scores, limits and errors (7.13.0); a negative `window_size` is a 400 instead of a 500 |
 
-| `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (8.1.0), `collate` with an inline query (14.7.0); `completion` with as many options as `size` asks for where OpenSearch drops some (8.3.0, `contexts` 9.0.0); a 403 for users whose roles hide documents (`dls`) |
+| `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (8.1.0), `collate` with an inline query (14.7.0) or a stored template (vNEXT); `completion` with as many options as `size` asks for where OpenSearch drops some (8.3.0, `contexts` 9.0.0); a 403 for users whose roles hide documents (`dls`) |
 
 | Named queries | `matched_queries` in each hit, with scores for `?include_named_queries_score` | the same (7.13.0); the body takes `include_named_queries_score` too, where OpenSearch ignores it. Accepted without effect before |
 
@@ -242,7 +243,7 @@
 
 | `variable_width_histogram` | puts metrics into the wrong buckets when a shard's first numbers are not sorted | the metrics of a bucket are those of its documents; `top_hits` inside is a 400 (13.0.0) |
 
-| `significant_terms`, `significant_text` | `bg_count` also counts the hidden documents of `nested` objects; values with equal scores come in no set order; a 500 for a date with a `format`, for `missing` on a `keyword` and for the words of a field that no index maps | `bg_count` counts documents, those the user may see; equal scores in the order of the values; a result in place of the 500 (13.0.0) |
+| `significant_terms`, `significant_text` | `bg_count` counts the objects of deleted documents until they are merged away; values with equal scores come in no set order; a 500 for a date with a `format`, for `missing` on a `keyword` and for the words of a field that no index maps | `bg_count` counts the documents and objects the user may see; equal scores in the order of the values; a result in place of the 500 (13.0.0) |
 
 | `sampler` under `terms` | on each shard, buckets past the first `size * 1.5 + 10` are left out, their documents too | every bucket is counted; those past the first `size * 10`, at least 1,000, have no sample (13.0.0) |
 

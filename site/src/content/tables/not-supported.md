@@ -1,16 +1,14 @@
 | Area | Missing |
 |---|---|
 
-| Queries | the deprecated `common` |
 
-| Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters`; a stored template in `collate`; `explain` in `inner_hits` |
-
+| Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters` |
 
 
-| Bucket aggregations | `significant_terms`, `significant_text` and samplers under `nested` |
 
 
-| Field types | sorting and `docvalue_fields` on ranges such as `date_range`; `semantic`, `sparse_vector`, `star_tree` |
+
+| Field types | sorting and `docvalue_fields` on ranges such as `date_range`, which OpenSearch answers with the bytes it stores or a 500; `semantic`, `sparse_vector`, `star_tree` |
 
 | Mapping parameters | `recovery_source_enabled` and `recovery_source_excludes` in `_source`; a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
