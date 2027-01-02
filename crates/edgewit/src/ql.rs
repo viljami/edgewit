@@ -50,6 +50,7 @@ pub(crate) struct Runner<'a> {
 
 pub(crate) mod counts;
 pub mod datasources;
+pub mod direct;
 pub mod explain;
 mod learn;
 pub(crate) mod limits;

@@ -15,6 +15,7 @@ use crate::{
 pub mod command;
 pub mod explain;
 pub mod made;
+pub mod metrics;
 pub mod parser;
 pub mod plan;
 pub mod subsearch;

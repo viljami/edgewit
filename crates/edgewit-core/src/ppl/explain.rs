@@ -35,6 +35,19 @@ pub fn steps(plan: &Plan, mappings: &Mappings) -> Result<Vec<Step>, SqlError> {
     } else {
         Table::of_sources(mappings, &[])
     };
+    over(
+        table,
+        rest,
+        below(select, mappings, &Context::new(Dialect::Ppl))?,
+    )
+}
+
+/// The steps of `rest` on a `table` whose rows the steps `below` find.
+///
+/// # Errors
+///
+/// Those of running the commands, but for their values.
+pub fn over(table: Table, rest: &[Command], below: Vec<Step>) -> Result<Vec<Step>, SqlError> {
     let shown = table.apply(rest)?.columns.into_iter();
     let shown: Vec<String> = shown.map(|column| column.name).collect();
     // The columns that the last command keeps are those of the answer.
@@ -49,8 +62,21 @@ pub fn steps(plan: &Plan, mappings: &Mappings) -> Result<Vec<Step>, SqlError> {
     }
     let mut steps = vec![Step::project(&shown)];
     steps.extend(above.into_iter().rev());
-    steps.extend(below(select, mappings, &Context::new(Dialect::Ppl))?);
+    steps.extend(below);
     Ok(steps)
+}
+
+/// The step that asks a Prometheus server: with `request`, or for its metrics.
+#[must_use]
+pub fn scan(request: Option<String>) -> Vec<Step> {
+    let (name, request) = match request {
+        Some(request) => ("PrometheusMetricScan", request),
+        None => (
+            "PrometheusSystemTableScan",
+            "PrometheusListMetricsRequest".to_owned(),
+        ),
+    };
+    vec![Step::new(name, json!({ "request": request }))]
 }
 
 /// The step of `command`; a `sort` takes the `head` right after it.

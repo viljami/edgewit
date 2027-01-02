@@ -54,8 +54,16 @@ impl Runner<'_> {
                 let table = Table::empty();
                 return self.after(table, &query.commands, most, kept).await;
             }
-            let mappings = merged(&self.indices(&query.index)?);
             let names = [Some(query.index.clone()), query.alias.clone()];
+            if let Some(metric) = self.metric(&query.index)? {
+                let (mut table, left) = self.measured(query, &metric).await?;
+                for name in names.iter().flatten() {
+                    table = table.called(name);
+                }
+                kept.grew(table.size(), WHAT, Dialect::Ppl)?;
+                return self.after(table, &left.commands, most, kept).await;
+            }
+            let mappings = merged(&self.indices(&query.index)?);
             let planned = plan::plan(&plan::unqualified(query, &mappings))?;
             plan::check(&planned.select, &mappings)?;
             let context = Context::new(Dialect::Ppl);
@@ -154,6 +162,10 @@ impl Runner<'_> {
             }
             let mut found = Vec::new();
             if let Command::Describe(index) = command {
+                if let Some(metric) = self.metric(index)? {
+                    table = self.told_of(&metric).await?;
+                    continue;
+                }
                 let mappings = merged(&self.indices(index)?);
                 let rows = catalog::described(self.cluster_name, index, &mappings);
                 table = Table::of_groups(catalog::field_columns(), rows);
@@ -161,6 +173,15 @@ impl Runner<'_> {
             }
             if let Command::Rest(rest) = command {
                 table = self.health(rest).await?;
+                continue;
+            }
+            if let Command::Sources = command {
+                table = self.sources_shown().await?;
+                continue;
+            }
+            if let Command::Outside(outside) = command {
+                table = self.outside(outside).await?;
+                kept.grew(table.size(), WHAT, Dialect::Ppl)?;
                 continue;
             }
             if let Command::Learn(learn) = command {

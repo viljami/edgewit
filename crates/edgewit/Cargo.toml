@@ -31,6 +31,8 @@ edgewit-flow = { path = "../edgewit-flow" }
 edgewit-kafka = { path = "../edgewit-kafka" }
 # Connectors and models: what they are, and the requests and answers of a model server (ADR 0340).
 edgewit-learn = { path = "../edgewit-learn" }
+# What PPL asks a Prometheus server (ADR 0513).
+edgewit-datasource = { path = "../edgewit-datasource" }
 edgewit-ml = { path = "../edgewit-ml" }
 edgewit-detector = { path = "../edgewit-detector" }
 edgewit-agent-memory = { path = "../edgewit-agent-memory" }

@@ -3,13 +3,8 @@
 
 use super::{Command, Parser, searches::invalid};
 use crate::{
-    mapping::FieldType,
-    ppl::made::{self, Made},
-    sql::{
-        SqlError,
-        lexer::Token,
-        rows::{Column, timestamp},
-    },
+    ppl::made,
+    sql::{SqlError, lexer::Token, rows::timestamp},
 };
 
 impl Parser {
@@ -31,13 +26,7 @@ impl Parser {
             return Ok(None);
         }
         self.keyword("datasources")?;
-        let columns = ["DATASOURCE_NAME", "CONNECTOR_TYPE"];
-        Ok(Some(Command::Make(Box::new(Made {
-            columns: columns
-                .map(|name| Column::plain(name, FieldType::Keyword))
-                .to_vec(),
-            rows: Vec::new(),
-        }))))
+        Ok(Some(Command::Sources))
     }
 
     /// `[count=1] [format=csv|json] [data='a,b']`; the last of several counts.

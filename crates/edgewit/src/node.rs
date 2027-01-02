@@ -90,6 +90,8 @@ pub struct Node {
     pub ingestion: Arc<crate::ingestion::readers::Readers>,
     /// Wakes the job that reads the databases of datasources (ADR 0441).
     pub datasources: Arc<tokio::sync::Notify>,
+    /// What asking the data sources of PPL (ADR 0513) needs.
+    pub sources: Arc<crate::ql::datasources::Sources>,
     /// What trains models of vectors (ADR 0442).
     pub trainer: Arc<crate::vector_models::Trainer>,
     /// How often each API was called (ADR 0397).
@@ -163,6 +165,7 @@ impl Default for Node {
             uploads: Arc::default(),
             ingestion: Arc::default(),
             datasources: Arc::default(),
+            sources: Arc::default(),
             trainer: Arc::default(),
             api: Arc::default(),
             remotes: Arc::default(),
@@ -269,6 +272,10 @@ impl Node {
             uploads: Arc::default(),
             ingestion: Arc::default(),
             datasources: Arc::default(),
+            sources: Arc::new(
+                crate::ql::datasources::Sources::new(&config.datasources)
+                    .map_err(io::Error::other)?,
+            ),
             trainer: Arc::default(),
             api: Arc::default(),
             remotes: Arc::new(

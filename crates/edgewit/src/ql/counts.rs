@@ -80,6 +80,35 @@ impl Lately {
 pub static SQL: Counts = Counts::new();
 pub static PPL: Counts = Counts::new();
 
+/// The requests about data sources (ADR 0513).
+pub static CREATED: Counts = Counts::new();
+pub static REPLACED: Counts = Counts::new();
+pub static PATCHED: Counts = Counts::new();
+pub static READ: Counts = Counts::new();
+pub static DELETED: Counts = Counts::new();
+
+/// The counts of all requests about data sources, by the end of their names.
+#[must_use]
+pub fn of_sources() -> Vec<(String, u64)> {
+    let requests = [
+        ("create", &CREATED),
+        ("put", &REPLACED),
+        ("patch", &PATCHED),
+        ("get", &READ),
+        ("delete", &DELETED),
+    ];
+    let now = now_millis();
+    let mut shown: Vec<(String, u64)> = requests
+        .iter()
+        .map(|(name, counts)| (format!("{name}_request_count"), counts.lately.shown(now)))
+        .collect();
+    let refused = requests.iter().map(|(_, counts)| counts.refused.shown(now));
+    shown.push(("failed_request_count_cuserr".to_owned(), refused.sum()));
+    let failed = requests.iter().map(|(_, counts)| counts.failed.shown(now));
+    shown.push(("failed_request_count_syserr".to_owned(), failed.sum()));
+    shown
+}
+
 impl Counts {
     const fn new() -> Self {
         Self {

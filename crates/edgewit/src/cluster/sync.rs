@@ -56,6 +56,7 @@ pub const FILES: &[&str] = &[
     crate::notifications::store::FILE,
     crate::alerting::store::FILE,
     crate::ml::store::FILE,
+    crate::ql::datasources::store::FILE,
     crate::flow::store::FILE,
     crate::transforms::store::FILE,
     crate::detectors::store::file(Purpose::Detect),

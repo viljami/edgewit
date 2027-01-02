@@ -41,12 +41,18 @@ impl Kind {
         Self::Array(Box::new(of.into()))
     }
 
+    /// The type of an object whose fields are not known.
+    #[must_use]
+    pub fn object() -> Self {
+        FieldType::Object(Properties::default()).into()
+    }
+
     /// The type of each value of a list.
     #[must_use]
     pub fn element(&self) -> Self {
         match self {
             Self::Array(of) => (**of).clone(),
-            Self::Parts => FieldType::Object(Properties::default()).into(),
+            Self::Parts => Self::object(),
             _ => Self::Undefined,
         }
     }

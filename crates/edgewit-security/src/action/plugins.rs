@@ -60,7 +60,20 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
             ("GET" | "HEAD", ["_datasources"] | ["_datasources", _]) => {
                 "cluster:admin/opensearch/ql/datasources/read"
             }
+            ("POST", ["_datasources"]) => "cluster:admin/opensearch/ql/datasources/create",
+            ("PUT", ["_datasources"]) => "cluster:admin/opensearch/ql/datasources/update",
+            ("PATCH", ["_datasources"]) => "cluster:admin/opensearch/ql/datasources/patch",
             ("DELETE", ["_datasources", _]) => "cluster:admin/opensearch/ql/datasources/delete",
+            _ => UNCLASSIFIED,
+        }]),
+        ["_directquery", rest @ ..] => cluster(&[match (method, rest) {
+            ("POST", ["_query", _]) => "cluster:admin/opensearch/direct_query/read/query",
+            ("GET" | "HEAD", ["_resources", _, _, ..]) => {
+                "cluster:admin/opensearch/direct_query/read/resources"
+            }
+            ("POST" | "DELETE", ["_resources", _, _, ..]) => {
+                "cluster:admin/opensearch/direct_query/write/resources"
+            }
             _ => UNCLASSIFIED,
         }]),
         ["ubi", "initialize"] => index("indices:admin/create", "ubi_queries,ubi_events"),

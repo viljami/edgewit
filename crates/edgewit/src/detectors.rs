@@ -205,18 +205,15 @@ pub(crate) fn checked(
 
 /// The body of a request, which has to be an object.
 pub(crate) fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
-    let node = request::body(body)?;
-    let node = node.ok_or_else(|| IndexError::parse("request body is required"))?;
-    if node.fields().is_none() {
-        return Err(IndexError::of(
-            edgewit_core::error::ErrorKind::ParsingException,
-            format!(
-                "Failed to parse object: expecting token of type [START_OBJECT] but found [{}]",
-                node.token()
-            ),
-        )
-        .into());
-    }
+    let read = request::body(body).map_err(|error| IndexError {
+        reason: error.reason.replacen(
+            "Expected [",
+            "Failed to parse object: expecting token of type [",
+            1,
+        ),
+        ..error
+    })?;
+    read.ok_or_else(|| IndexError::parse("request body is required"))?;
     let read = serde_json::from_slice(body);
     Ok(read.map_err(|err| IndexError::parse(format!("Failed to parse content to map: {err}")))?)
 }

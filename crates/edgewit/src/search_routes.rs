@@ -6,7 +6,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     analyze, async_search, changes, documented, ppl,
-    ql::{datasources, explain, settings, stats},
+    ql::{datasources, direct, explain, settings, stats},
     rank_eval, search, search_shards,
     search_templates::endpoints as templates,
     sql,
@@ -17,7 +17,7 @@ use crate::{
 /// `/_search` and `/_count` without an index, scroll and point in time (ADR 0034), `_analyze` (ADR 0044) and
 /// `_validate/query` and `_explain` (ADR 0045), and the change feed (ADR 0074).
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    async_search::api::routes(templates_and_ratings(router))
+    async_search::api::routes(templates_and_ratings(languages(router)))
         .routes(documented(&[Method::GET], routes!(changes::get)))
         .routes(documented(
             &[Method::GET, Method::POST],
@@ -85,28 +85,6 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &[Method::GET, Method::POST],
             routes!(term_vectors::get_several_in, term_vectors::post_several_in),
         ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(sql::get, sql::post),
-        ))
-        .routes(documented(&[Method::POST], routes!(sql::close)))
-        .routes(documented(&[Method::POST], routes!(ppl::post)))
-        .routes(documented(&[Method::POST], routes!(explain::sql)))
-        .routes(documented(&[Method::POST], routes!(explain::ppl)))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(stats::sql, stats::post_sql),
-        ))
-        .routes(documented(
-            &[Method::GET, Method::POST],
-            routes!(stats::ppl, stats::post_ppl),
-        ))
-        .routes(documented(&[Method::PUT], routes!(settings::put)))
-        .routes(documented(&[Method::GET], routes!(datasources::list)))
-        .routes(documented(
-            &[Method::GET, Method::DELETE],
-            routes!(datasources::get, datasources::delete),
-        ))
 }
 
 /// Search templates (ADR 0220), and how well searches rank rated documents (ADR 0262).
@@ -143,5 +121,45 @@ fn templates_and_ratings(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppSt
         .routes(documented(
             &[Method::GET, Method::POST],
             routes!(templates::render_stored_get, templates::render_stored),
+        ))
+}
+
+/// SQL and PPL, and the data sources of PPL (ADR 0513).
+fn languages(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    router
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(sql::get, sql::post),
+        ))
+        .routes(documented(&[Method::POST], routes!(sql::close)))
+        .routes(documented(&[Method::POST], routes!(ppl::post)))
+        .routes(documented(&[Method::POST], routes!(explain::sql)))
+        .routes(documented(&[Method::POST], routes!(explain::ppl)))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(stats::sql, stats::post_sql),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::POST],
+            routes!(stats::ppl, stats::post_ppl),
+        ))
+        .routes(documented(&[Method::PUT], routes!(settings::put)))
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::PUT, Method::PATCH],
+            routes!(
+                datasources::list,
+                datasources::create,
+                datasources::replace,
+                datasources::change
+            ),
+        ))
+        .routes(documented(&[Method::POST], routes!(direct::query)))
+        .routes(documented(
+            &[Method::GET, Method::POST, Method::DELETE],
+            routes!(direct::read, direct::create, direct::delete),
+        ))
+        .routes(documented(
+            &[Method::GET, Method::DELETE],
+            routes!(datasources::get, datasources::delete),
         ))
 }

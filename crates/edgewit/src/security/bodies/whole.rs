@@ -116,12 +116,19 @@ pub async fn ppl(
         return run(parts, bytes, next).await;
     };
     let mut lacking = Vec::new();
-    if let Some(index) = query.described() {
+    // Who may read the metrics of a data source, its `allowedRoles` say.
+    let is_index = |index: &&str| {
+        !layer
+            .metrics
+            .as_ref()
+            .is_some_and(|names| names.have(index))
+    };
+    if let Some(index) = query.described().filter(is_index) {
         let action = "indices:admin/mappings/get";
         lacking.extend(missing(layer, subject, action, index, false));
     }
     let action = "indices:data/read/search";
-    for index in query.indices() {
+    for index in query.indices().into_iter().filter(is_index) {
         lacking.extend(missing(layer, subject, action, index, false));
     }
     lacking.dedup();

@@ -5,23 +5,19 @@
 use axum::{extract::Query, http::Uri, response::Response};
 use serde_json::{Map, Value};
 
-use super::counts::{PPL, SQL};
+use super::counts::{PPL, SQL, of_sources};
 use crate::{params, render};
 
-/// What OpenSearch's plugin counts of features that Edgewit does not have: queries on Spark, data sources, and cursors of
-/// its old engine.
+/// What OpenSearch's plugin counts of features that Edgewit does not have: queries on Spark, and cursors of its old engine.
 const NEVER: &str = "active_async_query_sessions_count active_async_query_statements_count \
                      async_query_cancel_api_failed_request_count_cuserr async_query_cancel_api_failed_request_count_syserr \
                      async_query_cancel_api_request_count async_query_create_api_failed_request_count_cuserr \
                      async_query_create_api_failed_request_count_syserr async_query_create_api_request_count \
                      async_query_get_api_failed_request_count_cuserr async_query_get_api_failed_request_count_syserr \
-                     async_query_get_api_request_count circuit_breaker datasource_create_request_count \
-                     datasource_delete_request_count datasource_failed_request_count_cuserr \
-                     datasource_failed_request_count_syserr datasource_get_request_count datasource_patch_request_count \
-                     datasource_put_request_count default_cursor_request_count default_cursor_request_total \
-                     emr_batch_jobs_creation_count emr_cancel_job_request_failure_count emr_get_job_request_failure_count \
-                     emr_interactive_jobs_creation_count emr_start_job_request_failure_count \
-                     emr_streaming_jobs_creation_count failed_request_count_cb \
+                     async_query_get_api_request_count circuit_breaker default_cursor_request_count \
+                     default_cursor_request_total emr_batch_jobs_creation_count emr_cancel_job_request_failure_count \
+                     emr_get_job_request_failure_count emr_interactive_jobs_creation_count \
+                     emr_start_job_request_failure_count emr_streaming_jobs_creation_count failed_request_count_cb \
                      streaming_job_housekeeper_task_failure_count";
 
 type Parameters = Query<Vec<(String, String)>>;
@@ -93,6 +89,9 @@ fn answer(uri: &Uri, query: &[(String, String)]) -> Result<Response, Response> {
         for (name, count) in counts.shown() {
             body.insert(format!("{prefix}{name}"), count.into());
         }
+    }
+    for (name, count) in of_sources() {
+        body.insert(format!("datasource_{name}"), count.into());
     }
     Ok(render::json(&body.into(), pretty))
 }

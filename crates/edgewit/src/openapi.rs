@@ -55,8 +55,13 @@ pub async fn document(
     Query(query): Query<Vec<(String, String)>>,
 ) -> Result<Response, Response> {
     static DOCUMENT: LazyLock<Value> = LazyLock::new(|| {
-        serde_json::to_value(crate::documented_routes().into_openapi())
-            .expect("the OpenAPI document serializes")
+        let mut document = crate::documented_routes().into_openapi();
+        // The rest of a path is `{*path}` in a route. OpenAPI has no sign for it.
+        let paths = std::mem::take(&mut document.paths.paths).into_iter();
+        document.paths.paths = paths
+            .map(|(path, item)| (path.replace("{*", "{"), item))
+            .collect();
+        serde_json::to_value(document).expect("the OpenAPI document serializes")
     });
     params::check(&uri, &query, &[])?;
     let pretty = render::is_pretty(&query)?;

@@ -81,6 +81,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   A node whose processors or disk are busy can [refuse new searches and writes](https://viljami.github.io/edgewit/guides/sharing-a-node/#refuse-new-work-when-the-node-is-busy) (28.4.0).
 - **Tools:** Grafana's OpenSearch data source and OpenSearch Dashboards work, and CI tests both. Prometheus reads
   `/_prometheus/metrics`.
+- **[Prometheus in PPL](https://viljami.github.io/edgewit/guides/prometheus-in-ppl/):** a query reads the metrics of a Prometheus server beside your
+  documents, also in a `join`, and hands on PromQL (vNEXT).
 - **A change feed:** `GET /_edgewit/{index}/_changes` lists every change since a cursor, so another system can keep a copy
   of an index. A read can wait for the next change, and document- and field-level security apply (8.2.0).
 - **Moving from OpenSearch:** `_reindex` with `source.remote` copies indices from a running OpenSearch over HTTP (6.2.0),
@@ -143,6 +145,7 @@ make oracle      # the compatibility tests against a real OpenSearch
 | `crates/edgewit-learn` | Algorithms that learn from rows of numbers |
 | `crates/edgewit-agents`, `crates/edgewit-agent-memory` | Agents, and what they remember |
 | `crates/edgewit-flow` | Templates that set up models, pipelines and indices |
+| `crates/edgewit-datasource` | Prometheus servers as data sources: PromQL and answers |
 | `crates/edgewit-neural-stats` | What neural search counts, and how it is shown |
 | `crates/edgewit-ltr`, `crates/edgewit-relevance` | Learning to rank, and measuring search quality |
 | `crates/edgewit-workload` | Groups of searches, what each may use, the rules that put searches in them, and which searches a busy node stops |

@@ -72,6 +72,7 @@ use crate::{
     error::OpenSearchError,
     favicon,
     node::Node,
+    ql::datasources::Names,
     tls::{nodes::Nodes, renew::Certificates},
 };
 
@@ -144,6 +145,8 @@ pub struct Layer {
     pub tokens: tokens::Tokens,
     /// The nodes that may join (ADR 0474).
     nodes: Arc<Nodes>,
+    /// The data sources (ADR 0513), whose metrics are no indices.
+    metrics: Option<Names>,
     /// The requests that are answered, when only some are (ADR 0420).
     allowlist: InForce<Allowlist>,
     /// Dashboards multitenancy (ADR 0091), as the REST API changed it (ADR 0421).
@@ -176,6 +179,7 @@ impl Layer {
             auditor: Arc::new(audit::Auditor::off()),
             tokens: tokens::Tokens::off(),
             nodes: Arc::default(),
+            metrics: None,
             allowlist: InForce::default(),
             dashboards: dashboards_api::Settings::new(settings.dashboards.settings()),
             cluster: std::sync::OnceLock::new(),
@@ -196,6 +200,7 @@ impl Layer {
         node.cluster_name.clone_into(&mut self.cluster_name);
         self.certificates.clone_from(&node.certificates);
         self.nodes = Arc::clone(&node.nodes);
+        self.metrics = Some(Names::of(node));
         self
     }
 

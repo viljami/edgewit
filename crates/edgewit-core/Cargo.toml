@@ -62,6 +62,8 @@ edgewit-expression = { path = "../edgewit-expression" }
 num-bigint = "0.4.8"
 # Features and models of learning to rank (ADR 0347).
 edgewit-ltr = { path = "../edgewit-ltr" }
+# What PPL asks a Prometheus server (ADR 0513).
+edgewit-datasource = { path = "../edgewit-datasource" }
 # What processors are counted as (ADR 0372).
 edgewit-neural-stats = { path = "../edgewit-neural-stats" }
 # Patterns for the `hyphenation_decompounder` token filter (ADR 0269). Both already in the tree.
