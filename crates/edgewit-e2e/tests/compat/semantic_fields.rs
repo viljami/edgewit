@@ -86,6 +86,10 @@ async fn a_neural_query_looks_at_the_field() {
     ];
     let shown = answers(&prefix, &requests).await;
     delete_index_quietly(&format!("{prefix}-a")).await;
+    // OpenSearch has the types in a `Set.of`, whose order changes whenever its JVM starts.
+    let shown = json!(shown).to_string();
+    let shown = shown.replace("[knn_vector,semantic]", "[semantic,knn_vector]");
+    let shown: Value = serde_json::from_str(&shown).expect("JSON");
     insta::assert_json_snapshot!("a_neural_query_looks_at_the_field", shown);
 }
 
