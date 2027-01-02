@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [37.3.0](https://github.com/viljami/edgewit/compare/v37.2.0...v37.3.0) - 2026-12-31
+
+### Added
+
+- search pipelines, ingest pipelines and scripts that say what they did
+
 ## [37.2.0](https://github.com/viljami/edgewit/compare/v37.1.0...v37.2.0) - 2026-12-30
 
 ### Added

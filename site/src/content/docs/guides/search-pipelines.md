@@ -128,7 +128,7 @@ Without a pipeline, a `hybrid` is joined by `min_max` and `arithmetic_mean`, eve
 
 ### Why is this hit first?
 
-Add `hybrid_score_explanation`, and a search with `"explain": true` shows how each score came to be (since vNEXT):
+Add `hybrid_score_explanation`, and a search with `"explain": true` shows how each score came to be (since 37.3.0):
 
 ```json
 {
@@ -206,7 +206,7 @@ A `routing` in the URL wins, except over `acl_routing_search`.
 
 | On the answer | |
 |---|---|
-| `hybrid_score_explanation` | Shows [how the score of a `hybrid`](#why-is-this-hit-first) came to be (vNEXT) |
+| `hybrid_score_explanation` | Shows [how the score of a `hybrid`](#why-is-this-hit-first) came to be (37.3.0) |
 | `rename_field` | Shows `field` as `target_field`. A search whose hits lack the field fails, unless `ignore_missing` is `true` |
 | `truncate_hits` | Keeps the first `target_size` hits; without it, as many as were asked for before `oversample` |
 | `collapse` | Keeps the first hit for each value of `field` |
@@ -239,7 +239,7 @@ curl 'localhost:9200/products/_search' -H 'Content-Type: application/json' -d '{
 
 ## See what each processor did
 
-`verbose_pipeline=true` in the URL or the body shows every step of one search (since vNEXT):
+`verbose_pipeline=true` in the URL or the body shows every step of one search (since 37.3.0):
 
 ```sh
 curl 'localhost:9200/products/_search?search_pipeline=brands&verbose_pipeline=true&size=2&filter_path=processor_results'
