@@ -1,3 +1,4 @@
+agentic
 bool
 boosting
 combined_fields

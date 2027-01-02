@@ -26,7 +26,7 @@ use edgewit_security::Subject;
 use futures_util::future::BoxFuture;
 use serde_json::{Map, Value, json};
 
-use super::talk::Talk;
+use super::{planner::OF_AGENT, talk::Talk};
 use crate::{
     error::OpenSearchError,
     internal,
@@ -92,12 +92,21 @@ pub(super) fn time(pattern: Option<&str>) -> String {
 
 impl Run {
     pub async fn new(state: &AppState, caller: Option<Arc<Subject>>) -> Result<Self, Fault> {
-        let node = Arc::clone(&state.node);
+        let registry = Arc::new(store::read(state).await?);
+        Self::of(Arc::clone(&state.node), registry, caller)
+    }
+
+    /// Runs the agents of `registry` on `node` for `caller`.
+    pub fn of(
+        node: Arc<Node>,
+        registry: Arc<Registry>,
+        caller: Option<Arc<Subject>>,
+    ) -> Result<Self, Fault> {
         let (api, extensions) = internal::as_subject(&node, &node.api.get()?, caller.as_ref())?;
         Ok(Self {
-            registry: Arc::new(store::read(state).await?),
             node,
             caller,
+            registry,
             api,
             extensions,
         })
@@ -341,7 +350,9 @@ impl Run {
             let Some(tool) = tools.iter().find(|tool| tool.name() == name) else {
                 return Err(Refusal::bad(format!("Tool not found: {name}")).into());
             };
-            let made = call::of_request(tool, chat.params());
+            let mut made = call::of_request(tool, chat.params());
+            let model = || llm.model_id.clone();
+            made.entry(OF_AGENT.to_owned()).or_insert_with(model);
             let mut given = if tool.kind == "MLModelTool" {
                 call::of_question(tool, chat.params(), &input)
             } else {

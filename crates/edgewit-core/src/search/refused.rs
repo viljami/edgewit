@@ -28,6 +28,8 @@ pub enum Why {
     Argument(String),
     /// It is a `hybrid` in a place for none.
     Hybrid(&'static str),
+    /// It is a question that no agent wrote a query for.
+    Question,
     /// `query_string` has a `default_field` and `fields`.
     Fields,
     /// Places that are not on the map, by what is wrong with them.
@@ -72,6 +74,7 @@ pub fn compile(ctx: &Context<'_>, query: &Refused) -> Result<Compiled, IndexErro
         ),
         Why::Argument(reason) => uncreated::refused(ctx, reason),
         Why::Hybrid(reason) => IndexError::illegal_argument(*reason),
+        Why::Question => super::agentic::unanswered(ctx),
         Why::Fields => {
             let why =
                 "[query_string] cannot use [fields] parameter in conjunction with [default_field]";

@@ -139,7 +139,7 @@ async fn item(
         default,
         query,
     } = every;
-    let header = header::read(line, default.unwrap_or("_all"))?;
+    let mut header = header::read(line, default.unwrap_or("_all"))?;
     let raw = Bytes::copy_from_slice(body.as_bytes());
     let raw = if options::total_as_int(query)? {
         options::whole_total(raw)?
@@ -164,10 +164,16 @@ async fn item(
         routing: header.routing.clone(),
     };
     let prepared = Box::pin(Piped::prepare((by.0, by.1), engine, asked, (parsed, raw))).await;
-    let (piped, mut parsed, raw) = match prepared {
-        Ok(prepared) => prepared,
+    let chosen = prepared.and_then(|(piped, parsed, raw)| {
+        let index = piped.as_ref().map(|piped| piped.index(engine, by.1));
+        Ok((index.transpose()?.flatten(), piped, parsed, raw))
+    });
+    let (chosen, piped, mut parsed, raw) = match chosen {
+        Ok(chosen) => chosen,
         Err(refused) => return Ok(Err(refused.body())),
     };
+    let is_on_some = is_on_some || chosen.is_some();
+    header.index = chosen.unwrap_or(header.index);
     parsed.names = params::boolean(query, "typed_keys")?.into();
     parsed.dfs = dfs;
     parsed.kept = header.kept;

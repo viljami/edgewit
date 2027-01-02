@@ -22,7 +22,12 @@ use edgewit_security::Subject;
 use serde_json::{Map, Value, value::RawValue};
 
 use crate::{
-    error::OpenSearchError, ml::asked, neural_queries, node::Node, nodes::neural_stats::Counter,
+    error::OpenSearchError,
+    ml::asked,
+    neural_queries,
+    node::Node,
+    nodes::neural_stats::Counter,
+    security::{SEARCH, bodies::allow_on},
 };
 
 const KEY: &str = "search_pipeline";
@@ -91,10 +96,11 @@ impl Piped {
     ) -> Result<(Option<Self>, SearchRequest, Bytes), OpenSearchError> {
         let routing = asked.routing.take();
         let Verbose(verbose) = parsed.verbose_pipeline;
+        let index = asked.index;
         let own = asked.own.clone().filter(|_| verbose);
         let counter = Counter::of(node);
-        let hybrid = hybrid_usage(&body);
-        counter.add(&hybrid);
+        let used = usage_of(&body);
+        counter.add(&used);
         let pipeline = asked.pipeline(engine)?;
         let Some(pipeline) = pipeline else {
             if verbose {
@@ -114,6 +120,11 @@ impl Piped {
             changed.extend(own.map(|own| (KEY.to_owned(), own)));
         }
         let mut state = State::routed(routing, Watch::new(verbose));
+        state.indices = index
+            .into_iter()
+            .flat_map(|names| names.split(','))
+            .map(str::to_owned)
+            .collect();
         let mut at = Some(0);
         while let Some(from) = at {
             let ran = pipeline.before(&mut changed, &mut state, from);
@@ -139,7 +150,7 @@ impl Piped {
         hybrid::give(&mut parsed, pipeline.fusion.as_ref())?;
         let piped = Self {
             pipeline,
-            is_hybrid: !hybrid.is_empty(),
+            is_hybrid: used.contains(&usage::HYBRID),
             state,
             search,
         };
@@ -149,6 +160,23 @@ impl Piped {
     /// The `routing` of the search, which a processor may have given it.
     pub(crate) fn routing(&self) -> Option<String> {
         self.state.routing.clone()
+    }
+
+    /// The index that an agent chose instead of those of the search, which `caller` may search.
+    ///
+    /// # Errors
+    ///
+    /// 403 when it may not.
+    pub(crate) fn index(
+        &self,
+        engine: &Engine,
+        caller: Option<&Subject>,
+    ) -> Result<Option<String>, OpenSearchError> {
+        let index = self.state.index.clone();
+        if let (Some(index), Some(caller)) = (&index, caller) {
+            allow_on(engine.catalog(), caller, SEARCH, [index.as_str()])?;
+        }
+        Ok(index)
     }
 
     /// Changes `answer`, that of the search of `caller`, with what models of `node` say to it.
@@ -194,26 +222,29 @@ impl Piped {
     }
 }
 
-/// What the query of `body` is counted as when it is a `hybrid` one.
-fn hybrid_usage(body: &[u8]) -> Vec<Usage> {
+/// What the query of `body` is counted as when it is a `hybrid` or an `agentic` one.
+fn usage_of(body: &[u8]) -> Vec<Usage> {
     /// The part of a search that matters here.
     #[derive(serde::Deserialize)]
     struct Search {
         query: Value,
     }
 
-    const KEY: &[u8] = b"\"hybrid\"";
-    if !body.windows(KEY.len()).any(|part| part == KEY) {
+    if !names(body, b"\"hybrid\"") && !names(body, b"\"agentic\"") {
         return Vec::new();
     }
     let search = serde_json::from_slice::<Search>(body);
-    search.map_or_else(|_| Vec::new(), |search| usage::hybrid(&search.query))
+    search.map_or_else(|_| Vec::new(), |search| usage::whole(&search.query))
 }
 
 /// Whether `body` may have a `template` query.
 fn has_template(body: &[u8]) -> bool {
-    const KEY: &[u8] = b"\"template\"";
-    body.windows(KEY.len()).any(|part| part == KEY)
+    names(body, b"\"template\"")
+}
+
+/// Whether the text `key` stands in `body`.
+fn names(body: &[u8], key: &[u8]) -> bool {
+    body.windows(key.len()).any(|part| part == key)
 }
 
 /// Parses `body`, that of a `_search` that a pipeline may still change.

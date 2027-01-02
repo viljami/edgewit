@@ -260,6 +260,129 @@
         "requests_per_second": "${{reindex.requests_per_second}}",
         "slices": "${{reindex.slices}}"
       }
+    },
+    "planner": {
+      "id": "query_planning_tool",
+      "type": "create_tool",
+      "previous_node_inputs": {
+        "register_model": "model_id"
+      },
+      "user_inputs": {
+        "type": "QueryPlanningTool",
+        "name": "QueryPlanningTool",
+        "parameters": {
+          "model_id": "${{register_model.model_id}}",
+          "response_filter": "${{query_planning_tool.response_filter}}"
+        }
+      }
+    },
+    "list_indices": {
+      "id": "list_index_tool",
+      "type": "create_tool",
+      "user_inputs": {
+        "type": "ListIndexTool",
+        "name": "ListIndexTool"
+      }
+    },
+    "show_mappings": {
+      "id": "index_mapping_tool",
+      "type": "create_tool",
+      "user_inputs": {
+        "type": "IndexMappingTool",
+        "name": "IndexMappingTool"
+      }
+    },
+    "flow_agent": {
+      "id": "register_agent",
+      "type": "register_agent",
+      "previous_node_inputs": {
+        "register_model": "model_id",
+        "query_planning_tool": "tools"
+      },
+      "user_inputs": {
+        "name": "${{register_agent.name}}",
+        "type": "${{register_agent.type}}",
+        "description": "${{register_agent.description}}"
+      }
+    },
+    "talking_agent": {
+      "id": "register_agent",
+      "type": "register_agent",
+      "previous_node_inputs": {
+        "register_model": "model_id",
+        "query_planning_tool": "tools",
+        "list_index_tool": "tools",
+        "index_mapping_tool": "tools"
+      },
+      "user_inputs": {
+        "name": "${{register_agent.name}}",
+        "type": "${{register_agent.type}}",
+        "description": "${{register_agent.description}}",
+        "llm": {
+          "parameters": {
+            "max_iteration": "${{register_agent.max_iteration}}"
+          }
+        },
+        "memory": {
+          "type": "conversation_index"
+        },
+        "parameters": {
+          "_llm_interface": "${{register_agent.llm_interface}}"
+        }
+      }
+    },
+    "agentic": {
+      "id": "create_search_pipeline",
+      "type": "create_search_pipeline",
+      "previous_node_inputs": {
+        "register_agent": "agent_id"
+      },
+      "user_inputs": {
+        "pipeline_id": "${{create_search_pipeline.pipeline_id}}",
+        "configurations": {
+          "request_processors": [
+            {
+              "agentic_query_translator": {
+                "agent_id": "${{register_agent.agent_id}}"
+              }
+            }
+          ],
+          "response_processors": [
+            {
+              "agentic_context": {
+                "dsl_query": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    "agentic_steps": {
+      "id": "create_search_pipeline",
+      "type": "create_search_pipeline",
+      "previous_node_inputs": {
+        "register_agent": "agent_id"
+      },
+      "user_inputs": {
+        "pipeline_id": "${{create_search_pipeline.pipeline_id}}",
+        "configurations": {
+          "request_processors": [
+            {
+              "agentic_query_translator": {
+                "agent_id": "${{register_agent.agent_id}}"
+              }
+            }
+          ],
+          "response_processors": [
+            {
+              "agentic_context": {
+                "agent_steps_summary": true,
+                "dsl_query": true
+              }
+            }
+          ]
+        }
+      }
     }
   },
   "defaults": {
@@ -385,6 +508,40 @@
     "reindex": {
       "reindex.requests_per_second": "-1",
       "reindex.slices": "1"
+    },
+    "claude_flow": {
+      "create_connector.name": "Amazon Bedrock Connector: Claude 4 Sonnet",
+      "create_connector.description": "Connector to Amazon Bedrock Claude model for agentic search",
+      "create_connector.protocol": "aws_sigv4",
+      "create_connector.region": "us-west-2",
+      "create_connector.model": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+      "create_connector.actions.url": "https://bedrock-runtime.${parameters.region}.amazonaws.com/model/${parameters.model}/converse",
+      "create_connector.actions.request_body": "{ \"system\": [{\"text\": \"${parameters.system_prompt}\"}], \"messages\": [${parameters._chat_history:-}{\"role\":\"user\",\"content\":[{\"text\":\"${parameters.user_prompt}\"}]}${parameters._interactions:-}]${parameters.tool_configs:-} }",
+      "register_remote_model.name": "Bedrock Claude model for agentic search",
+      "register_remote_model.description": "Model used for query planning in agentic search",
+      "register_agent.name": "Flow Agent for Agentic Search",
+      "register_agent.description": "Flow agent for agentic search",
+      "register_agent.type": "flow",
+      "query_planning_tool.response_filter": "$.output.message.content[0].text",
+      "create_search_pipeline.pipeline_id": "agentic-search-pipeline"
+    },
+    "claude_talking": {
+      "create_connector.name": "Amazon Bedrock Connector: Claude 4 Sonnet",
+      "create_connector.description": "Connector to Amazon Bedrock Claude model for conversational agentic search",
+      "create_connector.protocol": "aws_sigv4",
+      "create_connector.region": "us-west-2",
+      "create_connector.model": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+      "create_connector.actions.url": "https://bedrock-runtime.${parameters.region}.amazonaws.com/model/${parameters.model}/converse",
+      "create_connector.actions.request_body": "{ \"system\": [{\"text\": \"${parameters.system_prompt}\"}], \"messages\": [${parameters._chat_history:-}{\"role\":\"user\",\"content\":[{\"text\":\"${parameters.user_prompt}\"}]}${parameters._interactions:-}]${parameters.tool_configs:-} }",
+      "register_remote_model.name": "Bedrock Claude model for conversational agentic search",
+      "register_remote_model.description": "Model used for conversational agent in agentic search",
+      "register_agent.name": "Conversational Agent for Agentic Search",
+      "register_agent.description": "Conversational agent for agentic search with memory",
+      "register_agent.type": "conversational",
+      "register_agent.llm_interface": "bedrock/converse/claude",
+      "register_agent.max_iteration": "20",
+      "query_planning_tool.response_filter": "$.output.message.content[0].text",
+      "create_search_pipeline.pipeline_id": "agentic-search-conversational-pipeline"
     }
   },
   "cases": {
@@ -700,6 +857,62 @@
       },
       "required": [
         "create_connector.credential.key"
+      ]
+    },
+    "agentic_search_with_flow_agent": {
+      "name": "agentic_search_with_flow_agent",
+      "description": "Setting up agentic search with a flow agent and Bedrock Claude",
+      "says": "AGENTIC_SEARCH_WITH_FLOW_AGENT",
+      "steps": [
+        "connector",
+        "register",
+        "planner",
+        "flow_agent",
+        "agentic"
+      ],
+      "defaults": [
+        "claude_flow"
+      ],
+      "fixed": {
+        "service": "bedrock"
+      },
+      "required": [
+        "create_connector.credential.access_key",
+        "create_connector.credential.secret_key",
+        "create_connector.credential.session_token"
+      ],
+      "compatibility": [
+        "3.2.0",
+        "3.6.0"
+      ]
+    },
+    "agentic_search_with_conversational_agent": {
+      "name": "agentic_search_with_conversational_agent",
+      "description": "Setting up agentic search with a conversational agent and Bedrock Claude",
+      "says": "AGENTIC_SEARCH_WITH_CONVERSATIONAL_AGENT",
+      "steps": [
+        "connector",
+        "register",
+        "planner",
+        "list_indices",
+        "show_mappings",
+        "talking_agent",
+        "agentic_steps"
+      ],
+      "defaults": [
+        "claude_talking"
+      ],
+      "fixed": {
+        "service": "bedrock"
+      },
+      "required": [
+        "create_connector.credential.access_key",
+        "create_connector.credential.secret_key",
+        "create_connector.credential.session_token"
+      ],
+      "compatibility": [
+        "3.2.0",
+        "3.6.0"
       ]
     }
   }

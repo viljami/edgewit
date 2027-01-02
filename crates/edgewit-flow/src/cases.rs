@@ -16,7 +16,7 @@ use crate::{
 
 /// The version of all these templates.
 const VERSION: &str = "1.0.0";
-/// The versions of OpenSearch that they are for.
+/// The versions of OpenSearch that they are for, unless one says something else.
 const FOR: [&str; 2] = ["2.12.0", "3.0.0"];
 
 /// Read once for each template that is asked for, which is seldom.
@@ -43,6 +43,7 @@ struct UseCase {
     fixed: Texts,
     /// Parameters that have no default.
     required: Vec<String>,
+    compatibility: Option<[String; 2]>,
 }
 
 /// `text` with what its `${{ }}` stand for, or `None` when one of `${{?name}}` stands for nothing.
@@ -152,11 +153,13 @@ pub fn template(name: &str, body: Option<&Value>) -> Result<Template, Refusal> {
             before.retain(|id, _| ids.contains(id));
         }
     }
+    let versions = case.compatibility.clone();
+    let versions = versions.unwrap_or_else(|| FOR.map(str::to_owned));
     Template::parse(&json!({
         "name": case.name,
         "description": case.description,
         "use_case": case.says,
-        "version": {"template": VERSION, "compatibility": FOR},
+        "version": {"template": VERSION, "compatibility": versions},
         "workflows": {PROVISION: {"nodes": nodes}},
     }))
 }
