@@ -40,9 +40,8 @@ and takes away what it made. Its code (Apache 2.0) was read, and its answers wer
 - **A `node_timeout` that is no time says so,** where OpenSearch only says that the validation failed.
 - **Not shown:** `user` in a template, `provisioned_by` in what a workflow made. `filter_by_backend_roles` is not there.
 - **The names of models and groups are checked when the step is carried out,** not when the template is kept.
-- **Left out:** the templates for `multimodal_search` and `multimodal_search_with_bedrock_titan` (Edgewit has no `text_image_embedding`
-  processor), and for `conversational-search-with-bedrock-rag-tool`, which needs a retired model. Those for agentic search came with
-  [ADR 0506](0506-searches-that-an-agent-writes.md).
+- **Left out:** the template for `conversational-search-with-bedrock-rag-tool`, which needs a retired model. Those for agentic search came with
+  [ADR 0506](0506-searches-that-an-agent-writes.md), those for images with [ADR 0512](0512-vectors-of-tokens.md).
 
 ## Alternatives
 
