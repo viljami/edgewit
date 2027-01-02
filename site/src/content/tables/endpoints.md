@@ -19,7 +19,7 @@
 
 | `POST /_nodes[/{node_id}]/reload_secure_settings` | Answers as OpenSearch without a keystore password; password files are read whenever they are needed (25.4.0) |
 
-| `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker` (all four since 30.1.0), `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (28.4.0), [`ingest`](../../guides/ingestion/#count-what-a-pipeline-does), `script`, `script_cache` and `http` (37.3.0); the JVM and transport metrics are left out |
+| ✅ `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker` (all four since 30.1.0), `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (28.4.0), [`ingest`](../../guides/ingestion/#count-what-a-pipeline-does), `script`, `script_cache` and `http` (37.3.0); the JVM and transport metrics are left out |
 
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 
@@ -51,15 +51,15 @@
 
 | `GET /_recovery`, `GET /{index}/_recovery` | How each shard copy recovered: from its own files, copied whole, or caught up with the operations it missed |
 
-| `POST /_remotestore/_restore`, `GET /_remotestore/stats/{index}[/{shard}]` | [Shards kept in object storage](../../guides/clustering/#keep-shards-in-object-storage): bring back those of a lost node, with `restore_all_shards`; uploads and downloads of each primary, with `local` (7.13.0) |
+| ✅ `POST /_remotestore/_restore`, `GET /_remotestore/stats/{index}[/{shard}]` | [Shards kept in object storage](../../guides/clustering/#keep-shards-in-object-storage): bring back those of a lost node, with `restore_all_shards`; uploads and downloads of each primary, with `local` (7.13.0) |
 
-| `GET /_remotestore/metadata/{index}[/{shard}]` | [What the repository holds](../../guides/clustering/#keep-shards-in-object-storage) of each shard, also when its node is lost (32.0.0) |
+| ✅ `GET /_remotestore/metadata/{index}[/{shard}]` | [What the repository holds](../../guides/clustering/#keep-shards-in-object-storage) of each shard, also when its node is lost (32.0.0) |
 
 | `GET /_resolve/index/{name}` | The indices and aliases a list of names and patterns resolves to |
 
 | `GET /_cluster/state[/{metric}[/{index}]]` | Cluster state: nodes, metadata, templates, routing table, blocks |
 
-| `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text, `?format=json` or [`yaml`](../../guides/cat/#answers-in-yaml), with `v`, `h`, `s`, `help`, `bytes`, `time`, and `limit` and `ts` (27.0.0). `_cat/indices`, `_cat/shards` and `_cat/nodes` have [all columns of OpenSearch](../../guides/cat/#what-each-shard-did) (31.0.0). In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
+| ✅ `GET /_cat/indices`, `/_cat/health`, `/_cat/nodes`, `/_cat/shards`, `/_cat/count`, `/_cat/aliases`, `/_cat/master`, `/_cat/cluster_manager`, `/_cat/pending_tasks`, `/_cat/thread_pool`, `/_cat/allocation`, `/_cat/nodeattrs`, `/_cat/fielddata`, `/_cat/repositories`, `/_cat/snapshots/{repository}`, `/_cat/segments`, `/_cat/segment_replication`, `/_cat/recovery`, `/_cat/templates`, `/_cat/plugins`, `/_cat/tasks` (14.1.0), and `/_cat`, which lists them (14.1.0) | `_cat` APIs, as text, `?format=json` or [`yaml`](../../guides/cat/#answers-in-yaml), with `v`, `h`, `s`, `help`, `bytes`, `time`, and `limit` and `ts` (27.0.0). `_cat/indices`, `_cat/shards` and `_cat/nodes` have [all columns of OpenSearch](../../guides/cat/#what-each-shard-did) (31.0.0). In a cluster `_cat/segments` and `_cat/recovery` list the copies of every node (12.1.0) |
 
 | `GET /_list/indices[/{index}]`, `/_list/shards[/{index}]`, and `/_list`, which lists them | [`_cat/indices` and `_cat/shards` in pages](../../guides/cat/#thousands-of-indices), with `size`, `sort` and `next_token` (25.4.0) |
 
@@ -110,9 +110,9 @@
 
 | `PUT /_plugins/_query/settings` | [Switches SQL or PPL off](../../guides/sql/#switch-a-language-off) (25.6.0) |
 
-| `GET`, `POST`, `PUT`, `PATCH /_plugins/_query/_datasources`, `GET`, `DELETE …/{name}` | [Prometheus servers whose metrics PPL reads](../../guides/prometheus-in-ppl/) (39.0.0) |
+| ✅ `GET`, `POST`, `PUT`, `PATCH /_plugins/_query/_datasources`, `GET`, `DELETE …/{name}` | [Prometheus servers whose metrics PPL reads](../../guides/prometheus-in-ppl/) (39.0.0) |
 
-| `POST /_plugins/_directquery/_query/{source}`, `GET`, `POST`, `DELETE /_plugins/_directquery/_resources/{source}/{path}` | [PromQL, and the labels, rules, alerts and silences](../../guides/prometheus-in-ppl/#ask-in-promql) of a data source (39.0.0) |
+| ✅ `POST /_plugins/_directquery/_query/{source}`, `GET`, `POST`, `DELETE /_plugins/_directquery/_resources/{source}/{path}` | [PromQL, and the labels, rules, alerts and silences](../../guides/prometheus-in-ppl/#ask-in-promql) of a data source (39.0.0) |
 
 | `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query [as Lucene shows it](../../guides/how-a-query-is-read/) (`multi_match`, dates and missing fields as in OpenSearch since 19.2.0), without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
 
@@ -124,7 +124,7 @@
 
 | `GET`, `POST [/{index}]/_field_caps` | Field capabilities: type, `searchable` and `aggregatable` per field, with `fields` patterns, `include_unmapped`, `ignore_unavailable` and an `index_filter` in the body (22.11.0) |
 
-| `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics: all sixteen metrics, `level`, `fields` and [what each shard did](../../guides/cat/#what-each-shard-did) (31.0.0), with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
+| ✅ `GET /_stats`, `GET /{index}/_stats[/{metric}]` | Index statistics: all sixteen metrics, `level`, `fields` and [what each shard did](../../guides/cat/#what-each-shard-did) (31.0.0), with [`groups`](../../guides/slow-searches/#which-page-searches-the-most) of searches (19.1.0) |
 
 | `POST /_aliases`, `PUT`, `POST`, `DELETE /{index}/_alias/{name}`, `GET /_alias[/{name}]` | Aliases of indices, with a filter, a write index or a `routing` (7.9.0), of data streams (8.1.0), and hidden from wildcards with `is_hidden` (23.10.0); also put by `PUT /_alias`, with the names in the body, and by `/_aliases/{name}` (25.2.0) |
 
@@ -146,7 +146,7 @@
 
 | `POST /{alias}/_rollover[/{new_index}]`, `POST /{stream}/_rollover` | Rollover of an alias, or of a data stream (6.1.0), with conditions |
 
-| `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document, also with the [`version` of another system](../../guides/ingestion/#keep-the-order-of-another-system) and with `require_alias` (23.0.0) |
+| ✅ `PUT`, `POST /{index}/_doc/{id}`, `POST /{index}/_doc` | Index a document, also with the [`version` of another system](../../guides/ingestion/#keep-the-order-of-another-system) and with `require_alias` (23.0.0) |
 
 | `PUT`, `POST /{index}/_create/{id}` | Create only; `409` if it exists |
 
@@ -160,11 +160,11 @@
 
 | `POST /_reindex/{task_id}/_rethrottle`, the same under `_update_by_query` and `_delete_by_query` | Give a running job another [`requests_per_second`](../../guides/ingestion/#copy-and-rewrite-gently) (25.3.0) |
 
-| `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0), and `q` with `df`, `analyzer`, `default_operator` and `lenient` can stand for the body (27.0.0). [`sort` with `max_docs`](../../guides/ingestion/#only-some-of-the-matches) takes the first of an order, and `slice`, `min_score`, `post_filter` and `terminate_after` narrow the matches (34.0.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
+| ✅ `POST /{index}/_delete_by_query` | Delete by query; `routing` and `preference` choose the shards (7.6.0), and `q` with `df`, `analyzer`, `default_operator` and `lenient` can stand for the body (27.0.0). [`sort` with `max_docs`](../../guides/ingestion/#only-some-of-the-matches) takes the first of an order, and `slice`, `min_score`, `post_filter` and `terminate_after` narrow the matches (34.0.0). A document written since the last refresh is a version conflict, here and in `_update_by_query` (15.1.0) |
 
-| `POST /{index}/_update_by_query` | Update by query: each match is indexed again with its current source and routing, or as a [script](../../guides/scripts/) leaves it (35.1.0); `routing` and `preference` choose the shards (7.6.0), and `q` can stand for the body (27.0.0); `pipeline` and those of the index run (33.0.0); `sort`, `slice` and the like as in `_delete_by_query` (34.0.0) |
+| ✅ `POST /{index}/_update_by_query` | Update by query: each match is indexed again with its current source and routing, or as a [script](../../guides/scripts/) leaves it (35.1.0); `routing` and `preference` choose the shards (7.6.0), and `q` can stand for the body (27.0.0); `pipeline` and those of the index run (33.0.0); `sort`, `slice` and the like as in `_delete_by_query` (34.0.0) |
 
-| `POST /_reindex` | Reindex, with a [script](../../guides/scripts/) from 35.1.0: `source` with `query`, `size` and, from 34.0.0, `sort`, `slice`, `min_score`, `post_filter` and `terminate_after`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (23.0.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0), which waits for a cluster that is away for a while (32.0.0) |
+| ✅ `POST /_reindex` | Reindex, with a [script](../../guides/scripts/) from 35.1.0: `source` with `query`, `size` and, from 34.0.0, `sort`, `slice`, `min_score`, `post_filter` and `terminate_after`, `dest` with `op_type`, `pipeline`, `routing` (7.6.0) and `version_type` (23.0.0), `max_docs`, `conflicts`; [from another cluster](../../guides/moving-from-opensearch/) with `source.remote` and `source._source` (6.2.0), which waits for a cluster that is away for a while (32.0.0) |
 
 | `PUT`, `POST`, `GET`, `DELETE /_snapshot/{repository}`, `GET /_snapshot` | Snapshot repositories of type `fs` (under `path.repo`), `s3` (Amazon S3 or a store that speaks its API, such as MinIO), `azure` and `gcs`; credentials come from environment variables, never from repository settings |
 
@@ -186,17 +186,17 @@
 
 | `POST /_snapshot/{repository}/{snapshot}/_restore` | Restore, with `indices`, `rename_pattern`, `rename_replacement`, `include_aliases`, `include_global_state`, `index_settings` and `ignore_index_settings`; with `"storage_type": "remote_snapshot"` the index is [searched from the snapshot](../../guides/backups/#search-a-snapshot-without-restoring-it) (7.13.0) |
 
-| `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0), `version`, `version_type`, `op_type` and `require_alias` (23.0.0); an `update` with `_source` answers with its document (22.2.0) |
+| ✅ `POST /_bulk`, `POST /{index}/_bulk` | `index`, `create`, `update` and `delete` actions, each with its own `if_seq_no` and `if_primary_term` (3.50.0), `version`, `version_type`, `op_type` and `require_alias` (23.0.0); an `update` with `_source` answers with its document (22.2.0) |
 
 | `POST`, `PUT [/{index}]/_bulk/stream` | [A `_bulk` that stays open](../../guides/ingestion/#one-request-that-stays-open): each batch is answered while the client still sends, by `batch_size` and `batch_interval` (25.11.0). Needs no plugin |
 
-| `POST /{index}/ingestion/_pause`, `POST /{index}/ingestion/_resume`, `GET /{index}/ingestion/_state` | An index that [reads a Kafka topic](../../guides/reading-from-kafka/) or an [Amazon Kinesis stream](../../guides/reading-from-kinesis/): halt it, have it go on, also from another offset or time, and see where each shard is (35.1.0) |
+| ✅ `POST /{index}/ingestion/_pause`, `POST /{index}/ingestion/_resume`, `GET /{index}/ingestion/_state` | An index that [reads a Kafka topic](../../guides/reading-from-kafka/) or an [Amazon Kinesis stream](../../guides/reading-from-kinesis/): halt it, have it go on, also from another offset or time, and see where each shard is (35.1.0) |
 
 | `POST [/{index}]/_otlp/v1/metrics` | [OpenTelemetry metrics](../../guides/metrics/), a document for each data point (10.0.0). Not in OpenSearch |
 
 | `POST [/{index}]/_prometheus/api/v1/write` | [Prometheus remote write](../../guides/metrics/#from-a-prometheus) 1.0, a document for each sample (10.0.0). Not in OpenSearch |
 
-| `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...), `search_type=dfs_query_then_fetch` (over every node of a cluster since 12.1.0), and `sort`, `version`, `seq_no_primary_term`, `track_scores` and `allow_partial_search_results` in the URL (7.4.0); `typed_keys`, `size`, `from`, `stored_fields` and `docvalue_fields` too, and `request_cache`, `batched_reduce_size` and others that change nothing here (13.2.0) |
+| ✅ `GET`, `POST [/{index}]/_search` | Search, with `q` (a `query_string` that replaces the body's query, with `df` and `default_operator`), `preference` (`_shards:…`, and in a cluster `_primary`, `_replica`, `_local`, `_only_nodes:…`, custom strings, ...), `search_type=dfs_query_then_fetch` (over every node of a cluster since 12.1.0), and `sort`, `version`, `seq_no_primary_term`, `track_scores` and `allow_partial_search_results` in the URL (7.4.0); `typed_keys`, `size`, `from`, `stored_fields` and `docvalue_fields` too, and `request_cache`, `batched_reduce_size` and others that change nothing here (13.2.0) |
 
 | `GET`, `POST [/{index}]/_count` | Count, with `q`, and `min_score` and `terminate_after` in the URL (7.6.0) |
 
@@ -218,7 +218,7 @@
 
 | `POST /_refresh`, `POST /{index}/_refresh` | Refresh |
 
-| `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. A pipeline can [split a document into many](../../guides/ingestion/#one-document-into-many) (9.0.0). See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
+| ✅ `PUT`, `GET`, `DELETE /_ingest/pipeline/{id}`, `GET /_ingest/pipeline`, `GET`, `POST /_ingest/pipeline[/{id}]/_simulate`, `GET /_ingest/processor/grok` | Ingest pipelines, with `?pipeline=` on writes and `_bulk`, `dest.pipeline` in `_reindex`, `index.default_pipeline` and `index.final_pipeline`. A pipeline can [split a document into many](../../guides/ingestion/#one-document-into-many) (9.0.0). See [Ingest pipelines](../../guides/ingestion/#ingest-pipelines) |
 
 | `POST [/{index}]/_plugins/_asynchronous_search`, `GET`, `DELETE /_plugins/_asynchronous_search/{id}`, `GET /_plugins/_asynchronous_search[/_nodes/{node}]/stats` | [Searches that go on without their client](../../guides/long-searches/), with a result to fetch later (22.3.0) |
 
@@ -231,20 +231,20 @@
 | `/_plugins/_alerting/…` | [Alerting](../../guides/alerting/): monitors over searches, buckets and cluster metrics, with their alerts (10.0.0), over each new document, with findings, workflows of monitors, and comments on alerts (23.5.0), [monitors of a team](../../guides/alerting/#monitors-of-a-team) (28.5.0), [PPL queries](../../guides/alerting/#ask-with-ppl) (30.2.0), and [other clusters](../../guides/alerting/#watch-the-cluster-and-others) (31.0.0) |
 | `/_plugins/_security_analytics/…` | [Security analytics](../../guides/security-analytics/) (25.10.0): Sigma rules (`rules`), detectors that hold each new document against them (`detectors`), their `findings/_search` and `alerts`, and `correlation/rules` that say which findings belong together (`correlations`, `findings/correlate`) |
 | `/_plugins/_anomaly_detection/…` | [Anomaly detection](../../guides/anomaly-detection/): detectors that watch documents come in or look at old ones, with `_preview`, `_validate`, `_suggest`, `_profile`, `stats` and `_topAnomalies` (23.0.0) |
-| `/_plugins/_forecast/…` | [Forecasting](../../guides/forecasting/): forecasters that are tried once or go on, with `_validate`, `_suggest`, `_profile`, `stats` and `_topForecasts` (38.0.0) |
+| ✅ `/_plugins/_forecast/…` | [Forecasting](../../guides/forecasting/): forecasters that are tried once or go on, with `_validate`, `_suggest`, `_profile`, `stats` and `_topForecasts` (38.0.0) |
 | `GET /_plugins/_knn/warmup/{index}`, `POST /_plugins/_knn/clear_cache/{index}` | [Warm up](../../guides/vector-search/#warm-up-after-a-restart) vectors: read them into memory before the first search (23.9.0) |
 
 | `GET /_plugins/_knn[/{node_id}]/stats[/{stat}]` | [How often each node searched vectors](../../guides/vector-search/#count-the-searches) (25.5.0) |
 | `/_plugins/_knn/models/…` | [Trained models](../../guides/vector-search/#trained-models) that `knn_vector` fields name with `model_id` (25.9.0) |
 | `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0), with statistics of every node (25.12.0) |
-| `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0), and searches [in your own words](../../guides/agentic-search/) (37.4.0) |
+| ✅ `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0), and searches [in your own words](../../guides/agentic-search/) (37.4.0) |
 | `/_plugins/_ml/memory_containers/…` | [The memory of agents](../../guides/agent-memory/): containers, what is said, the facts out of it, and searches for them (23.5.0) |
 | `POST /_plugins/_ml/memory_containers/_retention/…`, `…/{id}/_retention/_dry_run` | [Memories that run out](../../guides/agent-memory/#memories-that-run-out): what would go, and a run now (23.7.0) |
 | `/_plugins/_ml/mcp`, `/_plugins/_ml/mcp/tools/…` | [The MCP server](../../guides/mcp-server/), and the tools that it lends to other programs (23.5.0) |
 | `/_plugins/_ml/memory/…` | [Conversations](../../guides/answers-from-documents/#a-conversation) and their messages: begin, list, change, search, remove (23.5.0) |
 | `/_plugins/_search_relevance/…`, `/_plugins/ubi/initialize` | [Search experiments](../../guides/search-experiments/): query sets, search configurations, judgments by hand, from clicks and by a language model, experiments that compare or measure searches, their schedules, and `stats` (23.3.0) |
-| `POST /_plugins/_ml/_train/{algorithm}`, `…/_train_predict/{algorithm}` | [Learn from rows of numbers](../../guides/learn-from-rows/) with k-means, linear and logistic regression and random cut forests (34.1.0) |
-| `POST /_plugins/_ml/_execute/{algorithm}` | [Find the groups behind a change](../../guides/learn-from-rows/#find-the-groups-behind-a-change) of a metric with `anomaly_localization`, or add numbers with `local_sample_calculator` (34.1.0) |
+| ✅ `POST /_plugins/_ml/_train/{algorithm}`, `…/_train_predict/{algorithm}` | [Learn from rows of numbers](../../guides/learn-from-rows/) with k-means, linear and logistic regression and random cut forests (34.1.0) |
+| ✅ `POST /_plugins/_ml/_execute/{algorithm}` | [Find the groups behind a change](../../guides/learn-from-rows/#find-the-groups-behind-a-change) of a metric with `anomaly_localization`, or add numbers with `local_sample_calculator` (34.1.0) |
 | `GET`, `POST`, `PUT`, `DELETE /_plugins/_ml/controllers/{id}` | [Limits](../../guides/models/#limit-the-calls) on how often each user calls a model (25.12.0) |
 | `POST /_plugins/_flow_framework/workflow`, `GET`, `PUT`, `DELETE …/workflow/{id}`, `POST …/{id}/_provision`, `…/_deprovision` | [Templates that set things up](../../guides/set-up-in-one-go/): connectors, models, agents, pipelines and indices in one go (25.12.0) |
 | `GET …/workflow/{id}/_status`, `…/workflow/_steps`, `GET`, `POST …/workflow/_search`, `…/workflow/state/_search` | How far a workflow is and what it made, and what the steps need (25.12.0) |
@@ -257,10 +257,10 @@
 | `/_plugins/geospatial/ip2geo/datasource`, `…/{name}`, `…/{name}/_settings` | [Places of IP addresses that the cluster keeps up to date](../../guides/ingestion/#places-that-stay-up-to-date), for the processor `ip2geo` (25.7.0) |
 | `/_plugins/_observability/object`, `/_plugins/_observability/_local/stats` | [Saved notebooks, panels, queries and charts](../../guides/notebooks-and-panels/) of Dashboards' Observability (25.4.0) |
 
-| `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) and [messages of your own](../../guides/notifications/#send-a-message-of-your-own) (33.0.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
+| ✅ `/_plugins/_notifications/…` | [Notification channels](../../guides/notifications/): Slack, Microsoft Teams, Amazon Chime, webhooks and email, with test messages (10.0.0) and [messages of your own](../../guides/notifications/#send-a-message-of-your-own) (33.0.0); [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
 | `/_plugins/_sm/policies/…` | Snapshot management policies: snapshots on a cron schedule or interval, deleted by `max_age`, `max_count` and `min_count`; [each team's own](../../guides/users-and-roles/#keep-teams-apart) (28.5.0) |
 
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name, which cannot be the name of one of the APIs above |
 
-| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `api/tenancy/config` and [`api/securityconfig`](../../guides/single-sign-on/#change-it-over-the-rest-api) with changes (25.10.0); [tokens on behalf of a user](../../guides/services/), `api/certificates`, `api/ssl` and `whoami` (25.4.0); [`api/allowlist`](../../guides/users-and-roles/#answer-only-some-requests) (25.10.0); [`api/nodesdn`](../../guides/clustering/#name-the-nodes) (33.1.0); `DELETE api/cache`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
+| ✅ `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `api/tenancy/config` and [`api/securityconfig`](../../guides/single-sign-on/#change-it-over-the-rest-api) with changes (25.10.0); [tokens on behalf of a user](../../guides/services/), `api/certificates`, `api/ssl` and `whoami` (25.4.0); [`api/allowlist`](../../guides/users-and-roles/#answer-only-some-requests) (25.10.0); [`api/nodesdn`](../../guides/clustering/#name-the-nodes) (33.1.0); `DELETE api/cache`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
