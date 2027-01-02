@@ -120,8 +120,8 @@ fn no_replica_takes_the_place_of_the_primary() {
 
 #[test]
 fn replicas_wait_until_the_primary_is_there() {
-    let mut state = cluster(&[("d1", DATA), ("w1", WARM), ("w2", WARM)], 1);
-    publish(&mut state, index(Some(Tier::Warm), 1));
+    let mut state = cluster(&[("d1", DATA), ("w1", WARM), ("w2", WARM)], 2);
+    publish(&mut state, index(Some(Tier::Warm), 2));
     assert_eq!(places(&state), ("d1", vec!["w1"]));
     copied(&mut state);
     assert_eq!(places(&state), ("w1", vec!["w2"]));
