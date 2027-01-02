@@ -200,3 +200,24 @@ fn a_script_leaves_deletes_or_writes_a_document() {
     };
     assert_eq!(Json::from(document), json!({"n": 2}));
 }
+
+/// `_scripts/painless/_execute` on a document: OpenSearch 3.10.1 gives a script the score of the query, if it reads one.
+#[rstest]
+#[case::score("_score * 2", json!({"term": {"n": {"value": 3, "boost": 5}}}), json!(10.0))]
+#[case::value("doc['n'].value", json!({"match_all": {}}), json!(3.0))]
+fn a_script_is_tried_with_the_score_of_a_document(
+    #[case] source: &str,
+    #[case] query: Json,
+    #[case] expected: Json,
+) {
+    let mut meta = crate::catalog::IndexMeta::new("i").unwrap();
+    let mappings = json!({"properties": {"n": {"type": "long"}}});
+    meta.mappings = crate::mapping::Mappings::parse(&mappings).unwrap();
+    let setup = json!({"index": "i", "document": {"n": 3}, "query": query});
+    let body = json!({"script": {"source": source}, "context": "score", "context_setup": setup});
+    let execute::Trial::On { script, sample, .. } = execute::trial(&body.to_string()).unwrap()
+    else {
+        panic!("a script with a document");
+    };
+    assert_eq!(execute::on(&meta, &script, &sample), Ok(expected));
+}

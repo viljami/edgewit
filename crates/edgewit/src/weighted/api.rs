@@ -235,3 +235,6 @@ fn remove(
         })?;
     Ok(render::json(&json!({"acknowledged": true}), pretty))
 }
+
+#[cfg(test)]
+mod tests;

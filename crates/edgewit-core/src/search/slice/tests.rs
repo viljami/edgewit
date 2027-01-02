@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{ID, Part, SEED, Slice, encode_id, floor_mod, mix, murmur3, on_shard};
+use super::{ID, Part, SEED, Slice, encode_id, floor_mod, mix, murmur3, on_shard, parse};
 
 /// The `_id`s of a one-shard index in each of three slices, as OpenSearch 3.10.1 splits them.
 #[test]
@@ -69,4 +69,27 @@ fn a_slice_reads_these_of_four_shards(#[case] id: i64, #[case] max: i64, #[case]
     let slice = Slice { id, max, field };
     let places: Vec<usize> = (0..4).filter(|place| slice.reads(*place, 4)).collect();
     assert_eq!(places, read);
+}
+
+#[rstest]
+#[case::max_last(r#"{"id": 1, "max": 2}"#, Ok((1, 2)))]
+#[case::id_last(r#"{"max": 2, "id": 1}"#, Ok((1, 2)))]
+#[case::small_max_last(
+    r#"{"id": 2, "max": 2}"#,
+    Err("[1:28] [slice] failed to parse field [max]")
+)]
+#[case::large_id_last(
+    r#"{"max": 2, "id": 2}"#,
+    Err("[1:28] [slice] failed to parse field [id]")
+)]
+fn a_slice_is_read_in_either_order(
+    #[case] slice: &str,
+    #[case] expected: Result<(i64, i64), &str>,
+) {
+    let node = crate::json_tree::parse(&format!(r#"{{"slice": {slice}}}"#)).unwrap();
+    let read = parse(&node.fields().unwrap()[0]).map(|slice| (slice.id, slice.max));
+    assert_eq!(
+        read.map_err(|error| error.reason),
+        expected.map_err(str::to_owned)
+    );
 }

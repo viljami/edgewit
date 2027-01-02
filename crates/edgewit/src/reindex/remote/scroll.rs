@@ -312,3 +312,6 @@ fn failures(shards: &Shards) -> Vec<Value> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

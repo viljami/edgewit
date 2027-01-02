@@ -149,9 +149,22 @@ fn characters_and_pairs(#[case] singles: bool, #[case] flat: bool, #[case] count
 #[case::telugu_ai("\u{C15}\u{C46}\u{C56}", "\u{C15}\u{C48}")]
 #[case::kannada_ee("\u{C95}\u{CC6}\u{CD5}", "\u{C95}\u{CC7}")]
 #[case::kannada_ai("\u{C95}\u{CC6}\u{CD6}", "\u{C95}\u{CC8}")]
+#[case::kannada_o("\u{C95}\u{CC6}\u{CC2}", "\u{C95}\u{CCA}")]
+#[case::kannada_oo_of_three("\u{C95}\u{CC6}\u{CC2}\u{CD5}", "\u{C95}\u{CCB}")]
+#[case::kannada_oo_and_a_letter("\u{C95}\u{CC6}\u{CC2}\u{CD5}\u{C95}", "\u{C95}\u{CCB}\u{C95}")]
 fn indic_vowel_signs_become_one(#[case] written: &str, #[case] joined: &str) {
     let filter = Filter::named("indic_normalization").unwrap().unwrap();
     assert_eq!(after(filter, written), [(joined.to_owned(), 0)]);
+}
+
+/// Ja phala, as OpenSearch 3.10.1 writes it.
+#[rstest]
+#[case::after_the_first_letter("\u{995}\u{9CD}\u{9AF}\u{995}", "\u{995}\u{9C7}\u{995}")]
+#[case::takes_the_vowel_sign("\u{995}\u{9CD}\u{9AF}\u{9BE}\u{995}", "\u{995}\u{9C7}\u{995}")]
+#[case::silent_later("\u{995}\u{9A4}\u{9CD}\u{9AF}\u{9BE}", "\u{995}\u{9A4}\u{9BE}")]
+fn bengali_ja_phala(#[case] written: &str, #[case] normal: &str) {
+    let filter = Filter::named("bengali_normalization").unwrap().unwrap();
+    assert_eq!(after(filter, written), [(normal.to_owned(), 0)]);
 }
 
 mod concatenate;

@@ -274,35 +274,40 @@ pub(crate) fn offset(id: &str) -> Result<i32, Fault> {
     if id == "Z" {
         return Ok(0);
     }
-    let unread = |why: &str| invalid(format!("Invalid ID for ZoneOffset, {why}: {id}"));
-    let (sign, digits) = match id.as_bytes() {
-        [b'+', rest @ ..] => (1, rest),
-        [b'-', rest @ ..] => (-1, rest),
-        [_, _, ..] if [2, 3, 5, 6, 7, 9].contains(&id.len()) => {
-            return Err(unread("plus/minus not found when expected"));
-        }
-        _ => return Err(unread("invalid format")),
+    let mut id: Vec<char> = id.chars().collect();
+    if id.len() == 2 {
+        id.insert(1, '0');
+    }
+    let unread = |why: &str| {
+        let id: String = id.iter().collect();
+        Err(invalid(format!("Invalid ID for ZoneOffset, {why}: {id}")))
     };
-    let parts: Vec<&[u8]> = match digits.len() {
-        1 | 2 => vec![digits],
-        4 => vec![&digits[..2], &digits[2..]],
-        5 if digits[2] == b':' => vec![&digits[..2], &digits[3..]],
-        6 => vec![&digits[..2], &digits[2..4], &digits[4..]],
-        8 if digits[2] == b':' && digits[5] == b':' => {
-            vec![&digits[..2], &digits[3..5], &digits[6..]]
-        }
-        5 | 8 => return Err(unread("colon not found when expected")),
-        _ => return Err(unread("invalid format")),
+    // Where each number starts, and whether a colon has to be before it.
+    let places: &[(usize, bool)] = match id.len() {
+        3 => &[(1, false)],
+        5 => &[(1, false), (3, false)],
+        6 => &[(1, false), (4, true)],
+        7 => &[(1, false), (3, false), (5, false)],
+        9 => &[(1, false), (4, true), (7, true)],
+        _ => return unread("invalid format"),
     };
     let mut numbers = [0; 3];
-    for (number, part) in numbers.iter_mut().zip(parts) {
-        if !part.iter().all(u8::is_ascii_digit) {
-            return Err(unread("non numeric characters found"));
+    for (number, &(at, after_colon)) in numbers.iter_mut().zip(places) {
+        if after_colon && id[at - 1] != ':' {
+            return unread("colon not found when expected");
         }
-        *number = part
-            .iter()
-            .fold(0, |sum, digit| sum * 10 + i32::from(digit - b'0'));
+        for letter in &id[at..at + 2] {
+            let Some(digit) = letter.to_digit(10) else {
+                return unread("non numeric characters found");
+            };
+            *number = *number * 10 + digit.cast_signed();
+        }
     }
+    let sign = match id[0] {
+        '+' => 1,
+        '-' => -1,
+        _ => return unread("plus/minus not found when expected"),
+    };
     offset_of(numbers.map(|part| sign * part))
 }
 

@@ -250,3 +250,6 @@ impl Bound {
         Ok(Self { mode, at })
     }
 }
+
+#[cfg(test)]
+mod tests;

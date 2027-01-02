@@ -65,6 +65,12 @@ const ANSWERS: &[Answer] = &[
         r#""2024-01-31" "2024-02-29" "2023-12-31" null "1999-07-04""#,
     ),
     (
+        "date_format(DATE('2024-01-31'),'yyyy HH:mm')",
+        "keyword",
+        "string",
+        r#""2024 00:00""#,
+    ),
+    (
         "date_format(ts,'yyyy %Y')",
         "keyword",
         "string",

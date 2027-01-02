@@ -87,10 +87,30 @@ fn a_script_that_goes_too_far_ends_with_an_error(#[case] script: &str, #[case] c
     "def l = []; for (int i = 0; i < 60; i++) { def m = []; m.add(l); m.add(l); l = m } return l.size()",
     "2"
 )]
+#[case::brackets_side_by_side(&format!("return {}1", "(1)+".repeat(120)), "121")]
 #[case::one_list_twice("def l = [1]; def m = [l, l]; m.add(l); return m", "[[1], [1], [1]]")]
 fn a_large_script_runs(#[case] script: &str, #[case] answer: &str) {
     let (script, answer) = (script.to_owned(), answer.to_owned());
     deep(move || assert_eq!(run(&script).unwrap(), answer));
+}
+
+#[test]
+fn decoded_bytes_count_as_the_values_they_become() {
+    let script = format!(
+        "Base64.getDecoder().decode('{}'); return 1",
+        "A".repeat(4000)
+    );
+    assert_eq!(within(&script, 20_000).unwrap_err().fault.class, TOO_LARGE);
+    assert_eq!(within(&script, 100_000).unwrap(), "1");
+}
+
+#[test]
+fn a_power_that_takes_too_long_is_refused() {
+    let script =
+        "BigInteger b = BigInteger.ONE.shiftLeft(20000); return b.modPow(b, b.add(BigInteger.ONE))";
+    let fault = run(script).unwrap_err().fault;
+    let why = "BigInteger would overflow supported range";
+    assert_eq!(fault.why.as_deref(), Some(why));
 }
 
 #[test]

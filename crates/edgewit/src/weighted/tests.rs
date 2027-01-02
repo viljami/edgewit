@@ -187,3 +187,13 @@ fn a_node_with_no_weight_is_away(#[case] zone: &str, #[case] weight: f64, #[case
 
     assert_eq!(weights.is_away(&attributes), is_away);
 }
+
+#[rstest]
+#[case::start(0.0, 1)]
+#[case::where_one_ends(0.5, 3)]
+#[case::end(1.0, 3)]
+fn a_point_falls_on_a_share(#[case] point: f64, #[case] expected: usize) {
+    let shares = [0.0, 1.0, 0.0, 1.0, 0.0];
+    assert_eq!(at_point(&shares, point), Some(expected));
+    assert_eq!(at_point(&[0.0, 0.0], point), None);
+}

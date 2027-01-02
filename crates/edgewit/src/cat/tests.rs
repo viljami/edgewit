@@ -8,7 +8,7 @@ use edgewit_core::{
 };
 use rstest::rstest;
 
-use super::row;
+use super::{epoch_and_time, row, time_of_day};
 
 #[rstest]
 #[case::deleted(|engine: &Engine| drop(engine.delete_indices("logs").unwrap()), None)]
@@ -29,4 +29,12 @@ fn an_index_that_goes_while_it_is_listed_is_left_out(
     let row = row(&engine, listed, true).unwrap();
 
     assert_eq!(row.map(|row| row.meta.closed), closed);
+}
+
+#[test]
+fn a_table_has_the_time_of_its_answer() {
+    let (seconds, time) = epoch_and_time();
+    // 2026 began then.
+    assert!(seconds > 1_767_225_600);
+    assert_eq!(time, time_of_day(seconds));
 }

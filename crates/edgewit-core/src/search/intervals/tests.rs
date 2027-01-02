@@ -324,3 +324,15 @@ fn a_script_among_rules(texts: Texts) {
     let none = json!({"script": {"source": "false"}});
     assert_ne!(texts.found(&query(Some(&none))), texts.found(&query(None)));
 }
+
+/// An analyzer that the index does not have fails a wildcard, and not a prefix.
+#[rstest]
+fn a_prefix_takes_the_analyzer_of_its_field_for_one_that_is_not_there(texts: Texts) {
+    let of = |options: Value| texts.found(&asked(&json!({"t": options})));
+    let known = of(json!({"prefix": {"prefix": "a"}}));
+    assert!(known.contains(':'), "{known}");
+    let unknown = of(json!({"prefix": {"prefix": "a", "analyzer": "nope"}}));
+    assert_eq!(unknown, known);
+    let refused = of(json!({"wildcard": {"pattern": "a*", "analyzer": "nope"}}));
+    assert!(refused.starts_with("! "), "{refused}");
+}
