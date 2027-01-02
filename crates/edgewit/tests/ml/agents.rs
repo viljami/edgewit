@@ -132,7 +132,7 @@ async fn an_agent_outlives_a_restart(#[future(awt)] mut app: App) {
 #[tokio::test]
 async fn tools_are_listed(#[future(awt)] app: App) {
     let tools = app.seen("/_plugins/_ml/tools").await;
-    assert_eq!(tools.as_array().map(Vec::len), Some(11));
+    assert_eq!(tools.as_array().map(Vec::len), Some(12));
     let one = app.seen("/_plugins/_ml/tools/AgentTool").await;
     assert_eq!(one["description"], "Use this tool to run any agent.");
     let (status, answer) = app.call("GET /_plugins/_ml/tools/nope", None).await;

@@ -1,0 +1,157 @@
+---
+source: crates/edgewit-e2e/tests/compat/agentic.rs
+expression: "answers(&prefix, &requests).await"
+---
+[
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "agentic": {}
+      }
+    },
+    "400 Bad Request parsing_exception: [query_text] is required"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "agentic": {
+          "query_text": " "
+        }
+      }
+    },
+    "400 Bad Request parsing_exception: [query_text] is required"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "agentic": {
+          "query_text": "a",
+          "x": 1
+        }
+      }
+    },
+    "400 Bad Request parsing_exception: Unknown field [x]"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "agentic": {
+          "query_text": {
+            "a": 1
+          }
+        }
+      }
+    },
+    "400 Bad Request parsing_exception: Unknown field [a]"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "agentic": {
+          "query_text": [
+            "a"
+          ]
+        }
+      }
+    },
+    "400 Bad Request parsing_exception: Unknown field [query_text]"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "agentic": {
+          "query_text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Query text too long. Maximum allowed length is [1000] characters"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "agentic": {
+          "query_fields": [
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f",
+            "f"
+          ],
+          "query_text": "a"
+        }
+      }
+    },
+    "400 Bad Request parsing_exception: Too many query fields. Maximum allowed is 25"
+  ],
+  [
+    "POST /P-a/_validate/query",
+    {
+      "query": {
+        "agentic": {
+          "query_text": "a"
+        }
+      }
+    },
+    [
+      200,
+      {
+        "_shards": {
+          "failed": 0,
+          "successful": 1,
+          "total": 1
+        },
+        "valid": false
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_validate/query",
+    {
+      "query": {
+        "bool": {
+          "must": [
+            {
+              "agentic": {
+                "x": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      200,
+      {
+        "valid": false
+      }
+    ]
+  ]
+]

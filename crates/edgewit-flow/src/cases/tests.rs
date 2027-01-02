@@ -47,9 +47,40 @@ fn every_use_case_can_be_carried_out() {
         let nodes = &template.workflows[PROVISION].nodes;
         let mut text = json!(nodes).to_string();
         for node in nodes {
-            text = text.replace(&format!("${{{{{}.model_id}}}}", node.id), "");
+            for name in ["model_id", "agent_id"] {
+                text = text.replace(&format!("${{{{{}.{name}}}}}", node.id), "");
+            }
         }
         assert!(!text.contains("${{"), "{name}: {text}");
+    }
+}
+
+#[test]
+fn an_agent_that_writes_queries_is_set_up_with_its_tools() {
+    let flow = made("agentic_search_with_flow_agent", &json!({}));
+    let version = json!({"template": "1.0.0", "compatibility": ["3.2.0", "3.6.0"]});
+    assert_eq!(flow["version"], version);
+    assert_eq!(flow["use_case"], "AGENTIC_SEARCH_WITH_FLOW_AGENT");
+    let agent = &node(&flow, "register_agent")["user_inputs"];
+    assert_eq!(
+        (&agent["type"], &agent["llm"]),
+        (&json!("flow"), &Value::Null)
+    );
+    let shown = json!([{"agentic_context": {"dsl_query": true}}]);
+    let pipeline = configurations(&flow, "create_search_pipeline");
+    assert_eq!(pipeline["response_processors"], shown);
+
+    let rounds = json!({"register_agent.max_iteration": "3"});
+    let talk = made("agentic_search_with_conversational_agent", &rounds);
+    let agent = node(&talk, "register_agent");
+    let llm = agent["user_inputs"]["llm"].to_string();
+    assert!(llm.contains("max_iteration") && llm.contains('3'), "{llm}");
+    for tool in [
+        "query_planning_tool",
+        "list_index_tool",
+        "index_mapping_tool",
+    ] {
+        assert_eq!(agent["previous_node_inputs"][tool], "tools");
     }
 }
 

@@ -1,0 +1,219 @@
+---
+source: crates/edgewit-e2e/tests/compat/agentic.rs
+expression: "answers(&prefix, &requests).await"
+---
+[
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {}
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [agent_id] required property is missing"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": ""
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: agent_id is required for agentic_query_translator processor"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": 1
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [agent_id] property isn't a string, but of type [java.lang.Integer]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": "a b"
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: agent_id must contain only alphanumeric characters, hyphens, and underscores"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: agent_id exceeds maximum length of 100 characters"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": "a",
+            "embedding_model_id": " "
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: embedding_model_id cannot be empty or whitespace-only"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": "a",
+            "embedding_model_id": "a/b"
+          }
+        }
+      ]
+    },
+    "400 Bad Request illegal_argument_exception: embedding_model_id must contain only alphanumeric characters, hyphens, and underscores"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": "a",
+            "x": 1
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: processor [agentic_query_translator] doesn't support one or more provided configuration parameters: [x]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "request_processors": [
+        {
+          "agentic_query_translator": {
+            "agent_id": "a",
+            "embedding_model_id": "m",
+            "ignore_failure": true,
+            "tag": "t"
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "agentic_context": {
+            "dsl_query": "x"
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [dsl_query] property isn't a boolean, but of type [java.lang.String]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "agentic_context": {
+            "agent_steps_summary": 1
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: [agent_steps_summary] property isn't a boolean, but of type [java.lang.Integer]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "agentic_context": {
+            "x": true
+          }
+        }
+      ]
+    },
+    "400 Bad Request parse_exception: processor [agentic_context] doesn't support one or more provided configuration parameters: [x]"
+  ],
+  [
+    "PUT /_search/pipeline/P-a",
+    {
+      "response_processors": [
+        {
+          "agentic_context": {
+            "agent_steps_summary": false,
+            "dsl_query": true
+          }
+        }
+      ]
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "GET /_search/pipeline/P-a",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "response_processors": [
+            {
+              "agentic_context": {
+                "agent_steps_summary": false,
+                "dsl_query": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  ],
+  [
+    "DELETE /_search/pipeline/P-a",
+    null,
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ]
+]

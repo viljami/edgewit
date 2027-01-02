@@ -4,6 +4,7 @@ use axum::http::StatusCode;
 use rstest::rstest;
 use serde_json::{Value, json};
 
+mod agentic;
 mod trained;
 
 use super::{as_user, fixture, indices};

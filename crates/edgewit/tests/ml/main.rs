@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use setup::{App, app, reason, serve};
 
+mod agentic;
 mod agents;
 mod agents_meaning;
 mod answers;

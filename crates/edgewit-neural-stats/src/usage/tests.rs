@@ -34,6 +34,8 @@ fn ingest_processors_are_counted_by_what_they_do(
 }
 
 #[rstest]
+#[case::translator("agentic_query_translator", json!({}), &["agentic.agentic_query_translator"])]
+#[case::context("agentic_context", json!({}), &["agentic.agentic_context"])]
 #[case::enricher("neural_query_enricher", json!({}), &["neural_query_enricher"])]
 #[case::two_phase("neural_sparse_two_phase_processor", json!({}), &["neural_sparse_two_phase"])]
 #[case::model("rerank", json!({"ml_opensearch": {}}), &["rerank_ml"])]
@@ -69,7 +71,17 @@ fn a_hybrid_query_is_counted_by_its_options(#[case] query: Value, #[case] expect
         .iter()
         .map(|name| format!("query.hybrid.{name}_requests"))
         .collect();
-    assert_eq!(events(hybrid(&query)), expected);
+    assert_eq!(events(whole(&query)), expected);
+}
+
+#[test]
+fn a_question_is_counted_and_no_other_query() {
+    let asked = json!({"agentic": {"query_text": "x"}});
+    assert_eq!(
+        events(whole(&asked)),
+        ["query.agentic.agentic_query_requests"]
+    );
+    assert_eq!(events(whole(&json!({"match": {"agentic": "x"}}))), [""; 0]);
 }
 
 /// What is counted under a name that nobody shows would be lost.
@@ -86,6 +98,8 @@ fn every_name_is_one_that_is_shown() {
         all.extend(ingest("text_chunking", &config));
     }
     for kind in [
+        "agentic_query_translator",
+        "agentic_context",
         "neural_query_enricher",
         "neural_sparse_two_phase_processor",
         "score-ranker-processor",
@@ -103,9 +117,10 @@ fn every_name_is_one_that_is_shown() {
             all.extend(search("normalization-processor", &config));
         }
     }
-    all.extend(hybrid(
+    all.extend(whole(
         &json!({"hybrid": {"filter": 1, "pagination_depth": 1, "queries": {"inner_hits": 1}}}),
     ));
+    all.extend(whole(&json!({"agentic": {}})));
     for usage in all {
         assert!(EVENTS.contains(&usage.event), "{usage:?}");
         assert!(
