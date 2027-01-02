@@ -8,6 +8,7 @@
 //! Requests that name indices in their body are checked item by item ([`bodies`]); the security plugin's endpoints are
 //! answered here ([`api`]).
 
+pub mod access;
 pub mod allowlist_api;
 pub mod api;
 pub mod audit;
@@ -127,8 +128,8 @@ pub struct Layer {
     pub security: Arc<Security>,
     pub engine: Arc<Engine>,
     pub store: store::Store,
-    /// `security.restapi_roles_enabled`.
-    pub restapi_roles: Vec<String>,
+    /// Who may use the REST API.
+    pub access: access::Access,
     /// How users sign in, as the REST API may change it (ADR 0422).
     methods: InForce<Methods>,
     place: Place,
@@ -173,7 +174,7 @@ impl Layer {
             security,
             engine,
             store,
-            restapi_roles: settings.restapi_roles_enabled.clone(),
+            access: access::Access::new(settings),
             methods: InForce::default(),
             place: Place::default(),
             cluster_name: String::new(),

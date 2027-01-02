@@ -166,6 +166,7 @@ fn a_target_is_needed(
 #[case::beta2(json!({"beta2": 1.5}), "Beta2 should be in an open interval (0,1).")]
 #[case::decay(json!({"decay_rate": -1}), "DecayRate should not be negative.")]
 #[case::epochs(json!({"epochs": -1}), "Epochs should not be negative.")]
+#[case::epochs_over_the_cap(json!({"epochs": 100_001}), "Epochs should not be over 100000.")]
 #[case::batch(json!({"batch_size": -1}), "MiniBatchSize should not be negative.")]
 #[case::empty_batch(json!({"batch_size": 0}), "MiniBatchSize should not be 0.")]
 #[case::logging(json!({"logging_interval": -2}), "Invalid Logging intervals")]
@@ -181,6 +182,13 @@ fn numbers_on_the_edge_are_taken() {
         "beta2": 0.5, "decay_rate": 0, "epochs": 0, "logging_interval": -1, "seed": -7});
     let model = train(Algorithm::LinearRegression, &given, &numbers()).unwrap();
     assert_eq!(values(&asked(&model, &numbers())), vec![json!(0.0); 7]);
+}
+
+/// Epochs right at the cap are still taken; only more than the cap is refused.
+#[test]
+fn the_most_epochs_are_taken() {
+    let given = json!({"target": "y", "epochs": 100_000});
+    train(Algorithm::LinearRegression, &given, &numbers()).unwrap();
 }
 
 const PARAMS: &str = "No enum constant org.opensearch.ml.common.input.parameter.regression";

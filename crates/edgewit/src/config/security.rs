@@ -12,7 +12,10 @@ use edgewit_security::{
 use serde::Deserialize;
 
 pub use super::audit::{Audit, AuditType, Secret};
-use super::protection::{self, Authcz, ProtectedIndices};
+use super::{
+    endpoints::Disabled,
+    protection::{self, Authcz, ProtectedIndices},
+};
 
 /// `security.*`.
 #[derive(Debug, Deserialize)]
@@ -33,6 +36,8 @@ pub struct Security {
     pub password_validation_error_message: Option<String>,
     /// `plugins.security.restapi.roles_enabled`: the roles that may use the security REST API.
     pub restapi_roles_enabled: Vec<String>,
+    /// `plugins.security.restapi.endpoints_disabled`: what those roles may not ask of it (ADR 0515).
+    pub restapi_endpoints_disabled: Disabled,
     /// `plugins.security.nodes_dn`: the names in the certificates of the nodes that may join (ADR 0474); those of every
     /// certificate of the authority when empty.
     pub nodes_dn: Vec<String>,
@@ -174,6 +179,7 @@ impl Default for Security {
                 "all_access".to_owned(),
                 "security_rest_api_access".to_owned(),
             ],
+            restapi_endpoints_disabled: Disabled::default(),
             nodes_dn: Vec::new(),
             nodes_dn_dynamic_config_enabled: false,
             audit: Audit::default(),
@@ -272,6 +278,14 @@ pub fn check(
     }
     if let Err(reason) = security.shape() {
         return Some(("security.password_validation_regex", reason));
+    }
+    let enabled = &security.restapi_roles_enabled;
+    let mut limited = security.restapi_endpoints_disabled.roles();
+    if let Some(role) = limited.find(|&role| !enabled.iter().any(|one| one == role)) {
+        return Some((
+            "security.restapi_endpoints_disabled",
+            format!("[{role}] is not one of security.restapi_roles_enabled"),
+        ));
     }
     if security.source == Source::Files && security.config_dir.is_none() {
         return Some((

@@ -12,7 +12,7 @@
 //! `limits.max_body_bytes` in memory. A body this module cannot read is passed on unchanged only where the endpoint
 //! refuses all of it before running anything; otherwise it is refused here.
 
-mod items;
+pub(super) mod items;
 mod whole;
 
 use std::collections::BTreeSet;

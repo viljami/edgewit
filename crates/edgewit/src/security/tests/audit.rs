@@ -17,6 +17,8 @@ use super::{
 };
 use crate::security::audit::{Auditor, sink::Record};
 
+mod bulk_items;
+
 /// A server recording audit events into a queue, with `audit_yml` as `audit.yml` when given.
 pub(super) fn audited(audit_yml: Option<&str>) -> (Fixture, mpsc::Receiver<Record>) {
     audited_with_tokens(audit_yml, apitoken::Settings::default())

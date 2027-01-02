@@ -13,6 +13,12 @@ pub struct Tls {
     /// The authorities whose client certificates count (ADR 0312).
     pub client_ca_file: Option<PathBuf>,
     pub client_auth: ClientAuth,
+    /// The lists of certificates that those authorities took back, PEM or DER (ADR 0515), as
+    /// `plugins.security.ssl.http.crl.file_path`.
+    pub client_crl_file: Option<PathBuf>,
+    /// Whether the authorities between are looked up in them too; the opposite of
+    /// `plugins.security.ssl.http.crl.check_only_end_entities`.
+    pub client_crl_whole_chain: bool,
 }
 
 /// Whether a client must show a certificate of an authority in `tls.client_ca_file`.
@@ -43,6 +49,13 @@ impl Tls {
             _ if self.client_auth == ClientAuth::Required && !has_authority => {
                 Some(("tls.client_ca_file", "is needed with tls.client_auth"))
             }
+            _ if self.client_crl_file.is_some() && !has_authority => {
+                Some(("tls.client_ca_file", "is needed with tls.client_crl_file"))
+            }
+            _ if self.client_crl_whole_chain && self.client_crl_file.is_none() => Some((
+                "tls.client_crl_file",
+                "is needed with tls.client_crl_whole_chain",
+            )),
             _ => None,
         }
     }

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{ClusterState, Copies, Move, allocation::settle};
 
 /// The version that applies this.
-pub const SINCE: (u64, u64) = (39, 2);
+pub const SINCE: (u64, u64) = (39, 3);
 
 /// The nodes an index is moved to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

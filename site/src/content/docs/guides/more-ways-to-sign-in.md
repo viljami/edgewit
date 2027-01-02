@@ -59,8 +59,34 @@ curl --cert shipper.pem --key shipper-key.pem https://search.example.com:9200/lo
 - **Clients without a certificate** can still use the other domains. `tls.client_auth: required` turns them away
   during the handshake, health checks included.
 - **A certificate of another authority,** or an expired one, ends the handshake.
-- **To lock a certificate out** before it expires, put its subject in `skip_users`. Revocation lists are not read.
+- **To lock a certificate out** before it expires, [revoke it](#revoked-certificates), or put its subject in `skip_users`.
 - **Who am I:** `principal` in `GET /_plugins/_security/authinfo` is the subject of the certificate that the client showed.
+
+### Revoked certificates
+
+Give Edgewit the revocation lists of your authorities (vNEXT), PEM or DER:
+
+```toml
+[tls]
+client_ca_file = "/certs/ca.pem"
+client_crl_file = "/certs/revoked.pem"
+```
+
+- **A revoked certificate** ends the handshake, whatever else the client would sign in with.
+- **Replace the file** whenever your authority publishes a new list. The next connection with a certificate goes by it, without
+  a restart. Write the new list beside the old one and rename it, so that nobody meets half a file.
+- **Keep every list fresh:** a certificate whose authority has no list in the file, or only one past its `Next Update`, is refused
+  too. So is every certificate while the file is missing.
+- **Connections that are open** stay open until the client closes them.
+- **Authorities between** yours and the client are not looked up, unless you set `client_crl_whole_chain = true`. The file then needs
+  their lists as well.
+
+With `openssl`, an authority revokes a certificate and writes its list like this:
+
+```sh
+openssl ca -config ca.cnf -revoke shipper.pem
+openssl ca -config ca.cnf -gencrl -out revoked.pem
+```
 
 ## Kerberos
 

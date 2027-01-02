@@ -3,6 +3,7 @@
 pub mod audit;
 pub mod cluster;
 pub mod datasources;
+pub mod endpoints;
 mod env;
 pub mod forward;
 mod keys;

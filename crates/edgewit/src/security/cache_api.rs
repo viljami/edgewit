@@ -2,18 +2,14 @@
 //! next request of each user asks the directory again for its password and roles. A single user is not worth keeping
 //! the others for: they sign in again with their next request.
 
-use axum::response::Response;
+use axum::{http::Method, response::Response};
 use edgewit_security::{Subject, rest::Reply};
 
-use super::{
-    Layer,
-    api::{refuse_api, reply},
-    store::FORGOTTEN,
-};
+use super::{Layer, access::refuse_api, api::reply, store::FORGOTTEN};
 use crate::nodes_stats::system::now_millis;
 
 pub async fn flush(layer: &Layer, subject: &Subject, name: Option<&str>) -> Response {
-    if let Some(refused) = refuse_api(layer, subject, "cache") {
+    if let Some(refused) = refuse_api(layer, subject, ("cache", &Method::DELETE)) {
         return refused;
     }
     // Every node of a cluster forgets when it gets the file (`Layer::reload`).

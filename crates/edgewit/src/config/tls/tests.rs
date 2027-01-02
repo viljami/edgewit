@@ -47,3 +47,27 @@ fn client_certificates_need_what_checks_them(#[case] more: &[(&str, &str)], #[ca
     let err = load_env(&vars).unwrap_err();
     assert!(err.to_string().contains(key), "{err}");
 }
+
+#[test]
+fn lists_of_revoked_certificates_come_from_the_environment() {
+    let tls = load_env(&[
+        ("EDGEWIT_DATA_DIR", "/tmp/x"),
+        ("EDGEWIT_TLS__CERT_FILE", "/cert.pem"),
+        ("EDGEWIT_TLS__KEY_FILE", "/key.pem"),
+        ("EDGEWIT_TLS__CLIENT_CA_FILE", "/ca.pem"),
+        ("EDGEWIT_TLS__CLIENT_CRL_FILE", "/crl.pem"),
+        ("EDGEWIT_TLS__CLIENT_CRL_WHOLE_CHAIN", "true"),
+    ])
+    .unwrap()
+    .tls;
+    assert_eq!(tls.client_crl_file.as_deref(), Some(Path::new("/crl.pem")));
+    assert!(tls.client_crl_whole_chain);
+}
+
+#[rstest]
+#[case::no_authority(("EDGEWIT_TLS__CLIENT_CRL_FILE", "/crl.pem"), "tls.client_ca_file")]
+#[case::no_list(("EDGEWIT_TLS__CLIENT_CRL_WHOLE_CHAIN", "true"), "tls.client_crl_file")]
+fn lists_need_an_authority(#[case] var: (&str, &str), #[case] missing: &str) {
+    let err = load_env(&[("EDGEWIT_DATA_DIR", "/tmp/x"), var]).unwrap_err();
+    assert!(err.to_string().contains(missing), "{err}");
+}

@@ -30,5 +30,5 @@ The names of OpenSearch 3.10.1, and those of the Java it runs on, are the expect
 - **A name that starts with `token:` or `plugin:` is refused,** as from a proxy (ADR 0311). OpenSearch takes it from a certificate.
 - Backend roles come in the order of the certificate. OpenSearch has them in no order.
 - A subject wrapped in quotes keeps them; OpenSearch loses them.
-- Revocation lists are not read (`plugins.security.ssl.http.crl.*`): to lock a certificate out before it expires, list it in `skip_users` or change the authority.
+- Revocation lists came later, with ADR 0515.
 - A proxy that ends TLS in front of Edgewit shows its own certificate. Use a `proxy` domain there.

@@ -1,3 +1,4 @@
+use rstest::rstest;
 use serde_json::json;
 
 use super::{Event, Node, Request, body_text};
@@ -149,4 +150,25 @@ fn a_remote_reindex_is_shown_without_its_login() {
     );
     let cut = r#"{"source":{"remote":{"password":"changeme""#;
     assert_eq!(body_text("/_reindex", cut.as_bytes()), "__SENSITIVE__");
+}
+
+#[rstest]
+#[case::its_own(Some("{\"a\":1}"), Some("{\"a\":1}"))]
+#[case::none_for_a_delete(None, None)]
+fn an_item_shows_its_own_body(#[case] own: Option<&str>, #[case] shown: Option<&str>) {
+    let mut event = Event::new(
+        Category::GrantedPrivileges,
+        Some(Origin::Rest),
+        Some(Origin::Transport),
+        &node(),
+        "2026-12-21T06:10:12.123+00:00".into(),
+    );
+    event.set("audit_request_body", "the whole bulk");
+
+    event.set_body(own.map(str::to_owned));
+
+    assert_eq!(
+        event.into_value().get("audit_request_body").cloned(),
+        shown.map(serde_json::Value::from)
+    );
 }

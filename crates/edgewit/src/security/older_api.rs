@@ -8,10 +8,7 @@ use axum::{
 };
 use edgewit_security::{Subject, rest::Reply};
 
-use super::{
-    Layer,
-    api::{refuse_api, reply},
-};
+use super::{Layer, access::refuse_api, api::reply};
 use crate::params;
 
 /// Why there is nothing to migrate or to validate for it.
@@ -19,7 +16,7 @@ const MIGRATED: &str = "Can not migrate configuration because it was already mig
 
 /// Answers `/api/{endpoint}` with why it does nothing.
 pub fn answer(layer: &Layer, subject: &Subject, endpoint: &str, request: &Request) -> Response {
-    if let Some(refused) = refuse_api(layer, subject, endpoint) {
+    if let Some(refused) = refuse_api(layer, subject, (endpoint, request.method())) {
         return refused;
     }
     if endpoint == "cache" {

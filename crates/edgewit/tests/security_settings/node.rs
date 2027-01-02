@@ -30,6 +30,12 @@ const USERS: &[(&str, &[&str])] = &[
     ("wor1", &["worker"]),
     ("kim", &["worker", "keeper"]),
     ("boss", &["worker"]),
+    // They use the REST API, but for what is switched off.
+    ("hal", &["half"]),
+    ("quin", &["quarter"]),
+    ("hope", &["half", "quarter"]),
+    ("allan", &["all_access", "quarter"]),
+    ("rita", &["quarter", "by_permission"]),
 ];
 
 const ROLES: &str = r#"
@@ -54,6 +60,10 @@ worker:
       allowed_actions: ["*"]
 keeper:
   cluster_permissions: ["cluster_monitor"]
+half: {}
+quarter: {}
+by_permission:
+  cluster_permissions: ["restapi:admin/roles", "restapi:admin/tenants"]
 "#;
 
 const AUDIT: &str =
@@ -76,6 +86,34 @@ const SETTINGS: &[(&str, &str)] = &[
     (
         "plugins.security.restapi.password_validation_error_message",
         "Use 8 characters, a digit and a capital.",
+    ),
+    (
+        "plugins.security.restapi.roles_enabled",
+        "all_access, half, quarter",
+    ),
+    (
+        "plugins.security.restapi.endpoints_disabled.half.ROLES",
+        "PUT, DELETE",
+    ),
+    (
+        "plugins.security.restapi.endpoints_disabled.half.ROLESMAPPING",
+        "GET",
+    ),
+    (
+        "plugins.security.restapi.endpoints_disabled.quarter.ROLES",
+        "put, GET",
+    ),
+    (
+        "plugins.security.restapi.endpoints_disabled.quarter.internalusers",
+        "*",
+    ),
+    (
+        "plugins.security.restapi.endpoints_disabled.global.TENANTS",
+        "DELETE, PATCH",
+    ),
+    (
+        "plugins.security.restapi.endpoints_disabled.global.ACCOUNT",
+        "PUT",
     ),
     ("plugins.security.audit.type", "debug"),
 ];

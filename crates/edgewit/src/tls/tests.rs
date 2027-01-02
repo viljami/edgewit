@@ -64,6 +64,7 @@ fn a_file_of_authorities_is_checked_at_the_start() {
         key_file: Some(key.clone()),
         client_ca_file: Some(ca.to_owned()),
         client_auth: ClientAuth::Optional,
+        ..Tls::default()
     };
     assert!(from_config(&tls(&cert)).unwrap().is_some());
     let err = from_config(&tls(&key)).err().unwrap();
