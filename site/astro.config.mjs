@@ -61,6 +61,7 @@ export default defineConfig({
 						{ label: 'Users and roles', slug: 'guides/users-and-roles' },
 						{ label: 'Single sign-on', slug: 'guides/single-sign-on' },
 						{ label: 'Certificates, Kerberos and proxies', slug: 'guides/more-ways-to-sign-in' },
+						{ label: 'Locked indices', slug: 'guides/locked-indices' },
 						{ label: 'Services that act for people', slug: 'guides/services' },
 						{ label: 'Encryption on disk', slug: 'guides/encryption' },
 						{ label: 'Audit logs', slug: 'guides/audit-logs' },

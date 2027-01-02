@@ -392,6 +392,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `admission_control.*` | see the guide | Whether a busy node [refuses new searches and writes](../sharing-a-node/#refuse-new-work-when-the-node-is-busy), and from when (28.4.0) |
 | `search.insights.*` | see the guide | Which searches [query insights](../slow-searches/#find-the-searches-that-cost-most) keep, how they are grouped (30.0.0), for how long, and who sees them (30.0.0) |
 | `plugins.alerting.*` | see the guide | [Limits of monitors](../alerting/#limits) (28.2.0), [how long alerts are kept](../alerting/#how-long-alerts-are-kept) (30.3.0), [comments on alerts](../alerting/#write-down-what-you-tried) (23.5.0), [monitors that ask with PPL](../alerting/#limits) (30.2.0) |
+| `plugins.security.dls.write_blocked`, `plugins.security.dfm_empty_overrides_all` | `false` | [How far `dls`, `fls` and `masked_fields` reach](../users-and-roles/#how-far-they-reach); only for users of the security REST API (vNEXT) |
 | `plugins.index_state_management.enabled` | `true` | Whether index policies run (28.2.0) |
 | `plugins.index_state_management.job_interval` | that of `ism.job_interval_secs` | How many minutes pass between two steps of an index (28.2.0) |
 | `plugins.index_state_management.allow_list` | all | The actions that policies may have: a policy with another is a 403 (28.2.0) |
