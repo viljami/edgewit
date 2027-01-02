@@ -17,6 +17,7 @@ use crate::{
     breaker::{self, Charge},
     error::IndexError,
     json_tree::{Kind, Node},
+    restrict::mask,
     search::{self, Target, query::Query, request::SearchRequest},
     stop,
 };
@@ -198,7 +199,7 @@ fn fill_level(
                 let picked = rendered.get_mut(&agg.name).and_then(picked::take);
                 let condition = match picked {
                     Some(picked) => query(&picked),
-                    None => condition(agg, 0, &Value::Null, None),
+                    None => condition(agg, 0, &Value::Null, None, &[]),
                 };
                 Some(scope.with(condition?))
             });
@@ -209,6 +210,7 @@ fn fill_level(
             continue;
         }
         let length = length(rendered.get(&agg.name));
+        let masks = mask::of(targets.iter().map(|(meta, _)| meta));
         let buckets = match rendered
             .get_mut(&agg.name)
             .and_then(|value| value.get_mut("buckets"))
@@ -226,7 +228,7 @@ fn fill_level(
                 break;
             }
             filled += 1;
-            let Some(condition) = condition(agg, place, bucket, length.as_deref()) else {
+            let Some(condition) = condition(agg, place, bucket, length.as_deref(), &masks) else {
                 continue;
             };
             let inner = scope.with(condition);

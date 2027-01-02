@@ -90,6 +90,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
             let shown = shown.unwrap_or_else(|| range::range(mappings, &asked));
             boosted(shown, asked.boost)
         }
+        Query::Showing(query) => describe(&query.term(), mappings),
         Query::Exists { field, boost } => boosted(presence::exists(mappings, field), *boost),
         Query::Ids { values, boost } => boosted(ids(values), *boost),
         Query::Bool(query) => boolean(mappings, query),

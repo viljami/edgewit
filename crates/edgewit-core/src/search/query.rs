@@ -116,6 +116,8 @@ pub enum Query {
         filter: Box<Query>,
         boost: f32,
     },
+    /// Documents that show a text, which may be a mask.
+    Showing(super::showing::Showing),
     /// The query of a role: it reads every field, also those that the user may not see.
     AllFields(Box<Query>),
     /// A clause on documents that names fields of their `nested` objects, which no document has.
@@ -235,6 +237,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "constant_score" => super::constant_score::parse(body),
         "wrapper" => super::wrapper::parse(body),
         super::template_query::NAME => super::template_query::parse(body),
+        super::showing::NAME => super::showing::parse(body),
         "_geo_bucket" => super::geo_query::bucket(body),
         "geo_bounding_box" => super::geo_query::bounding_box(body),
         "geo_distance" => super::geo_query::distance(body),

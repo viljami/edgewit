@@ -239,13 +239,13 @@ impl SortField {
     /// Those of [`Self::resolve`].
     pub fn of_objects(specs: &[SortSpec], ctx: &Context<'_>) -> Result<Vec<Self>, IndexError> {
         let on = resolve::On {
-            mappings: ctx.mappings,
+            mappings: ctx.mappings.shown(),
             index: ctx.index,
             uuid: ctx.uuid,
             meta: Some(ctx.names.meta),
             documents: false,
             allows_unmapped: ctx.rules.allows_unmapped,
-            masks: None,
+            masks: ctx.names.meta.masked_fields.as_ref(),
         };
         specs.iter().map(|spec| on.field(spec)).collect()
     }

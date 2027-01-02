@@ -129,6 +129,7 @@ fn own(query: &Query, mappings: &Mappings) -> Option<String> {
         | Query::ScriptScore(_)
         | Query::Ltr(_)
         | Query::AllFields(_)
+        | Query::Showing(_)
         | Query::Outside(_) => {
             return None;
         }

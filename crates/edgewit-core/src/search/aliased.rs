@@ -12,6 +12,7 @@ use super::{
     nested::candidates,
     neural, outside,
     query::{Bool, Query},
+    showing::Showing,
 };
 use crate::{
     aggs::request::{Agg, AggKind, Source},
@@ -140,10 +141,12 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         let queries = queries.into_iter();
         queries.for_each(|query| rename(query, mappings, names));
     };
+    let mut to_target = |field: &mut String| rename_field(field, mappings);
     let field = match query {
         Query::Term { field, .. }
         | Query::Terms { field, .. }
         | Query::Exists { field, .. }
+        | Query::Showing(Showing { field, .. })
         | Query::Geo { field, .. } => field,
         Query::TermsSet(query) => {
             if let Needed::Field(field) = &mut query.needed {
@@ -168,12 +171,8 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::PhrasePrefix(query) => &mut query.field,
         Query::Places(query) => &mut query.field,
         Query::Spans(query) => &mut query.field,
-        Query::Span(query) => {
-            let mut to_target = |field: &mut String| rename_field(field, mappings);
-            return query.rule.each_field(&mut to_target);
-        }
+        Query::Span(query) => return query.rule.each_field(&mut to_target),
         Query::Intervals(query) => {
-            let mut to_target = |field: &mut String| rename_field(field, mappings);
             query.rule.each_field(&mut to_target);
             &mut query.field
         }

@@ -9,10 +9,12 @@ use super::{
     Target, fetch_fields,
     query::{Bool, Query},
     request::{SearchRequest, unknown_key},
+    showing::Showing,
 };
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{self, Field, Kind},
+    restrict::mask::{self, Masked},
     stop, suggest,
 };
 
@@ -111,8 +113,16 @@ fn inner_hits(node: &json_tree::Node) -> Result<(String, SearchRequest), IndexEr
     Ok((name, super::request::search(Some(&body), None, size)?))
 }
 
-/// The documents whose value of `field` is `value`, or those without one for `null`.
-fn group(field: &str, value: &Value) -> Query {
+/// The documents whose value of `field` is `value` as a user with `masks` sees it, or those without one for `null`.
+fn group(masks: &[Masked], field: &str, value: &Value) -> Query {
+    if let Value::String(value) = value
+        && masks.iter().any(|masks| masks.0.masks(field))
+    {
+        return Query::Showing(Showing {
+            field: field.to_owned(),
+            value: value.clone(),
+        });
+    }
     let (field, boost) = (field.to_owned(), 1.0);
     if value.is_null() {
         return Query::Bool(Bool {
@@ -168,6 +178,7 @@ pub fn add_groups(
         return Ok(());
     }
     let query = request.hits_query();
+    let masks = mask::of(targets.iter().map(|(meta, _)| meta));
     for hit in hits.iter_mut().filter_map(Value::as_object_mut) {
         if stop::shown() {
             break;
@@ -184,7 +195,7 @@ pub fn add_groups(
             let group = SearchRequest {
                 query: Query::Bool(Bool {
                     must: vec![query.clone().into_owned()],
-                    filter: vec![group(&collapse.field, &value)],
+                    filter: vec![group(&masks, &collapse.field, &value)],
                     boost: 1.0,
                     ..Bool::default()
                 }),

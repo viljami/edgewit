@@ -3,7 +3,7 @@
 //! search over the cluster, as one node does over its shards: the request's query, limited to the bucket by its key
 //! ([`edgewit_core::aggs::top_hits::condition_dsl`]).
 
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 use axum::response::Response;
 use edgewit_core::{
@@ -19,6 +19,7 @@ use edgewit_core::{
     },
     catalog::IndexMeta,
     engine::Engine,
+    restrict::mask::{self, Masked},
     search::request,
 };
 use serde_json::{Map, Value, json};
@@ -43,22 +44,27 @@ struct Scope<'a> {
     preference: &'a Preference,
     request: &'a Value,
     left: &'a Left,
+    /// What the user sees fields through.
+    masks: &'a [Masked],
 }
 
-/// The aggregations of a request with `top_hits`, and how they show their values.
+/// The aggregations of a request with `top_hits`, how they show their values, and what masks these for the user.
 pub struct Waiting {
     aggs: Vec<Agg>,
     plans: Vec<Plan>,
+    masks: Vec<Masked>,
 }
 
 impl Waiting {
-    /// `aggs`, if there are `top_hits` among them, over the index `first`.
+    /// `aggs`, if there are `top_hits` among them, over the indices `metas`.
     #[must_use]
-    pub fn of(aggs: Option<Vec<Agg>>, first: Option<&IndexMeta>) -> Option<Self> {
+    pub fn of(aggs: Option<Vec<Agg>>, metas: &BTreeMap<String, IndexMeta>) -> Option<Self> {
         let aggs = aggs.filter(|aggs| has_deferred(aggs))?;
+        let first = metas.values().next();
         let plans = first.and_then(|first| resolve(&aggs, &first.mappings, None).ok());
         Some(Self {
             plans: plans.unwrap_or_default(),
+            masks: mask::of(metas.values()),
             aggs,
         })
     }
@@ -76,7 +82,7 @@ pub async fn fill(
     (waiting, left): (Option<Waiting>, &Left),
     body: &mut Value,
 ) -> Result<(), Response> {
-    let Some(Waiting { aggs, plans }) = waiting else {
+    let Some(Waiting { aggs, plans, masks }) = waiting else {
         return Ok(());
     };
     let raw: Value = serde_json::from_slice(raw).unwrap_or_else(|_| json!({}));
@@ -89,6 +95,7 @@ pub async fn fill(
         preference,
         request: &raw,
         left,
+        masks: &masks,
     };
     level(scope, &Bucket::default(), &aggs, subs(&raw), rendered).await?;
     edgewit_core::aggs::pipeline::run((&aggs, &plans), rendered, &nodes.1.shelf())
@@ -167,7 +174,8 @@ async fn level(
                     AggKind::Filter(_) => Some(within.with(raw["filter"].clone())),
                     _ => within.to(kind).or_else(|| {
                         let picked = rendered.get_mut(&agg.name).and_then(picked::take);
-                        let condition = picked.or_else(|| condition_dsl(agg, &Value::Null, None));
+                        let condition =
+                            picked.or_else(|| condition_dsl(agg, &Value::Null, None, &[]));
                         Some(within.with(condition?))
                     }),
                 };
@@ -189,7 +197,7 @@ async fn level(
                     let condition = match kind {
                         AggKind::Filters(spec) => filter_at(spec, raw, place),
                         AggKind::Adjacency(matrix) => shared_at(matrix, raw, bucket),
-                        _ => condition_dsl(agg, bucket, length.as_deref()),
+                        _ => condition_dsl(agg, bucket, length.as_deref(), scope.masks),
                     };
                     let Some(condition) = condition else {
                         continue;

@@ -50,6 +50,10 @@ const APPLIED: &[&str] = &[
     "indices:data/read/mget",
     "indices:data/read/field_caps",
     "indices:data/read/changes",
+    // A document that the roles hide is not there, and its fields are as the user sees them (ADR 0521).
+    "indices:data/read/explain",
+    "indices:data/read/tv",
+    "indices:data/read/mtv",
     // Each search of a point in time applies those of its own user.
     "indices:data/read/point_in_time/create",
 ];
@@ -255,8 +259,7 @@ pub fn refuse_rollups<'a>(
     }
 }
 
-/// Refuses a search whose aggregations, sorts, collapsing, suggestions or scripts read a field masked on one of
-/// the restricted `metas`, unless they get the values masked (ADR 0247). Refuses suggestions too where documents are
+/// Refuses a search that reads the real values of a field masked on one of the restricted `metas` (ADR 0247, ADR 0521). Refuses suggestions too where documents are
 /// hidden: they are words of all the documents (ADR 0164).
 ///
 /// # Errors
@@ -269,7 +272,7 @@ pub fn refuse_unsafe<'a>(
     refuse_unmasked(metas, raw, true)
 }
 
-/// [`refuse_unsafe`] for nodes that mask the values which aggregations and sorts read only if `all_mask`.
+/// [`refuse_unsafe`] for nodes that mask all the values which a search may read only if `all_mask`.
 ///
 /// # Errors
 ///
@@ -295,10 +298,7 @@ pub fn refuse_unmasked<'a>(
                 .is_some_and(|value| *value != false && *value != "false")
         });
         if let (true, Some(name)) = (meta.shown_documents.is_some(), shows_all) {
-            return Err(IndexError::security(format!(
-                "[{name}] is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
-                meta.name
-            )));
+            return Err(IndexError::security(of_hidden(&format!("[{name}]"), meta)));
         }
         if let Some(masks) = &meta.masked_fields
             && let Some(what) =
@@ -311,6 +311,15 @@ pub fn refuse_unmasked<'a>(
         }
     }
     Ok(())
+}
+
+/// The refusal of `what`, which would tell a user of documents of the index `meta` that their roles hide.
+#[must_use]
+pub fn of_hidden(what: &str, meta: &IndexMeta) -> String {
+    format!(
+        "{what} is not supported by Edgewit yet for a user whose roles hide documents (dls) on [{}]",
+        meta.name
+    )
 }
 
 /// A role's `dls` query, parsed.

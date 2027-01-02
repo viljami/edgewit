@@ -17,7 +17,7 @@ use tantivy::{
 use crate::{fields::SEQ_NO, store::FIELDS};
 
 pub mod among;
-mod cover;
+pub(super) mod cover;
 mod dates;
 pub mod each;
 pub(crate) mod kept;

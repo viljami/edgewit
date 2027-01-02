@@ -251,7 +251,12 @@ pub fn on_shard(
 impl Suggestion {
     fn entries(&self, ctx: &Context<'_>) -> Result<Vec<Entry>, IndexError> {
         let shape = &self.shape;
-        let reading = Reading::of(ctx, &shape.field, shape.analyzer.as_deref())?;
+        // A masked field splits the text as it does for others, and has no words.
+        let shown = &Context {
+            mappings: ctx.mappings.shown(),
+            ..*ctx
+        };
+        let reading = Reading::of(shown, &shape.field, shape.analyzer.as_deref())?;
         let shard_size = shape.per_shard()?;
         let text = || {
             self.text

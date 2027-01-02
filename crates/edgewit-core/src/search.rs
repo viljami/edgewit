@@ -91,6 +91,7 @@ pub mod script_query;
 pub mod script_score;
 pub mod scripted;
 pub mod shape_query;
+pub mod showing;
 pub mod simple_query_string;
 pub mod slice;
 pub mod sloppy;

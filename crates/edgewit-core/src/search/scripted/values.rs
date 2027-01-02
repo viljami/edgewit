@@ -21,7 +21,7 @@ use crate::{
     ip,
     mapping::{FieldType, binary},
     moment::{Moment, PER_MILLI, Unit},
-    restrict,
+    restrict::{self, Masked},
     search::{
         column::{Columns, Num, points::Points},
         derived,
@@ -101,6 +101,15 @@ impl Field {
             Some(field) => field,
         };
         let path = &*mappings.target(name);
+        // The mask of a word could tell it where the mask of the whole text does not.
+        let has_words = matches!(fields::lookup(mappings, path), Some(FieldType::Text(_)));
+        let is_whole = matches!(field, FieldType::Keyword) && !has_words;
+        if !is_whole && segment.masks(path).is_some() {
+            return Err(IndexError::security(format!(
+                "a script on masked field [{name}] is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [{}]",
+                segment.of.0.meta.name
+            )));
+        }
         let columns = || segment.columns(path);
         let unread = || fields::no_fielddata(path, mappings.type_name(path, field));
         let (kind, from) = match field {
@@ -312,7 +321,15 @@ impl Segment {
                 }
             }
         };
-        read().map_err(|error: tantivy::TantivyError| io::Error::other(error).into())
+        let columns = read();
+        let columns = columns.map(|columns| columns.masked(self.masks(path), path));
+        columns.map_err(|error: tantivy::TantivyError| io::Error::other(error).into())
+    }
+
+    /// What masks the field at `path`, if something does.
+    fn masks(&self, path: &str) -> Option<&Masked> {
+        let masks = self.of.0.masks.as_ref();
+        masks.filter(|masks| masks.0.masks(path))
     }
 }
 
