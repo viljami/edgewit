@@ -269,7 +269,12 @@ impl Layer {
     }
 
     /// What `user`, whom a token, a ticket, a proxy or a certificate names, may do.
-    async fn admit(&self, methods: &Methods, user: User, host: Option<IpAddr>) -> Arc<Subject> {
+    pub(super) async fn admit(
+        &self,
+        methods: &Methods,
+        user: User,
+        host: Option<IpAddr>,
+    ) -> Arc<Subject> {
         let user = methods.directories.with_roles(user, None).await;
         let config = self.security.config();
         Arc::new(self.security.subject(&config, user, host))

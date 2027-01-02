@@ -25,6 +25,7 @@ impl Engine {
     pub fn close(&self, expr: &str) -> Result<Vec<String>, IndexError> {
         let targets = self.catalog.resolve_to_close(expr)?;
         self.catalog.check_blocks(&targets, Level::MetadataWrite)?;
+        self.catalog.check_mutable(&targets)?;
         let names: Vec<String> = targets
             .into_iter()
             .filter(|name| self.catalog.get(name).is_some_and(|meta| !meta.closed))

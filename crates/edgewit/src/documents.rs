@@ -283,6 +283,7 @@ pub async fn delete(
         meta.settings.followed(&meta.name)?;
         check_write(&meta, &index, Op::Change)?;
         meta.settings.allow_client(&meta.name, Level::Delete)?;
+        engine.catalog().check_mutable([&meta.name])?;
         busy::refuse_write()?;
         active.wait(&meta, &shard)?;
         let delete = condition.guard(

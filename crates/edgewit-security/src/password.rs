@@ -94,11 +94,27 @@ impl Strength {
 }
 
 /// What new passwords must meet.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Policy {
     /// `plugins.security.restapi.password_min_length`: none by default, as in OpenSearch.
     pub min_length: Option<usize>,
     pub strength: Strength,
+    /// What it must look like; read once, when the node starts.
+    pub shape: Option<&'static Shape>,
+}
+
+/// What a password must look like: `plugins.security.restapi.password_validation_regex`.
+pub struct Shape {
+    /// Whether all of a password fits the expression.
+    pub fits: Box<dyn Fn(&str) -> bool + Send + Sync>,
+    /// `plugins.security.restapi.password_validation_error_message`: what one is told whose password does not.
+    pub message: String,
+}
+
+impl fmt::Debug for Shape {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Shape").field(&self.message).finish()
+    }
 }
 
 /// Why a new password is refused: the REST API's `reason`.
@@ -106,6 +122,8 @@ pub struct Policy {
 pub enum Refusal {
     TooShort,
     TooLong,
+    /// Its message is the administrator's.
+    Misshapen(&'static str),
     Weak,
     SimilarToUserName,
 }
@@ -115,6 +133,7 @@ impl fmt::Display for Refusal {
         f.write_str(match self {
             Self::TooShort => "Password is too short",
             Self::TooLong => "Password is too long",
+            Self::Misshapen(message) => message,
             Self::Weak => "Weak password",
             Self::SimilarToUserName => "Password is similar to user name",
         })
@@ -122,7 +141,8 @@ impl fmt::Display for Refusal {
 }
 
 impl Policy {
-    /// Checks the new `password` of `user`, in OpenSearch's order: length, then score, then likeness to the name.
+    /// Checks the new `password` of `user`, in OpenSearch's order: length, then shape, then score, then likeness to
+    /// the name.
     ///
     /// # Errors
     ///
@@ -134,6 +154,9 @@ impl Policy {
         }
         if length > MAX_LENGTH {
             return Err(Refusal::TooLong);
+        }
+        if let Some(shape) = self.shape.filter(|shape| !(shape.fits)(password)) {
+            return Err(Refusal::Misshapen(&shape.message));
         }
         let entropy = zxcvbn::zxcvbn(password, &[user]);
         if u8::from(entropy.score()) < self.strength.score() {

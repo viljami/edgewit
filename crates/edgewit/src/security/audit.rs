@@ -182,6 +182,7 @@ impl Auditor {
             remote,
             body: OnceLock::new(),
             subject: None,
+            by: None,
             catalog: None,
         })
     }
@@ -243,6 +244,8 @@ pub struct Scope {
     /// The body, once read for an event that shows it.
     body: OnceLock<Bytes>,
     subject: Option<Arc<Subject>>,
+    /// Who acts as the user, when that is another.
+    by: Option<String>,
     catalog: Option<Arc<Catalog>>,
 }
 
@@ -258,8 +261,9 @@ impl Scope {
         Request::from_parts(parts, Body::from(bytes))
     }
 
-    /// The signed-in user and the catalog its indices resolve against.
-    pub fn signed_in(&mut self, subject: Arc<Subject>, catalog: Arc<Catalog>) {
+    /// The user, with the name of the one who signed in for it, and the catalog its indices resolve against.
+    pub fn signed_in(&mut self, (subject, by): (Arc<Subject>, String), catalog: Arc<Catalog>) {
+        self.by = (by != subject.user.name).then_some(by);
         self.subject = Some(subject);
         self.catalog = Some(catalog);
     }
@@ -305,6 +309,9 @@ impl Scope {
         }
         let mut event = self.rest_event(Category::Authenticated);
         event.0.set("audit_request_effective_user_is_admin", false);
+        if let Some(by) = &self.by {
+            event.0.set("audit_request_initiating_user", by.as_str());
+        }
         self.auditor.record(event);
     }
 

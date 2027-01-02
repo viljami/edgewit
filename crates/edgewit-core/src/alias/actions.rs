@@ -126,17 +126,18 @@ fn build(entry: Entry) -> Result<Action, IndexError> {
     })
 }
 
-/// Applies `actions` to `indices` in order. `check_deletable` vets the indices a `remove_index` deletes. Returns the
-/// deleted indices.
+/// Applies `actions` to `indices` in order. `check_mutable` vets the indices whose aliases change, and
+/// `check_deletable` the indices a `remove_index` deletes. Returns the deleted indices.
 ///
 /// # Errors
 ///
 /// `index_not_found_exception` for an action's missing index; `aliases_not_found_exception` when a remove with
 /// `must_exist: true` finds nothing, or when no action changed anything and a remove found nothing; the errors of
 /// `check_deletable`, [`check_blocks`] and [`super::check`].
-pub fn apply(
+pub(crate) fn apply(
     indices: &mut Indices,
     actions: &[Action],
+    check_mutable: impl Fn(&Targets) -> Result<(), IndexError>,
     check_deletable: impl Fn(&[String]) -> Result<(), IndexError>,
 ) -> Result<Vec<IndexMeta>, IndexError> {
     let mut deleted = Vec::new();
@@ -150,6 +151,7 @@ pub fn apply(
                 alias,
             } => {
                 let mut targets = resolve(indices, targets)?;
+                check_mutable(&targets)?;
                 if targets.indices.is_empty() {
                     targets.streams.append(&mut targets.matched);
                 }
@@ -171,6 +173,7 @@ pub fn apply(
                 must_exist,
             } => {
                 let targets = resolve(indices, targets)?;
+                check_mutable(&targets)?;
                 let removed = remove(indices, &targets, aliases);
                 if !removed && *must_exist == Some(true) {
                     return Err(IndexError::aliases_not_found(&aliases.join(",")));

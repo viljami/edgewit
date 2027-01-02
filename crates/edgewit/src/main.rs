@@ -9,6 +9,7 @@ use edgewit_core::{
     definitions::{self, DefinitionError, Outcome},
     engine::Engine,
 };
+use edgewit_security::pattern::Patterns;
 
 use tokio::net::TcpListener;
 
@@ -354,9 +355,15 @@ fn security_layer(
         );
     }
     let security = Arc::new(
-        edgewit_security::Security::new(security_config, config.security.policy())
-            .with_masking(config.security.masking()?),
+        edgewit_security::Security::new(security_config, config.security.policy()?)
+            .with_rules(config.security.rules()?),
     );
+    let immutable = &config.security.compliance.immutable_indices;
+    if !immutable.is_empty() {
+        let immutable = Patterns::new(immutable.iter().map(String::as_str));
+        let catalog = engine.catalog();
+        catalog.keep_unchanged(move |name| immutable.matches(name));
+    }
     tracing::info!("security on: {users} internal users");
     // Audit logging (ADR 0076): audit.yml, or the stored audit configuration, sent where security.audit.type says.
     let audit = edgewit::security::store::load_audit(&config.security, &store)

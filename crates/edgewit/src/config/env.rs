@@ -28,6 +28,9 @@ const LIST_KEYS: &[&str] = &[
     "reindex.remote.allowlist",
     "reindex.ssl.certificate_authorities",
     "security.restapi_roles_enabled",
+    "security.protected_indices.indices",
+    "security.protected_indices.roles",
+    "security.compliance.immutable_indices",
     "security.kerberos.acceptor_principal",
     "security.audit.http_endpoints",
     "plugins.sidecars",
@@ -146,6 +149,30 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "security.compliance.salt",
     ),
     (
+        "plugins.security.compliance.immutable_indices",
+        "security.compliance.immutable_indices",
+    ),
+    (
+        "plugins.security.protected_indices.enabled",
+        "security.protected_indices.enabled",
+    ),
+    (
+        "plugins.security.protected_indices.indices",
+        "security.protected_indices.indices",
+    ),
+    (
+        "plugins.security.protected_indices.roles",
+        "security.protected_indices.roles",
+    ),
+    (
+        "plugins.security.restapi.password_validation_regex",
+        "security.password_validation_regex",
+    ),
+    (
+        "plugins.security.restapi.password_validation_error_message",
+        "security.password_validation_error_message",
+    ),
+    (
         "plugins.security.masked_fields.algorithm.default",
         "security.masked_fields.algorithm",
     ),
@@ -180,9 +207,17 @@ const SECURITY_DISABLED: &str = "plugins.security.disabled";
 /// The prefix of the OpenSearch Docker image's node attribute variables (`node.attr.zone=a`).
 const NODE_ATTR: &str = "node.attr.";
 
+/// The prefix of OpenSearch's variables that say whom a user may act as, and of Edgewit's own; the rest is the user's
+/// name, in lower case in Edgewit's.
+const IMPERSONATION: [&str; 2] = [
+    "plugins.security.authcz.rest_impersonation_user.",
+    "EDGEWIT_SECURITY__AUTHCZ__REST_IMPERSONATION_USER__",
+];
+
 /// The numeric and boolean keys; every other key in `KEYS` is a string or a path.
 const TOML_TYPED_KEYS: &[&str] = &[
     "security.nodes_dn_dynamic_config_enabled",
+    "security.protected_indices.enabled",
     "ml.model_memory_mb",
     "writer_memory_mb",
     "limits.max_body_bytes",
@@ -222,6 +257,7 @@ pub(super) fn apply(
 ) -> Result<HashMap<String, String>, ConfigError> {
     let mut sources = HashMap::new();
     apply_opensearch(env, table, &mut sources);
+    apply_impersonation(env, table);
     if let Some((name, _)) = env
         .iter()
         .find(|(name, _)| name == AUTH_TOKEN || name.starts_with(AUTH_KEYS))
@@ -231,7 +267,9 @@ pub(super) fn apply(
     let mut vars: Vec<&(String, String)> = env
         .iter()
         .filter(|(name, _)| {
-            name.starts_with(PREFIX) && ![CONFIG, INITIAL_ADMIN_PASSWORD].contains(&name.as_str())
+            name.starts_with(PREFIX)
+                && ![CONFIG, INITIAL_ADMIN_PASSWORD].contains(&name.as_str())
+                && !name.starts_with(IMPERSONATION[1])
         })
         .collect();
     vars.sort();
@@ -275,6 +313,30 @@ fn apply_opensearch(
     }
 }
 
+/// Sets whom users may act as. Their names may hold dots, which part the names of keys.
+fn apply_impersonation(env: &[(String, String)], table: &mut Table) {
+    const KEY: &str = "security.authcz.rest_impersonation_user";
+    let [theirs, own] = IMPERSONATION;
+    let own = env.iter().filter_map(|(name, others)| {
+        let name = name.strip_prefix(own)?;
+        Some((name.to_lowercase(), others))
+    });
+    let theirs = env.iter().filter_map(|(name, others)| {
+        let name = name.strip_prefix(theirs)?;
+        Some((name.to_owned(), others))
+    });
+    // A user of the file keeps its list unless a variable names it.
+    let mut parts = KEY.split('.');
+    let given = parts.try_fold(&*table, |at, part| at.get(part)?.as_table());
+    let mut users = given.cloned().unwrap_or_default();
+    for (name, others) in theirs.chain(own) {
+        users.insert(name, list(others, ','));
+    }
+    if !users.is_empty() {
+        set(table, KEY, Value::Table(users));
+    }
+}
+
 /// The value of `security.enabled` that the OpenSearch variable `name` set to `raw` asks for: `DISABLE_SECURITY_PLUGIN`
 /// turns security off only when `true`, as in the OpenSearch image; `plugins.security.disabled` is the opposite of
 /// `security.enabled`, and a value that is not a boolean is passed on, so it fails with the key's error.
@@ -296,19 +358,20 @@ fn security_switch(name: &str, raw: &str) -> Option<Value> {
 fn parse(key: &str, raw: &str) -> Value {
     if LIST_KEYS.contains(&key) || key == NAMES_KEY {
         let between = if key == NAMES_KEY { ';' } else { ',' };
-        return Value::Array(
-            raw.split(between)
-                .map(str::trim)
-                .filter(|item| !item.is_empty())
-                .map(|item| Value::String(item.to_owned()))
-                .collect(),
-        );
+        return list(raw, between);
     }
     TOML_TYPED_KEYS
         .contains(&key)
         .then(|| raw.parse().ok())
         .flatten()
         .unwrap_or_else(|| Value::String(raw.to_owned()))
+}
+
+/// The items of `raw`, parted by `between`.
+fn list(raw: &str, between: char) -> Value {
+    let items = raw.split(between).map(str::trim);
+    let items = items.filter(|item| !item.is_empty());
+    Value::Array(items.map(|item| Value::String(item.to_owned())).collect())
 }
 
 /// The variable for a dotted key: `log.level` → `EDGEWIT_LOG__LEVEL`.

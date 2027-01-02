@@ -31,6 +31,7 @@ pub mod onbehalf;
 pub mod password;
 pub mod pattern;
 pub mod privileges;
+pub mod protection;
 pub mod rest;
 pub mod restriction;
 pub mod statics;

@@ -257,8 +257,9 @@ pub(super) async fn run(
             &fields,
         )?;
         asked.active.wait(&meta, &shard)?;
-        let index = |current: Option<&StoredDoc>| match (mode, current) {
-            (Mode::Create, Some(current)) => Err(IndexError::document_exists(
+        let creates = mode == Mode::Create || engine.catalog().is_immutable(&meta.name);
+        let index = |current: Option<&StoredDoc>| match (creates, current) {
+            (true, Some(current)) => Err(IndexError::document_exists(
                 &id,
                 current.version,
                 &meta.name,

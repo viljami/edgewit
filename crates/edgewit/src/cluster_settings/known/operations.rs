@@ -2,11 +2,14 @@
 
 use super::Kind;
 use crate::{
-    cluster::disk::full, disk_health, notifications::limits as notifications, ql, snapshot_limit,
+    cluster::disk::full, disk_health, notifications::limits as notifications, ql,
+    security::switches, snapshot_limit,
 };
 
 /// These settings, with OpenSearch 3.10.1's defaults.
 pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
+    (switches::EMPTY_LIFTS, Kind::Bool, "false"),
+    (switches::WRITES_BLOCKED, Kind::Bool, "false"),
     (full::AUTO_RELEASE, Kind::Bool, "true"),
     (disk_health::ENABLED, Kind::Bool, "true"),
     (disk_health::TIMEOUT, Kind::Within(1, u64::MAX), "60s"),
