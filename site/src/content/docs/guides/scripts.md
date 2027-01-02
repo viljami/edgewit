@@ -402,7 +402,10 @@ scripts in searches and aggregations.
 ## What is different from OpenSearch
 
 - A similarity takes no stored script.
-- `BigDecimal`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one is refused.
+- `BigDecimal`, `PriorityQueue`, `StringJoiner`, `java.text` and a few classes of `java.time`, such as `YearMonth`, are not there. A script that names one
+  is refused.
+- A regular expression cannot have `\X` or the name of a letter, as in `\N{DASH}`.
+- Hexadecimal numbers that end in `d` or `f`, such as `0x1F`, can be read. OpenSearch fails on them.
 - Two clients that update one document never conflict. OpenSearch answers a 409 to one of them unless `retry_on_conflict` is set.
 - There is no limit on how many scripts are read in 5 minutes.
 - A `derived` field cannot have a dot in its name. OpenSearch 3.10.1 hangs on one.
