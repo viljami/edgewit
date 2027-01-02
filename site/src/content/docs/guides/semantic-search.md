@@ -7,10 +7,67 @@ A search for "engine is overheating" should find the note "Motor too hot to touc
 takes a model: one that turns texts into vectors, close to each other when they mean the same.
 
 Edgewit (22.7.0) asks the model for you, when a document comes in and when somebody searches. The parts are those of
-OpenSearch's neural search plugin. You need a model: [one that runs inside Edgewit](../models-inside-edgewit/), or [one that it calls](../models/); here its id is `embedder`, and its
+OpenSearch's neural search plugin. [A `semantic` field](#one-field-that-does-it-all) needs the least; a pipeline with a vector field gives you every step. You need a model: [one that runs inside Edgewit](../models-inside-edgewit/), or [one that it calls](../models/); here its id is `embedder`, and its
 vectors have 384 numbers.
 
+## One field that does it all
+
+Since vNEXT a field of the type `semantic` embeds its own text. It names the model, and that is the whole setup:
+
+```sh
+curl -X PUT localhost:9200/notes -H 'Content-Type: application/json' -d '{
+  "settings": { "index.knn": true },
+  "mappings": { "properties": { "note": { "type": "semantic", "model_id": "embedder" } } }
+}'
+curl -X POST 'localhost:9200/notes/_bulk?refresh=true' -H 'Content-Type: application/x-ndjson' -d '
+{"index": {"_id": "1"}}
+{"note": "Motor too hot to touch after an hour"}
+{"index": {"_id": "2"}}
+{"note": "Smoke alarm battery is low"}
+'
+curl localhost:9200/notes/_search -H 'Content-Type: application/json' -d '{
+  "_source": ["note"],
+  "query": { "neural": { "note": { "query_text": "engine is overheating" } } }
+}'
+```
+
+`match`, `highlight` and the other queries for texts work on `note` as on any `text` field.
+
+The embedding is in the object `note_semantic_info` beside the text, which Edgewit maps for you. What it holds depends on the model: a vector, or [words with weights](../sparse-search/). Edgewit reads that from the model, so a model behind a
+connector has to say it when you register it:
+
+```json
+"model_config": {
+  "model_type": "TEXT_EMBEDDING", "embedding_dimension": 384, "framework_type": "SENTENCE_TRANSFORMERS",
+  "additional_config": { "space_type": "cosinesimil" }
+}
+```
+
+A model that finds words has `"model_type": "SPARSE_ENCODING"` alone.
+
+| Parameter | What it does |
+|---|---|
+| `model_id` | The model for documents, and for searches unless the next one is set |
+| `search_model_id` | Another model for searches |
+| `semantic_field_search_analyzer` | An analyzer that finds the words of a search in place of a model; for models that find words |
+| `chunking` | `true` cuts long texts into parts, each with an embedding; a list names [the algorithms](#long-texts): `[{"algorithm": "delimiter", "parameters": {"delimiter": "."}}]` |
+| `raw_field_type` | What the text itself is: `text` (default), `keyword`, `match_only_text`, `wildcard`, `token_count` or `binary`, with the parameters of that type |
+| `skip_existing_embedding` | `true` keeps the embedding of a text that did not change. Default: `false` |
+| `dense_embedding_config` | Parameters for the vector field, such as `method` or `compression_level` |
+| `sparse_encoding_config` | Which words are kept: `prune_type` and `prune_ratio`. Default: those with at least a tenth of the highest weight |
+| `semantic_info_field_name` | Another name for the object with the embedding |
+
+`index.neural_search.semantic_ingest_batch_size` is how many documents go into one request to the model, 10 unless you set it. When a text cannot be embedded, its document fails, and so do those in the same request; the rest of the `_bulk` is
+written.
+
+To change the model, map the field again with the new `model_id` and write the documents again, for example with `_update_by_query`. A model of the other kind, or with vectors of another length, needs a new index.
+
+Who adds such a field needs the permission `cluster:admin/opensearch/ml/models/get`.
+
 ## Make vectors while documents come in
+
+The pipeline is for more control: one text in several vectors, another step before or after, or a vector field that you map yourself.
+
 
 A pipeline with `text_embedding` puts the vector of one field into another:
 
@@ -180,4 +237,3 @@ To read them takes the permission `cluster:admin/neural_stats_action`.
   document is on another node.
 - The vectors take disk and each search reads them: see [how large vectors are](../vector-search/).
 - `neural` does not work in the filter of an alias, in a [saved search](../saved-searches/) or in `filter_query`.
-- `semantic` fields are not there yet.
