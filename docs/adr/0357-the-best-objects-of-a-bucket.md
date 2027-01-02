@@ -31,5 +31,5 @@ node that holds no shards.
   field may have their score, as a sort key or with `track_scores`, where OpenSearch fails. `explain` shows how the document came by its score, and `_doc` as a sort key counts documents, not objects.
   Hits do not name their `matched_queries`.
 - `top_hits` stays refused under `variable_width_histogram`. Samplers, `significant_terms` and `significant_text` stay refused under
-  `nested`.
+  `nested` (they work since [ADR 0508](0508-samples-of-objects.md)).
 - Each bucket costs a search, as before. A sample of many documents costs a list of their ids.

@@ -41,4 +41,4 @@ servers: the same documents, order and sort values in all.
 - **Documented divergences of `terms_set`:**
   - A script outside of the subset is a 400, and a stored one that is missing a 404 (OpenSearch: 400).
   - `_explain` of a document with too few of the terms says so without counting them.
-- **Documented divergences of `collate`:** a query in another `lang` than `mustache` and a stored template (`id`) are refused with a 400.
+- **Documented divergences of `collate`:** a query in another `lang` than `mustache` and a stored template (`id`) are refused with a 400. (Stored templates work since ADR 0507.)

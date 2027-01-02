@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-23
+- Changed by [ADR 0508](0508-samples-of-objects.md): all four work on objects, and the background counts objects too
 
 ## Context
 
