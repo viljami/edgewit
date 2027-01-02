@@ -70,6 +70,7 @@ changelog_include = [
   "edgewit-flow",
   "edgewit-forest",
   "edgewit-hunspell",
+  "edgewit-kafka",
   "edgewit-learn",
   "edgewit-ltr",
   "edgewit-metrics",
@@ -77,6 +78,7 @@ changelog_include = [
   "edgewit-neural-stats",
   "edgewit-notifications",
   "edgewit-objectstore",
+  "edgewit-painless",
   "edgewit-relevance",
   "edgewit-security",
   "edgewit-siem",
@@ -156,10 +158,8 @@ name = "edgewit-learn"
 version_group = "edgewit"
 
 [[package]]
-# New: starts at 0.0.0 and joins the group once a release has it.
 name = "edgewit-painless"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-ltr"
@@ -237,11 +237,9 @@ name = "edgewit-testkit-kafka"
 release = false
 git_only = false
 
-# New: at 0.0.0 until its first release is made, then in the group.
 [[package]]
 name = "edgewit-kafka"
-release = false
-git_only = false
+version_group = "edgewit"
 
 [[package]]
 name = "edgewit-testkit-kerberos"

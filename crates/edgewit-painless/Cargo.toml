@@ -1,7 +1,7 @@
 [package]
 name = "edgewit-painless"
 description = "Painless, the script language of OpenSearch: parser, checks and an interpreter with limits (library)."
-version = "0.0.0"
+version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
