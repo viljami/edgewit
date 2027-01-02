@@ -534,6 +534,11 @@ the nodes in order, `steps` lists the steps, `inputs` gathers what a step gets, 
 template does again. `registry` has the templates and states, `cases` the templates that Edgewit brings. `edgewit::flow` is the API:
 `store` has the file, `run` carries a workflow out on the cluster manager through the node's own API, and `remove` takes away what it made.
 
+**Metrics of Prometheus (ADR 0513).** `crates/edgewit-datasource` knows, without IO, what a data source is, which PromQL a query becomes
+and what the answers say. `edgewit-core::ppl::metrics` takes what PromQL can say from the front of a PPL query and makes rows of the
+answer, on which the rest of the query runs as on the rows of a search. `crates/edgewit::ql::datasources` keeps the sources (`store`),
+asks the servers (`client`) and answers the parts of PPL that need one (`metrics`); `ql::direct` serves `_plugins/_directquery`.
+
 **What a node counts of its models (ADR 0371)** is in `edgewit_ml::stats::Counts`: `predict::ask`, `models`, `local::jobs` and
 `agents::execute` add to it. `ml::stats` and `ml::profile` show it, and `cluster::stats` lays the answers of the nodes over each other.
 
