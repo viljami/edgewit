@@ -76,6 +76,8 @@ pub struct Node {
     pub transforms: Arc<crate::transforms::Transforms>,
     /// What the anomaly detectors (ADR 0346) know.
     pub detectors: Arc<crate::detectors::Detectors>,
+    /// The same of the forecasters (ADR 0511).
+    pub forecasters: Arc<crate::detectors::Detectors>,
     /// Held while the schedules of experiments (ADR 0349) are read and replaced.
     pub schedules: Arc<std::sync::Mutex<()>>,
     /// How often the Search Relevance Workbench did something.
@@ -151,6 +153,7 @@ impl Default for Node {
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
+            forecasters: Arc::new(crate::detectors::Detectors::new()),
             usage: Arc::default(),
             ltr: Arc::default(),
             neural: Arc::default(),
@@ -256,6 +259,7 @@ impl Node {
             alerting: Arc::default(),
             transforms: Arc::default(),
             detectors: Arc::new(crate::detectors::Detectors::new()),
+            forecasters: Arc::new(crate::detectors::Detectors::new()),
             usage: Arc::default(),
             ltr: Arc::default(),
             neural: Arc::default(),

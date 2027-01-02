@@ -1,30 +1,27 @@
-//! How the detectors are: the `_profile` of one or of one of its entities, and the `stats` of all. The cluster manager
-//! answers, which has their models.
-
-use std::sync::atomic::{AtomicU64, Ordering};
+//! How a detector is: the `_profile` of it or of one of its entities. The cluster manager answers, which has the models.
 
 use axum::{
     body::Bytes,
     extract::{Path, Query, State},
-    http::{Method, Uri},
+    http::Uri,
     response::Response,
 };
 use edgewit_detector::{
-    definition::{Definition, FEWEST_ROWS},
+    Refusal,
+    definition::{Definition, FEWEST_ROWS, Purpose},
     entity::Entity,
     model::{bytes, model_id, progress},
-    result::ALIAS,
     search,
 };
 use serde_json::{Map, Value, json};
 
 use super::{
-    Params, Who,
-    access::{Access, MODELS},
+    Detectors, Params, Who,
+    access::Access,
     checked, held,
     live::{Shown, Watch},
     parse,
-    store::{self, Entry, Stored},
+    store::{self, Entry},
     user,
 };
 use crate::{error::OpenSearchError, params, render, state::AppState};
@@ -32,23 +29,20 @@ use crate::{error::OpenSearchError, params, render, state::AppState};
 /// How many models a profile lists, as in OpenSearch.
 const MOST_MODELS: usize = 100;
 
-/// What the detectors of this node did since it started.
-#[derive(Debug, Default)]
-pub struct Counts {
-    /// How often one looked at new documents, and failed; and the same for those with categories.
-    pub looks: AtomicU64,
-    pub failures: AtomicU64,
-    pub parted_looks: AtomicU64,
-    pub parted_failures: AtomicU64,
-    /// How often one looked at old documents, failed, and was stopped.
-    pub past: AtomicU64,
-    pub past_failures: AtomicU64,
-    pub past_stopped: AtomicU64,
-    /// Models that could not be read.
-    pub damaged: AtomicU64,
-}
+pub(crate) const PARAMS: &[&str] = &["_all", "entity"];
 
-const PARAMS: &[&str] = &["_all", "entity"];
+/// What a forecaster's profile can have.
+const PARTS: [&str; 9] = [
+    "state",
+    "error",
+    "coordinating_node",
+    "total_size_in_bytes",
+    "models",
+    "init_progress",
+    "total_entities",
+    "active_entities",
+    "forecast_task",
+];
 
 /// Handles `GET /_plugins/_anomaly_detection/detectors/{id}/_profile`: the state of a detector and why it failed, with
 /// `_all=true` also its models, how much it still has to learn and its look at old documents. With an `entity` in the
@@ -144,54 +138,9 @@ pub async fn profile_part(
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, PARAMS)?;
     let all = params::boolean(&query, "_all")? == Some(true);
-    let stored = store::read(&state.node).await?;
-    let entry = stored.get(&id).map_err(OpenSearchError::from)?;
-    let detector = entry.definition().map_err(OpenSearchError::from)?;
-    let entity = if body.is_empty() {
-        Value::Null
-    } else {
-        parse(&body)?["entity"].take()
-    };
-    let entity = (!entity.is_null()).then(|| Entity::parse(&detector.categories, &entity));
-    let entity = entity.transpose().map_err(OpenSearchError::from)?;
-    let watch = held(&state.node.detectors.watches).get(&id).cloned();
-    let of = Of {
-        id: &id,
-        node: &state.node.id,
-        detector: &detector,
-        entry,
-    };
-    if let Some(entity) = entity {
-        let shown = match watch {
-            Some(watch) => of.entity(&*watch.lock().await, &entity),
-            None => of.entity(&Watch::default(), &entity),
-        };
-        return Ok(render::json(&shown, pretty));
-    }
-    let mut shown = match watch {
-        Some(watch) => of.show(&*watch.lock().await),
-        None => of.show(&Watch::default()),
-    };
-    if detector.is_parted()
-        && entry.on_since().is_some()
-        && (all || types.contains("total_entities"))
-    {
-        let user = user(&state.node, caller)?;
-        let access = Access::of(&state.engine, &state.node, user).map_err(OpenSearchError::from)?;
-        let answer = access
-            .search(&detector, &search::count_entities(&detector))
-            .await;
-        let answer = answer.map_err(OpenSearchError::from)?;
-        shown.insert(
-            "total_entities".into(),
-            json!(search::entities_counted(&answer)),
-        );
-    }
-    if !all {
-        let types: Vec<&str> = types.split(',').collect();
-        shown.retain(|name, _| types.contains(&name.as_str()));
-    }
-    Ok(render::json(&Value::Object(shown), pretty))
+    let types = if all { "_all" } else { types.as_str() };
+    let shown = of(&state, Purpose::Detect, caller, (&id, types, &body)).await?;
+    Ok(render::json(&shown, pretty))
 }
 
 /// Handles `POST /_plugins/_anomaly_detection/detectors/{id}/_profile/{types}`: that of `GET`.
@@ -220,6 +169,77 @@ pub async fn profile_part_post(
     body: Bytes,
 ) -> Result<Response, Response> {
     profile_part(state, caller, path, uri, query, body).await
+}
+
+/// The parts `types` of the profile of the one `id` of this `purpose`, or of the entity in the body. `_all` are all.
+pub(crate) async fn of(
+    state: &AppState,
+    purpose: Purpose,
+    caller: Who,
+    (id, types, body): (&str, &str, &Bytes),
+) -> Result<Value, OpenSearchError> {
+    let all = types == "_all";
+    let stored = store::read(&state.node, purpose).await?;
+    let entry = stored.get(id)?;
+    let detector = entry.definition()?;
+    let entity = if body.is_empty() {
+        Value::Null
+    } else {
+        parse(body)?["entity"].take()
+    };
+    let entity = (!entity.is_null()).then(|| Entity::parse(&detector.categories, &entity));
+    let entity = entity.transpose()?;
+    let watch = held(&Detectors::of(&state.node, purpose).watches)
+        .get(id)
+        .cloned();
+    let about = Of {
+        id,
+        node: &state.node.id,
+        detector: &detector,
+        entry,
+    };
+    let is_forecaster = purpose == Purpose::Forecast;
+    if let Some(entity) = entity {
+        if is_forecaster && entry.on_since().is_none() {
+            return Ok(json!({}));
+        }
+        let shown = match watch {
+            Some(watch) => about.entity(&*watch.lock().await, &entity),
+            None => about.entity(&Watch::default(), &entity),
+        };
+        return Ok(shown);
+    }
+    let mut shown = match watch {
+        Some(watch) => about.show(&*watch.lock().await),
+        None => about.show(&Watch::default()),
+    };
+    if detector.is_parted()
+        && entry.on_since().is_some()
+        && (all || types.contains("total_entities"))
+    {
+        let user = user(&state.node, caller)?;
+        let access = Access::to(purpose, (&state.engine, &state.node), user)?;
+        let answer = access
+            .search(&detector, &search::count_entities(&detector))
+            .await;
+        let answer = answer?;
+        shown.insert(
+            "total_entities".into(),
+            json!(search::entities_counted(&answer)),
+        );
+    }
+    if all && is_forecaster && entry.on_since().is_none() {
+        shown.remove("state");
+    }
+    if !all {
+        let types: Vec<&str> = types.split(',').collect();
+        if is_forecaster && !types.iter().any(|name| PARTS.contains(name)) {
+            let reason = "profiles to collect are missing or invalid";
+            return Err(Refusal::status(400, reason).into());
+        }
+        shown.retain(|name, _| types.contains(&name.as_str()));
+    }
+    Ok(Value::Object(shown))
 }
 
 /// The detector whose profile is asked for.
@@ -262,7 +282,14 @@ impl Of<'_> {
         let mut put = |name: &str, value: Value| shown.insert(name.to_owned(), value);
         put("state", json!(self.state(needs)));
         if let Some(task) = &self.entry.past {
-            put("ad_task", json!({"ad_task": task.render(self.id)}));
+            let (name, render) = (self.detector.purpose.task(), task.render(self.id));
+            put(
+                name,
+                match self.detector.purpose {
+                    Purpose::Detect => json!({name: render}),
+                    Purpose::Forecast => json!({name: render, "task_id": task.id}),
+                },
+            );
         }
         if self.entry.on_since().is_none() {
             return shown;
@@ -311,171 +338,5 @@ impl Of<'_> {
             "model": self.model(Some(entity)),
             "state": self.state(needs),
         })
-    }
-}
-
-/// Handles `GET /_plugins/_anomaly_detection/stats`: how many detectors there are and what they did.
-///
-/// # Errors
-///
-/// The detectors cannot be read.
-#[utoipa::path(
-    get,
-    path = "/_plugins/_anomaly_detection/stats",
-    responses((status = 200, description = "The numbers of the cluster, and those of the node that runs the detectors."))
-)]
-pub async fn stats(
-    State(state): State<AppState>,
-    uri: Uri,
-    Query(query): Params,
-) -> Result<Response, Response> {
-    let pretty = checked(&uri, &query, &[])?;
-    let (cluster, node) = numbers(&state).await?;
-    Ok(render::json(
-        &with_node(cluster, &state.node.id, &node),
-        pretty,
-    ))
-}
-
-/// Handles `GET /_plugins/_anomaly_detection/stats/{stats}`: only these numbers.
-///
-/// # Errors
-///
-/// 400 for a number that there is not.
-#[utoipa::path(
-    get,
-    path = "/_plugins/_anomaly_detection/stats/{stats}",
-    params(("stats" = String, Path, description = "The names of the numbers, separated by commas.")),
-    responses(
-        (status = 200, description = "The numbers."),
-        (status = 400, description = "There is no such number.")
-    )
-)]
-pub async fn stats_part(
-    State(state): State<AppState>,
-    Path(names): Path<String>,
-    uri: Uri,
-    Query(query): Params,
-) -> Result<Response, Response> {
-    let pretty = checked(&uri, &query, &[])?;
-    let (mut cluster, mut node) = numbers(&state).await?;
-    let names: Vec<&str> = names.split(',').collect();
-    if !names.contains(&"_all") {
-        let is_known = |name: &&&str| cluster.contains_key(**name) || node.contains_key(**name);
-        let unknown: Vec<&str> = names
-            .iter()
-            .filter(|name| !is_known(name))
-            .copied()
-            .collect();
-        if !unknown.is_empty() {
-            let reason = format!(
-                "request [{}] contains unrecognized stat: [{}]",
-                uri.path(),
-                unknown.join(", ")
-            );
-            return Err(OpenSearchError::illegal_argument(reason).into());
-        }
-        cluster.retain(|name, _| names.contains(&name.as_str()));
-        node.retain(|name, _| names.contains(&name.as_str()));
-    }
-    Ok(render::json(
-        &with_node(cluster, &state.node.id, &node),
-        pretty,
-    ))
-}
-
-fn with_node(mut cluster: Map<String, Value>, id: &str, node: &Map<String, Value>) -> Value {
-    cluster.insert("nodes".into(), json!({id: node}));
-    Value::Object(cluster)
-}
-
-/// The numbers of the cluster and those of this node.
-async fn numbers(
-    state: &AppState,
-) -> Result<(Map<String, Value>, Map<String, Value>), OpenSearchError> {
-    let stored = store::read(&state.node).await?;
-    let access = Access::of(&state.engine, &state.node, None)?;
-    let mut cluster = Map::new();
-    let parted = |entry: &&Entry| entry.detector["detector_type"] == "MULTI_ENTITY";
-    let with_categories = stored.detectors.values().filter(parted).count();
-    let all = stored.detectors.len();
-    cluster.insert("detector_count".into(), json!(all));
-    cluster.insert("hc_detector_count".into(), json!(with_categories));
-    cluster.insert(
-        "single_stream_detector_count".into(),
-        json!(all - with_categories),
-    );
-    // OpenSearch has indices for what is in a file here.
-    let kept = if all == 0 { "non-existent" } else { "green" };
-    for name in ["anomaly_detectors", "anomaly_detection_job"] {
-        cluster.insert(format!("{name}_index_status"), json!(kept));
-    }
-    cluster.insert("anomaly_detection_state_status".into(), json!(kept));
-    for (name, index) in [
-        ("anomaly_results", format!("{ALIAS}*")),
-        ("models_checkpoint", MODELS.into()),
-    ] {
-        cluster.insert(
-            format!("{name}_index_status"),
-            health(&access, &index).await,
-        );
-    }
-    Ok((cluster, of_node(state, &stored).await))
-}
-
-/// The health of `index`.
-async fn health(access: &Access, index: &str) -> Value {
-    if access
-        .engine
-        .catalog()
-        .resolve(index)
-        .unwrap_or_default()
-        .is_empty()
-    {
-        return json!("non-existent");
-    }
-    let path = format!("/_cluster/health/{index}?expand_wildcards=open,hidden");
-    let answer = access.own(Method::GET, &path, None).await;
-    answer.map_or(Value::Null, |mut answer| answer["status"].take())
-}
-
-async fn of_node(state: &AppState, stored: &Stored) -> Map<String, Value> {
-    let detectors = &state.node.detectors;
-    let watches = held(&detectors.watches).clone();
-    let mut models = Vec::new();
-    for (id, watch) in watches {
-        let watch = watch.lock().await;
-        models.extend(watch.models().map(|model| {
-            let mut shown = json!({
-                "model_type": "trcf",
-                "model_id": model_id(&id, model.entity),
-                "last_used_time": model.used,
-                "last_checkpoint_time": model.kept,
-            });
-            if let Some(entity) = model.entity {
-                shown["entity"] = entity.render();
-            }
-            shown
-        }));
-    }
-    let counts = &detectors.counts;
-    let read = |count: &AtomicU64| json!(count.load(Ordering::Relaxed));
-    let running = stored.detectors.values().filter(|entry| entry.looks_back());
-    let node = json!({
-        "ad_execute_request_count": read(&counts.looks),
-        "ad_execute_failure_count": read(&counts.failures),
-        "ad_hc_execute_request_count": read(&counts.parted_looks),
-        "ad_hc_execute_failure_count": read(&counts.parted_failures),
-        "ad_executing_batch_task_count": running.count(),
-        "ad_total_batch_task_execution_count": read(&counts.past),
-        "ad_batch_task_failure_count": read(&counts.past_failures),
-        "ad_canceled_batch_task_count": read(&counts.past_stopped),
-        "ad_model_corruption_count": read(&counts.damaged),
-        "model_count": models.len(),
-        "models": models,
-    });
-    match node {
-        Value::Object(node) => node,
-        _ => Map::new(),
     }
 }

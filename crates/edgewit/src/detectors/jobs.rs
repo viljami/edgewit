@@ -9,15 +9,15 @@ use axum::{
 use edgewit_core::search::now;
 use edgewit_detector::{
     Refusal,
+    definition::{Definition, Purpose},
     task::{State as Doing, Task},
 };
 use serde_json::{Value, json};
 
 use super::{
-    Params,
-    api::generate,
-    checked, parse,
+    Params, checked, parse,
     store::{self, Job, Stored},
+    written::generate,
 };
 use crate::{params, render, state::AppState};
 
@@ -58,7 +58,9 @@ pub async fn start(
         Some(range(&parse(&body)?)?)
     };
     let task = generate()?;
-    let answer = store::edit(&state, move |stored| begin(stored, &id, task, range));
+    let answer = store::edit(&state, Purpose::Detect, move |stored| {
+        begin(stored, &id, task, range)
+    });
     Ok(render::json(&json!({"_id": answer.await?}), pretty))
 }
 
@@ -74,8 +76,22 @@ fn range(body: &Value) -> Result<(i64, i64), crate::error::OpenSearchError> {
     }
 }
 
+/// Checks that a detector has something to look at.
+pub(crate) fn has_features(detector: &Definition) -> Result<(), Refusal> {
+    if !detector.enabled().is_empty() {
+        return Ok(());
+    }
+    let which = if detector.features.is_empty() {
+        ""
+    } else {
+        "enabled "
+    };
+    let reason = format!("Can't start job as no {which}features configured");
+    Err(Refusal::status(400, reason))
+}
+
 /// Turns the detector `id` on, with the new id `task`, or has it look at the documents of `range`. The id to answer.
-fn begin(
+pub(crate) fn begin(
     stored: &mut Stored,
     id: &str,
     task: String,
@@ -87,16 +103,7 @@ fn begin(
         .filter(|entry| entry.looks_back())
         .count();
     let entry = stored.get_mut(id)?;
-    let detector = entry.definition()?;
-    if detector.enabled().is_empty() {
-        let which = if detector.features.is_empty() {
-            ""
-        } else {
-            "enabled "
-        };
-        let reason = format!("Can't start job as no {which}features configured");
-        return Err(Refusal::status(400, reason));
-    }
+    has_features(&entry.definition()?)?;
     let now = now();
     let new = Task::new(task.clone(), entry.detector.clone(), range, now);
     if range.is_some() {
@@ -120,6 +127,21 @@ fn begin(
     });
     entry.live = Some(new);
     Ok(id.to_owned())
+}
+
+/// Has the forecaster `id` try itself with the new id `task`, in place of an earlier trial that still goes on. The id to
+/// answer.
+pub(crate) fn try_once(stored: &mut Stored, id: &str, task: String) -> Result<String, Refusal> {
+    let missing = |_| Refusal::status(500, format!("Failed to run once forecaster {id}"));
+    let entry = stored.get_mut(id).map_err(missing)?;
+    if entry.on_since().is_some() {
+        let reason = format!("Cannot run once {id} when real time job is running.");
+        return Err(Refusal::status(409, reason));
+    }
+    has_features(&entry.definition()?)?;
+    let forecaster = entry.detector.clone();
+    entry.past = Some(Task::trial(task.clone(), forecaster, now()));
+    Ok(task)
 }
 
 /// Handles `POST /_plugins/_anomaly_detection/detectors/{id}/_stop`: the detector watches no more, or with
@@ -152,12 +174,14 @@ pub async fn stop(
         &["historical", "if_seq_no", "if_primary_term"],
     )?;
     let past = params::boolean(&query, "historical")? == Some(true);
-    let answer = store::edit(&state, move |stored| end(stored, &id, past));
+    let answer = store::edit(&state, Purpose::Detect, move |stored| {
+        end(stored, &id, past)
+    });
     Ok(render::json(&json!({"_id": answer.await?}), pretty))
 }
 
 /// Turns the detector `id` off, or stops its look at the `past`. The id to answer.
-fn end(stored: &mut Stored, id: &str, past: bool) -> Result<String, Refusal> {
+pub(crate) fn end(stored: &mut Stored, id: &str, past: bool) -> Result<String, Refusal> {
     let entry = stored.get_mut(id)?;
     let now = now();
     let task = if past {

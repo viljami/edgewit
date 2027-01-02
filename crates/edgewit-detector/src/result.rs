@@ -4,22 +4,27 @@ use edgewit_forest::Anomaly;
 use serde_json::{Map, Value, json};
 
 use crate::{
-    definition::Definition,
+    definition::{Definition, Purpose},
     entity::Entity,
     model::Judged,
     row::Row,
     rule::{Kind, Rule},
 };
 
-/// The alias of the results, and the start of the names of their indices.
-pub const ALIAS: &str = ".opendistro-anomaly-results";
-pub const HISTORY: &str = ".opendistro-anomaly-results-history-";
-
 /// The version of [`mappings`].
 const SCHEMA: u32 = 7;
 
-/// What an interval without a document says.
-pub const NO_DATA: &str = "No data in current detection window";
+/// What an interval from `start` to before `end` says that has no document, of the detector `id`.
+#[must_use]
+pub fn no_data(purpose: Purpose, id: &str, (start, end): (i64, i64)) -> String {
+    match purpose {
+        Purpose::Detect => "No data in current detection window".to_owned(),
+        Purpose::Forecast => format!("{NO_DATA} {start} and {end} for {id}"),
+    }
+}
+
+/// How that begins for a forecaster.
+pub const NO_DATA: &str = "No data in current window between";
 
 /// Whose results they are.
 #[derive(Debug, Clone, Copy)]
@@ -75,6 +80,9 @@ impl Of<'_> {
     /// The document of a `row` that nothing can be said of, because of `error`.
     #[must_use]
     pub fn error(&self, row: &Row, error: &str, now: i64) -> Value {
+        if self.detector.purpose == Purpose::Forecast {
+            return self.no_forecast(row, error, now);
+        }
         let mut document = self.start(row, now);
         document.insert("error".into(), json!(error));
         Value::Object(document)
@@ -178,10 +186,14 @@ impl Of<'_> {
     }
 }
 
+pub(crate) fn date() -> Value {
+    json!({"type": "date", "format": "strict_date_time||epoch_millis"})
+}
+
 /// The mappings of an index of results.
 #[must_use]
 pub fn mappings() -> Value {
-    let date = json!({"type": "date", "format": "strict_date_time||epoch_millis"});
+    let date = date();
     let of_feature = json!({"data": {"type": "double"}, "feature_id": {"type": "keyword"}});
     let of_features = json!({"type": "nested", "properties": of_feature});
     let words = json!({"type": "text", "fields": {"keyword": {"type": "keyword"}}});

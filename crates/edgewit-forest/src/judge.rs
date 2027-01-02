@@ -48,6 +48,8 @@ pub struct Asked<'a> {
     pub scales: &'a [f64],
     pub shifts: &'a [f64],
     pub noise: &'a [f64],
+    /// Whether what goes on for long is usual then, and what some trees know already.
+    pub adjusts: bool,
 }
 
 impl Asked<'_> {
@@ -146,7 +148,7 @@ impl Judge {
             return Verdict::default();
         }
         let is_series = asked.rows() > 1;
-        let (threshold, mut grade) = self.threshold.grade(score, is_series);
+        let (threshold, mut grade) = self.threshold.grade(score, is_series, asked.adjusts);
         let is_candidate = grade > 0.0 && self.is_candidate(score, threshold, asked.rows());
         let before = match &self.last {
             Some(last) if last.expected.is_some() => last,
@@ -157,7 +159,7 @@ impl Judge {
         let mut without = score;
         let (mut cause, mut expected) = (None, None);
         if grade > 0.0 {
-            let corrected = self.corrected(asked, before, gap);
+            let corrected = self.corrected(asked.point, asked.scales, before, gap);
             let usual = Usual {
                 asked,
                 ignored: &self.ignored,
@@ -185,7 +187,7 @@ impl Judge {
                 }
             }
         }
-        if is_candidate {
+        if is_candidate && asked.adjusts {
             self.follow(asked, expected.as_deref());
             let is_drift =
                 self.run > RUN && grade > 0.0 && self.is_drift(asked, expected.as_deref());
@@ -244,9 +246,10 @@ impl Judge {
     }
 
     /// The point as it would be had there been no anomaly `before`, `gap` rows ago.
-    fn corrected(&self, asked: &Asked, before: &Earlier, gap: usize) -> Vec<f32> {
-        let mut point = asked.point.to_vec();
-        let (rows, width) = (asked.rows(), asked.width);
+    fn corrected(&self, point: &[f32], scales: &[f64], before: &Earlier, gap: usize) -> Vec<f32> {
+        let mut point = point.to_vec();
+        let width = scales.len();
+        let rows = point.len() / width;
         if let Some(expected) = before.expected.as_ref().filter(|_| gap < rows) {
             let known = point.len() - gap * width;
             point[..known].copy_from_slice(&expected[gap * width..]);
@@ -257,11 +260,24 @@ impl Judge {
         let part = (-count(gap) * self.decay).exp();
         let first = point.len() - gap.min(rows) * width;
         for row in point[first..].chunks_mut(width) {
-            for ((value, moved), scale) in row.iter_mut().zip(moved).zip(asked.scales) {
+            for ((value, moved), scale) in row.iter_mut().zip(moved).zip(scales) {
                 *value = narrow(f64::from(*value) + moved * part / scale);
             }
         }
         point
+    }
+
+    /// The newest `point`, before the row `next`, as it would be without the last anomaly.
+    pub fn without_anomaly(&self, point: &[f32], scales: &[f64], next: i64) -> Vec<f32> {
+        let before = &self.last_anomaly;
+        let gap = usize::try_from(next - before.row).unwrap_or(usize::MAX);
+        match &before.expected {
+            Some(expected) if gap == 1 => expected.clone(),
+            Some(_) if gap <= point.len() / scales.len() => {
+                self.corrected(point, scales, before, gap)
+            }
+            _ => point.to_vec(),
+        }
     }
 
     /// Learns the values of a run of anomalies.
@@ -324,9 +340,8 @@ fn find(
         return Err(Explained(None));
     }
     let gaps = usual.gaps(start);
-    if is_known(corrected, forest, |near| {
-        usual.is_within(&gaps, start, near)
-    }) {
+    let is_within = |near: &[f32]| usual.is_within(&gaps, start, near);
+    if usual.asked.adjusts && is_known(corrected, forest, is_within) {
         return Err(Explained(None));
     }
     let is_foreseen = expected

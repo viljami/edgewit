@@ -1,7 +1,11 @@
 //! Whether a detector can watch what it says: its indices, their fields, and what its features find there.
 
 use edgewit_core::{catalog::parts, engine::Engine, fields, mapping::FieldType, search::request};
-use edgewit_detector::{Refusal, definition::Definition, row, search};
+use edgewit_detector::{
+    Refusal,
+    definition::{Definition, Purpose},
+    row, search,
+};
 use edgewit_security::user::User;
 use serde_json::{Value, json};
 
@@ -67,7 +71,10 @@ pub(super) fn check(engine: &Engine, detector: &Definition) -> Result<(), Refusa
     }
     let names = catalog.resolve(&asked).unwrap_or_default();
     if names.is_empty() {
-        return Err(no_index(&detector.indices.join(",")));
+        return Err(match detector.purpose {
+            Purpose::Detect => no_index(&asked),
+            Purpose::Forecast => unmapped(detector, "index mapping"),
+        });
     }
     let indices: Vec<_> = names.iter().filter_map(|name| catalog.get(name)).collect();
     let field = |name: &str| {
@@ -83,14 +90,10 @@ pub(super) fn check(engine: &Engine, detector: &Definition) -> Result<(), Refusa
     let wrong = match field(time) {
         Some(FieldType::Date(_) | FieldType::DateNanos(_)) => None,
         Some(_) => Some(format!("Timestamp field: ({time}) must be of type date")),
-        None => Some(format!(
-            "Timestamp field: ({time}) is not found in the ({shown}) index mapping"
-        )),
+        None => return Err(unmapped(detector, &format!("the ({shown}) index mapping"))),
     };
     if let Some(wrong) = wrong {
-        let name = &detector.name;
-        let reason = format!("Validation failed for timefield of {name},  Exceptions: [{wrong}]");
-        return Err(Refusal::issue("time_field", reason));
+        return Err(bad_time(detector, &wrong));
     }
     for category in &detector.categories {
         let wrong = match field(category) {
@@ -98,9 +101,24 @@ pub(super) fn check(engine: &Engine, detector: &Definition) -> Result<(), Refusa
             Some(_) => format!("Categorical field {category} must be of type keyword or ip."),
             None => format!("Can't find the categorical field {category} in index [{shown}]"),
         };
-        return Err(Refusal::issue("category_field", wrong));
+        return Err(detector.purpose.unfit("category_field", wrong));
     }
     Ok(())
+}
+
+/// The refusal of a time field that is not in `mapping`.
+fn unmapped(detector: &Definition, mapping: &str) -> Refusal {
+    let time = &detector.time_field;
+    bad_time(
+        detector,
+        &format!("Timestamp field: ({time}) is not found in {mapping}"),
+    )
+}
+
+fn bad_time(detector: &Definition, wrong: &str) -> Refusal {
+    let name = &detector.name;
+    let reason = format!("Validation failed for timefield of {name},  Exceptions: [{wrong}]");
+    detector.purpose.unfit("time_field", reason)
 }
 
 /// Why the search `body` cannot be read.
@@ -119,6 +137,61 @@ fn no_index(name: &str) -> Refusal {
     }
 }
 
+/// Checks that there are documents, and that the features can look at them.
+///
+/// # Errors
+///
+/// They cannot, or a search failed.
+pub(super) async fn documents(
+    access: &Access,
+    detector: &Definition,
+) -> Result<(), OpenSearchError> {
+    let name = &detector.name;
+    if detector.purpose == Purpose::Forecast {
+        return Ok(of_forecaster(access, detector).await??);
+    }
+    let empty = empty_features(access, detector).await?;
+    if empty.is_empty() {
+        return Ok(());
+    }
+    let reason = format!(
+        "Validation failed for feature(s) of detector {name} Exceptions: [Feature has an invalid query returning \
+         empty aggregated data: {}]",
+        empty.join(", ")
+    );
+    Err(Refusal::status(400, reason).into())
+}
+
+/// [`documents`] for a forecaster: a feature may find nothing, but not fail. What is wrong is inside, and a failed
+/// search outside.
+pub(super) async fn of_forecaster(
+    access: &Access,
+    detector: &Definition,
+) -> Result<Result<(), Refusal>, OpenSearchError> {
+    let whole = json!({"size": 0, "track_total_hits": 1, "query": {"match_all": {}}});
+    let found = access.search(detector, &whole).await?;
+    if found["hits"]["total"]["value"] == 0 {
+        // OpenSearch does not name them.
+        let reason = "Can't create forecasters as no document is found in the indices: ";
+        return Ok(Err(Refusal {
+            issue: Some("indices"),
+            ..Refusal::bad(reason)
+        }));
+    }
+    if let Some(feature) = detector.enabled().first()
+        && let Err(failed) = access.search(detector, &search::everything(detector)).await
+    {
+        tracing::debug!("the feature [{}] fails: {}", feature.name, failed.reason);
+        let reason = format!(
+            "Validation failed for feature(s) of forecaster {} Exceptions: [Feature has an invalid query causing \
+             a runtime exception: {}]",
+            detector.name, feature.name
+        );
+        return Ok(Err(detector.purpose.unfit("feature_attributes", reason)));
+    }
+    Ok(Ok(()))
+}
+
 /// The names of the features of `detector` that find nothing in all documents.
 ///
 /// # Errors
@@ -132,7 +205,7 @@ pub(super) async fn empty_features(
     if features.is_empty() {
         return Ok(Vec::new());
     }
-    let answer = access.search(detector, &search::whole(detector)).await;
+    let answer = access.search(detector, &search::everything(detector)).await;
     let answer = answer.map_err(|failed| Refusal {
         status: failed.status,
         ..Refusal::issue(

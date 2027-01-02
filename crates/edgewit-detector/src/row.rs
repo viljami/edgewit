@@ -21,9 +21,22 @@ impl Row {
     }
 }
 
-/// The rows from `start` to before `end`, of an answer to [`crate::search::rows`].
+/// Whether the first interval in an answer to [`crate::search::rows`] is without documents.
 #[must_use]
-pub fn rows(detector: &Definition, answer: &Value, (start, end): (i64, i64)) -> Vec<Row> {
+pub fn begins_empty(answer: &Value) -> bool {
+    let buckets = &answer["aggregations"]["rows"]["buckets"];
+    buckets[0]["doc_count"].as_u64().unwrap_or_default() == 0
+}
+
+/// The rows from `start` to before `end`, of an answer to [`crate::search::rows`]. An interval without documents that
+/// begins at `counted` or later has what its aggregations say about no documents: a sum is 0, an average is missing.
+#[must_use]
+pub fn rows(
+    detector: &Definition,
+    answer: &Value,
+    (start, end): (i64, i64),
+    counted: i64,
+) -> Vec<Row> {
     let every = detector.interval.millis();
     let mut buckets = answer["aggregations"]["rows"]["buckets"]
         .as_array()
@@ -42,6 +55,7 @@ pub fn rows(detector: &Definition, answer: &Value, (start, end): (i64, i64)) -> 
             start: at,
             end: at + every,
             values: bucket
+                .filter(|bucket| at >= counted || bucket["doc_count"] != 0)
                 .map(|bucket| values(detector, bucket))
                 .unwrap_or_default(),
         });
@@ -74,11 +88,8 @@ pub fn entities(
     (buckets.collect(), found.get("after_key").cloned())
 }
 
-/// The values of the features in `bucket`; none when it has no document.
+/// The values of the features in `bucket`.
 fn values(detector: &Definition, bucket: &Value) -> Vec<f64> {
-    if bucket["doc_count"] == 0 {
-        return Vec::new();
-    }
     let features = detector.enabled().into_iter();
     let id = |feature: &crate::feature::Feature| feature.id.clone().unwrap_or_default();
     features
@@ -100,6 +111,11 @@ pub fn number(aggregation: &Value) -> Option<f64> {
         .values()
         .filter(|inner| inner.is_object())
         .find_map(number)
+}
+
+/// The number `of` milliseconds as a whole one.
+pub(crate) fn whole(of: f64) -> Option<i64> {
+    format!("{of:.0}").parse().ok()
 }
 
 #[cfg(test)]

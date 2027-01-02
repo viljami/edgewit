@@ -6,25 +6,13 @@ use axum::{
     http::{StatusCode, Uri},
     response::Response,
 };
-use edgewit_core::{id, search::now};
-use edgewit_detector::{Refusal, definition::Definition, task::Task};
-use edgewit_security::user::User;
-use serde_json::{Value, json};
+use edgewit_detector::{Refusal, definition::Purpose, task::Task};
 
 use super::{
-    Params, Who,
-    access::Access,
-    check, checked, parse,
-    store::{self, Entry, Stored},
-    user,
+    Params, Who, checked, store,
+    written::{self, generate, idle, requested, write, written},
 };
 use crate::{error::OpenSearchError, params, render, state::AppState};
-
-/// The index that OpenSearch keeps detectors in, which its answers name.
-pub(super) const INDEX: &str = ".opendistro-anomaly-detectors";
-
-/// How many detectors there can be, without categories and with some, as in OpenSearch.
-const MOST: (usize, usize) = (1000, 10);
 
 const WRITE_PARAMS: &[&str] = &["refresh", "if_seq_no", "if_primary_term"];
 
@@ -52,9 +40,9 @@ pub async fn create(
     body: Bytes,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, WRITE_PARAMS)?;
-    let (detector, user) = requested(&state, caller, &body).await?;
+    let (detector, user) = requested(&state, Purpose::Detect, caller, &body).await?;
     let id = generate()?;
-    let written = store::edit(&state, move |stored| {
+    let written = store::edit(&state, Purpose::Detect, move |stored| {
         write(stored, &id, (detector, user), false).map(|entry| written(&id, entry))
     });
     let mut response = render::json(&written.await?, pretty);
@@ -88,12 +76,12 @@ pub async fn update(
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, WRITE_PARAMS)?;
     let expected = params::last(&query, "if_seq_no").map(str::to_owned);
-    store::read(&state.node)
+    store::read(&state.node, Purpose::Detect)
         .await?
         .get(&id)
         .map_err(OpenSearchError::from)?;
-    let (detector, user) = requested(&state, caller, &body).await?;
-    let written = store::edit(&state, move |stored| {
+    let (detector, user) = requested(&state, Purpose::Detect, caller, &body).await?;
+    let written = store::edit(&state, Purpose::Detect, move |stored| {
         let old = stored.get(&id)?;
         if expected.is_some_and(|expected| expected.parse() != Ok(old.seq_no)) {
             let reason = format!("There was a problem updating the config:[{id}]");
@@ -102,116 +90,7 @@ pub async fn update(
         idle(&id, old)?;
         write(stored, &id, (detector, user), true).map(|entry| written(&id, entry))
     });
-    Ok(render::json(&written.await?, pretty))
-}
-
-/// The detector in `body`, which can be used, and who wrote it.
-async fn requested(
-    state: &AppState,
-    caller: Who,
-    body: &[u8],
-) -> Result<(Definition, Option<User>), OpenSearchError> {
-    let mut detector = Definition::parse(&parse(body)?)?;
-    with_ids(&mut detector)?;
-    let user = user(&state.node, caller)?;
-    check::authorized(&state.node, user.as_ref(), &detector)?;
-    check::check(&state.engine, &detector)?;
-    let access = Access::of(&state.engine, &state.node, user.clone())?;
-    let empty = check::empty_features(&access, &detector).await?;
-    if !empty.is_empty() {
-        let reason = format!(
-            "Validation failed for feature(s) of detector {} Exceptions: [Feature has an invalid query returning empty \
-             aggregated data: {}]",
-            detector.name,
-            empty.join(", ")
-        );
-        return Err(Refusal::status(400, reason).into());
-    }
-    Ok((detector, user))
-}
-
-/// Gives the features ids that have none.
-pub(super) fn with_ids(detector: &mut Definition) -> Result<(), OpenSearchError> {
-    let missing = detector
-        .features
-        .iter()
-        .filter(|feature| feature.id.is_none());
-    let ids: Vec<String> = missing.map(|_| generate()).collect::<Result<_, _>>()?;
-    let mut ids = ids.into_iter();
-    detector.name_features(|| ids.next().unwrap_or_default());
-    Ok(())
-}
-
-pub(super) fn generate() -> Result<String, OpenSearchError> {
-    let id = id::generate();
-    id.map_err(|err| Refusal::status(500, err.to_string()).into())
-}
-
-/// Stores the detector `id` that a user wrote, as a new one or in place of the one there `is`.
-fn write<'a>(
-    stored: &'a mut Stored,
-    id: &str,
-    (new, user): (Definition, Option<User>),
-    is: bool,
-) -> Result<&'a Entry, Refusal> {
-    let others = || stored.detectors.iter().filter(|(other, _)| *other != id);
-    if others().any(|(_, other)| other.detector["name"] == new.name.as_str()) {
-        let name = &new.name;
-        let reason = format!(
-            "Cannot create anomaly detector with name [{name}] as it's already used by another detector"
-        );
-        return Err(Refusal::status(409, reason));
-    }
-    let same = others().filter(|(_, other)| other.detector["detector_type"] == new.kind());
-    let most = if new.is_parted() { MOST.1 } else { MOST.0 };
-    if !is && same.count() >= most {
-        let what = if new.is_parted() {
-            "multi-entity"
-        } else {
-            "single-entity"
-        };
-        let reason = format!("Can't create more than {most} {what} anomaly detectors.");
-        return Err(Refusal::status(400, reason));
-    }
-    let now = now();
-    let old = stored.detectors.get(id).cloned();
-    let since = match old.as_ref().map(|old| (old.since, old.definition())) {
-        Some((since, Ok(old))) if !old.is_other_stream(&new) => since,
-        _ => now,
-    };
-    let entry = Entry {
-        version: old.as_ref().map_or(0, |old| old.version),
-        seq_no: 0,
-        detector: new.render(now),
-        user,
-        since,
-        job: old.as_ref().and_then(|old| old.job.clone()),
-        live: old.as_ref().and_then(|old| old.live.clone()),
-        past: old.and_then(|old| old.past),
-    };
-    Ok(stored.put(id, entry))
-}
-
-/// The answer to writing the detector `id`.
-fn written(id: &str, entry: &Entry) -> Value {
-    json!({
-        "_id": id,
-        "_version": entry.version,
-        "_seq_no": entry.seq_no,
-        "anomaly_detector": entry.detector,
-        "_primary_term": 1,
-    })
-}
-
-/// Checks that the detector `id` does nothing now.
-fn idle(id: &str, entry: &Entry) -> Result<(), Refusal> {
-    if entry.on_since().is_some() {
-        return Err(Refusal::status(400, format!("Job is running: {id}")));
-    }
-    if entry.looks_back() {
-        return Err(Refusal::status(400, "Historical is running"));
-    }
-    Ok(())
+    Ok(render::json(&Box::pin(written).await?, pretty))
 }
 
 /// Handles `GET /_plugins/_anomaly_detection/detectors/{id}`: a detector, with `job=true` its job and with `task=true`
@@ -240,7 +119,7 @@ pub async fn get(
     Query(query): Params,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &["job", "task", "version"])?;
-    let stored = store::read(&state.node).await?;
+    let stored = store::read(&state.node, Purpose::Detect).await?;
     let entry = stored.get(&id).map_err(OpenSearchError::from)?;
     let mut shown = written(&id, entry);
     if params::boolean(&query, "job")? == Some(true)
@@ -283,31 +162,6 @@ pub async fn delete(
     Query(query): Params,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &["refresh"])?;
-    let gone = id.clone();
-    let answer = store::edit(&state, move |stored| {
-        let entry = stored.get(&id)?;
-        idle(&id, entry)?;
-        let version = entry.version + 1;
-        let seq_no = stored.next;
-        stored.next += 1;
-        stored.detectors.remove(&id);
-        Ok(json!({
-            "_index": INDEX,
-            "_id": id,
-            "_version": version,
-            "result": "deleted",
-            "forced_refresh": true,
-            "_shards": {"total": 2, "successful": 1, "failed": 0},
-            "_seq_no": seq_no,
-            "_primary_term": 1,
-        }))
-    });
-    let answer = answer.await?;
-    if let Ok(access) = Access::of(&state.engine, &state.node, None) {
-        tokio::spawn(async move { access.forget(&gone).await });
-    }
+    let answer = written::delete(&state, Purpose::Detect, id).await?;
     Ok(render::json(&answer, pretty))
 }
-
-#[cfg(test)]
-mod tests;

@@ -4,13 +4,14 @@ use base64::{Engine as _, prelude::BASE64_STANDARD};
 use edgewit_core::murmur::{murmur3, seeded};
 use edgewit_forest::{Detector, Said};
 use num_traits::AsPrimitive as _;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 use crate::{
-    definition::{Definition, FEWEST_ROWS},
+    definition::{Definition, FEWEST_ROWS, Purpose},
     entity::Entity,
-    fill::Imputation,
+    fill::Filled,
+    forecast,
     row::Row,
     rule,
 };
@@ -54,32 +55,15 @@ impl Model {
     /// Takes the next row. `None` when nothing can be said of it: too much is missing.
     pub fn take(&mut self, detector: &Definition, row: &Row) -> Option<Judged> {
         self.until = row.end;
-        let width = self.last.len();
-        let missing = || vec![f64::NAN; width];
-        let values = if row.values.is_empty() {
-            missing()
-        } else {
-            row.values.clone()
-        };
-        let is_missing: Vec<bool> = values.iter().map(|value| !value.is_finite()).collect();
-        if detector.imputation.is_none() && is_missing.contains(&true) {
-            return None;
-        }
-        let instead: Vec<f64> = match &detector.imputation {
-            Some(Imputation::Previous) | None => self.last.clone(),
-            Some(fill) => fill.values(&detector.enabled()),
-        };
-        let filled = values.iter().zip(&instead);
-        let filled =
-            filled.map(|(value, instead)| if value.is_finite() { *value } else { *instead });
-        self.last = filled.collect();
-        let said = self.forest.next(row.end / 1000, &values);
+        let filled = Filled::of(detector, row, &self.last)?;
+        self.last = filled.values;
+        let said = self.forest.next(row.end / 1000, &filled.given);
         Some(Judged {
             said,
             filled: detector
                 .imputation
                 .is_some()
-                .then(|| (self.last.clone(), is_missing)),
+                .then(|| (self.last.clone(), filled.missing)),
         })
     }
 
@@ -106,8 +90,7 @@ impl Model {
     ///
     /// It cannot be written.
     pub fn write(&self) -> Result<String, String> {
-        let bytes = postcard::to_stdvec(self).map_err(|err| err.to_string())?;
-        Ok(BASE64_STANDARD.encode(bytes))
+        to_text(self)
     }
 
     /// The model that [`Model::write`] wrote.
@@ -116,17 +99,30 @@ impl Model {
     ///
     /// It is something else.
     pub fn read(text: &str) -> Result<Self, String> {
-        let bytes = BASE64_STANDARD
-            .decode(text)
-            .map_err(|err| err.to_string())?;
-        postcard::from_bytes(&bytes).map_err(|err| err.to_string())
+        from_text(text)
     }
+}
+
+pub(crate) fn to_text(model: &impl Serialize) -> Result<String, String> {
+    let bytes = postcard::to_stdvec(model).map_err(|err| err.to_string())?;
+    Ok(BASE64_STANDARD.encode(bytes))
+}
+
+pub(crate) fn from_text<T: DeserializeOwned>(text: &str) -> Result<T, String> {
+    let bytes = BASE64_STANDARD
+        .decode(text)
+        .map_err(|err| err.to_string())?;
+    postcard::from_bytes(&bytes).map_err(|err| err.to_string())
 }
 
 /// About how many bytes a model of `detector` takes in memory.
 #[must_use]
 pub fn bytes(detector: &Definition) -> usize {
-    BYTES.1 + BYTES.0 * detector.enabled().len() * detector.shingles
+    let forest = BYTES.1 + BYTES.0 * detector.enabled().len() * detector.shingles;
+    match detector.purpose {
+        Purpose::Detect => forest,
+        Purpose::Forecast => forest + forecast::bytes(detector),
+    }
 }
 
 /// The id of the model of the detector `id`, for `entity` when it has categories.

@@ -100,6 +100,7 @@ pub fn outgoing<'a>(
         crate::security_analytics::PATH,
         crate::transforms::PATH,
         crate::detectors::PATH,
+        crate::detectors::FORECAST_PATH,
         crate::vector_models::PATH,
         crate::flow::PATH,
     ]

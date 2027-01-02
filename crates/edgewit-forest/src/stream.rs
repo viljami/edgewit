@@ -20,6 +20,8 @@ pub enum Fill {
     #[default]
     Previous,
     Values(Vec<f64>),
+    /// Nothing: no value is missing, and it does not matter how much time is between two rows.
+    Nothing,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -112,6 +114,15 @@ impl Stream {
         &self.scaling
     }
 
+    pub const fn scaling_mut(&mut self) -> &mut Scaling {
+        &mut self.scaling
+    }
+
+    /// The point of the newest rows.
+    pub fn newest(&self) -> &[f32] {
+        &self.recent.scaled
+    }
+
     pub fn quality(&self) -> f64 {
         self.quality.mean()
     }
@@ -120,9 +131,9 @@ impl Stream {
         self.recent.values.len() / self.recent.times.len()
     }
 
-    /// Whether a point has more than one row.
-    fn is_series(&self) -> bool {
-        self.recent.times.len() > 1
+    /// Whether rows are made up where there is more time between two than usual.
+    fn fills_gaps(&self) -> bool {
+        self.recent.times.len() > 1 && self.fill != Fill::Nothing
     }
 
     /// The values `back` rows ago, 0 for the newest.
@@ -142,7 +153,7 @@ impl Stream {
 
     /// How many rows are missing before one at `time`.
     pub fn lost(&self, time: i64) -> usize {
-        if self.is_series() {
+        if self.fills_gaps() {
             lost(time - self.last_time(), self.gaps.step(), self.recent.count)
         } else {
             0
@@ -167,7 +178,7 @@ impl Stream {
     /// What stands in for missing values now.
     fn fill(&self) -> &[f64] {
         match &self.fill {
-            Fill::Previous => self.past(0),
+            Fill::Previous | Fill::Nothing => self.past(0),
             Fill::Values(values) => values,
         }
     }
@@ -196,7 +207,7 @@ impl Stream {
         let last = self.last_time();
         let before = self.past(0).to_vec();
         let values = self.whole(row);
-        if self.is_series() {
+        if self.fills_gaps() {
             let between = self.fill().to_vec();
             for _ in 0..self.lost(row.time) {
                 self.go_on(row.time, &between, true, forest);
@@ -210,13 +221,13 @@ impl Stream {
             forest.update(scaled, false);
         }
         self.gaps.update_whole(row.time - last);
-        let known = if self.is_series() {
+        let known = if self.fills_gaps() {
             &values
         } else {
             row.values
         };
         self.scaling.update(known, &before, &missing);
-        if missing.len() < values.len() || !self.is_series() {
+        if missing.len() < values.len() || !self.fills_gaps() {
             self.rows += 1;
         }
     }
@@ -269,7 +280,7 @@ impl Stream {
             })
             .collect();
         let fill = match &self.fill {
-            Fill::Previous => None,
+            Fill::Previous | Fill::Nothing => None,
             Fill::Values(values) => Some(values.as_slice()),
         };
         let whole = completed(&rows, width, fill);
@@ -279,14 +290,14 @@ impl Stream {
             gaps.update_whole(pair[1].0 - pair[0].0);
         }
         self.recent.times.fill(rows[0].0);
-        self.recent.made_up = if self.is_series() {
+        self.recent.made_up = if self.fills_gaps() {
             self.recent.times.len().as_()
         } else {
             0
         };
         for ((time, _), row) in rows.iter().zip(&whole) {
             let (end, before) = (self.last_time(), self.past(0).to_vec());
-            if self.is_series() && self.recent.count > 0 {
+            if self.fills_gaps() && self.recent.count > 0 {
                 let lost = lost(time - end, gaps.step(), self.recent.count);
                 let steps: f64 = count(lost) + 1.0;
                 for at in 1..=lost {
@@ -302,13 +313,13 @@ impl Stream {
             self.push(*time, row, Some(&scaling));
             self.gaps.update_whole(time - end);
             self.scaling.update(row, &before, &[]);
-            if self.is_series() {
+            if self.fills_gaps() {
                 self.learn(forest);
             } else {
                 self.quality
                     .update(1.0 - count(lost_values) / count(rows.len()));
-                let newest = self.recent.scaled.clone();
-                forest.update(&newest, false);
+                let newest = &self.recent.scaled[self.recent.scaled.len() - width..];
+                forest.update(newest, false);
             }
         }
         self.rows = START as u64;

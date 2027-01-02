@@ -7,7 +7,7 @@ use axum::{
     response::Response,
 };
 use edgewit_detector::{
-    result::ALIAS,
+    definition::Purpose,
     top::{Top, Which},
 };
 use serde_json::{Value, json};
@@ -16,6 +16,9 @@ use super::{Params, Who, access::Access, checked, parse, store, user};
 use crate::{
     error::OpenSearchError, internal, node::Node, params, render, sm_jobs::encode, state::AppState,
 };
+
+/// The start of the names of the indices with results.
+const ALIAS: &str = Purpose::Detect.results().0;
 
 /// Handles `GET /_plugins/_anomaly_detection/detectors/results/_search`: searches the results.
 ///
@@ -211,7 +214,7 @@ pub async fn top(
     let pretty = checked(&uri, &query, &["historical"])?;
     let historical = params::boolean(&query, "historical")? == Some(true);
     let body = parse(&body)?;
-    let stored = store::read(&state.node).await?;
+    let stored = store::read(&state.node, Purpose::Detect).await?;
     let entry = stored.get(&id).map_err(OpenSearchError::from)?;
     let detector = entry.definition().map_err(OpenSearchError::from)?;
     let which = if historical {
@@ -222,20 +225,13 @@ pub async fn top(
     let top = Top::parse(&body, (&id, &detector), which);
     let top = top.map_err(OpenSearchError::from)?;
     let search = top.search();
-    let own = &detector.result_index;
-    let user = if own.is_some() {
+    let user = if detector.result_index.is_some() {
         user(&state.node, caller)?
     } else {
         None
     };
     let access = Access::of(&state.engine, &state.node, user).map_err(OpenSearchError::from)?;
-    let answer = match own {
-        Some(index) => {
-            let path = format!("/{}/_search", encode(index));
-            access.ask(Method::POST, &path, Some(&search)).await
-        }
-        None => access.results(&search).await,
-    };
+    let answer = access.results_of(&detector, &search).await;
     let answer = top.buckets(&answer.map_err(OpenSearchError::from)?);
     Ok(render::json(&json!({"buckets": answer}), pretty))
 }

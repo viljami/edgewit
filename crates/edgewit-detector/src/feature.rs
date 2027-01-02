@@ -6,9 +6,6 @@ use crate::{Refusal, fields::Fields};
 
 const PART: &str = "feature_attributes";
 
-/// The most features that a detector may have, as OpenSearch's setting `max_anomaly_features` has it.
-pub const MOST: usize = 5;
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Feature {
     /// `None` for one that has none yet.
@@ -47,7 +44,7 @@ impl Feature {
         value.into_iter().flatten().map(Self::parse).collect()
     }
 
-    pub(crate) fn check(features: &[Self]) -> Result<(), Refusal> {
+    pub(crate) fn check(features: &[Self], most: usize) -> Result<(), Refusal> {
         let issue = |reason: String| Err(Refusal::issue(PART, reason));
         let is_twice = |at: usize| {
             let is_same = |other: &Self| other.name == features[at].name;
@@ -61,8 +58,8 @@ impl Feature {
                 "[{names}] appears more than once. Feature name has to be unique"
             ));
         }
-        if features.len() > MOST {
-            return issue(format!("Can't create more than {MOST} feature(s)"));
+        if features.len() > most {
+            return issue(format!("Can't create more than {most} feature(s)"));
         }
         Ok(())
     }

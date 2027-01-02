@@ -9,7 +9,8 @@ use edgewit_core::search::now;
 use edgewit_detector::{
     definition::{Definition, FEWEST_ROWS},
     entity::Entity,
-    model::{Model, model_id},
+    learner::Learner,
+    model::model_id,
     result::Of,
     row,
     search::{self, MOST_ROWS},
@@ -18,7 +19,7 @@ use edgewit_detector::{
 
 use super::{
     access::Access,
-    live::{Results, judge, rows},
+    learning::{Empty, Results, judge, rows},
     store,
 };
 use crate::indices::blocking;
@@ -58,7 +59,7 @@ impl Past<'_> {
     ///
     /// Why that could not be stored.
     pub async fn go(&self) -> Result<(), String> {
-        let counts = &self.access.node.detectors.counts;
+        let counts = &self.access.detectors().counts;
         let (state, error) = match self.work().await {
             Ok(()) => (State::Finished, None),
             Err(End::Stopped) => {
@@ -152,12 +153,19 @@ impl Past<'_> {
                 "There is not enough data to train model".into(),
             ));
         }
-        let mut model = Model::new(&self.detector, &model_id(&self.task.id, entity));
+        let mut model = Learner::new(&self.detector, &model_id(&self.task.id, entity));
         let mut saved = Instant::now();
         let mut from = start;
         while from < end {
             let to = end.min(from + MOST_ROWS * every);
-            let rows = rows(self.access, &self.detector, entity, (from, to)).await?;
+            let rows = rows(
+                self.access,
+                &self.detector,
+                entity,
+                (from, to),
+                Empty::Missing,
+            )
+            .await?;
             let (detector, id) = (self.detector.clone(), self.id.to_owned());
             let (task, entity) = (self.task.id.clone(), entity.cloned());
             let judged = blocking(move || {

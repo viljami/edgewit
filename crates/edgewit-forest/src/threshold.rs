@@ -64,14 +64,15 @@ impl Threshold {
         0.5 * all.min(changes.max(lower)) + 0.5 * changes
     }
 
-    /// The threshold for `score`, and how much of an anomaly it is, from 0 to 1.
-    pub fn grade(&self, score: f64, is_series: bool) -> (f64, f64) {
+    /// The threshold for `score`, and how much of an anomaly it is, from 0 to 1. It may be low for a stream that
+    /// `adjusts`.
+    pub fn grade(&self, score: f64, is_series: bool, adjusts: bool) -> (f64, f64) {
         let is_ready = self.scores.count() >= FEWEST;
         let (mean, known) = (self.scores.mean(), self.known());
         let (mut factor, mut least) = (FACTOR, LEAST);
         if mean < USUAL_MEAN {
             factor = (mean * FACTOR / USUAL_MEAN).max(LEAST_FACTOR);
-            if known >= 1.0 {
+            if adjusts && known >= 1.0 {
                 least = mean * LEAST / USUAL_MEAN;
             }
         }

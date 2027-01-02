@@ -39,7 +39,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
         | ["_ml", "_predict" | "_train_predict" | "_execute" | "memory" | "memory_containers" | "tools", ..]
         | ["_ml", "mcp"]
         | ["_knn", "models", _] => Kind::Local,
-        ["_anomaly_detection", rest @ ..] => detection(rest, write),
+        ["_anomaly_detection" | "_forecast", rest @ ..] => detection(rest, write),
         // Where a new monitor or detector starts is written into an index first.
         ["_alerting", "monitors" | "workflows", ..]
         | ["_security_analytics", ..]
@@ -87,13 +87,20 @@ fn asks_model_nodes(rest: &[&str]) -> bool {
     }
 }
 
-/// What a request for `/_plugins/_anomaly_detection` and the segments `rest` is.
+/// What a request for `/_plugins/_anomaly_detection` or `/_plugins/_forecast` and the segments `rest` is.
 fn detection(rest: &[&str], write: bool) -> Kind {
     match rest {
         // The manager has the models of the detectors.
-        ["stats", ..] | ["detectors", _, "_profile", ..] => Kind::Manager,
-        ["detectors", "_validate" | "results", ..]
-        | ["detectors", .., "_preview" | "_search" | "_topAnomalies"] => Kind::Local,
+        ["stats", ..] | [_, "stats", ..] | ["detectors" | "forecasters", _, "_profile", ..] => {
+            Kind::Manager
+        }
+        [
+            "detectors" | "forecasters",
+            "_validate" | "_suggest" | "results",
+            ..,
+        ]
+        | ["detectors", .., "_preview" | "_search" | "_topAnomalies"]
+        | ["forecasters", .., "_search" | "_topForecasts"] => Kind::Local,
         // The documents of a new one are searched before it is written.
         _ if write => Kind::RemoteMetadata,
         _ => Kind::Local,

@@ -4,8 +4,10 @@ use num_traits::AsPrimitive as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::definition::Purpose;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum State {
     Created,
     /// It still learns.
@@ -14,6 +16,14 @@ pub enum State {
     Failed,
     Stopped,
     Finished,
+    /// A forecaster is tried once.
+    InitTest,
+    TestComplete,
+    InitTestFailed,
+    /// A forecaster that is on has too few documents, or none just now, or its last look failed.
+    AwaitingDataToInit,
+    AwaitingDataToRestart,
+    ForecastFailure,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -39,6 +49,22 @@ pub struct Task {
 }
 
 impl Task {
+    /// A new one that tries a `forecaster` once.
+    #[must_use]
+    pub fn trial(id: String, forecaster: Value, now: i64) -> Self {
+        Self {
+            state: State::InitTest,
+            kind: kind("RUN_ONCE", &forecaster),
+            ..Self::new(id, forecaster, None, now)
+        }
+    }
+
+    /// Whether it is of a detector or of a forecaster.
+    #[must_use]
+    pub fn purpose(&self) -> Purpose {
+        Purpose::of(&self.detector)
+    }
+
     /// A new one, for the documents of `range` or for those that come in.
     #[must_use]
     pub fn new(id: String, detector: Value, range: Option<(i64, i64)>, now: i64) -> Self {
@@ -47,13 +73,9 @@ impl Task {
         } else {
             "REALTIME"
         };
-        let what = match detector["detector_type"].as_str() {
-            Some("MULTI_ENTITY") => "HC_DETECTOR",
-            _ => "SINGLE_ENTITY",
-        };
         Self {
             id,
-            kind: format!("{when}_{what}"),
+            kind: kind(when, &detector),
             state: State::Created,
             progress: 0.0,
             init: 0.0,
@@ -71,7 +93,14 @@ impl Task {
     /// Whether it goes on.
     #[must_use]
     pub const fn is_on(&self) -> bool {
-        matches!(self.state, State::Created | State::Init | State::Running)
+        !matches!(
+            self.state,
+            State::Failed
+                | State::Stopped
+                | State::Finished
+                | State::TestComplete
+                | State::InitTestFailed
+        )
     }
 
     /// Ends it as `state`, because of `error` when it failed.
@@ -79,7 +108,10 @@ impl Task {
         self.state = state;
         self.error = error;
         self.updated = now;
-        self.ended = Some(now);
+        // As in OpenSearch, a trial does not say when it ended.
+        if !self.kind.starts_with("RUN_ONCE") {
+            self.ended = Some(now);
+        }
         if state == State::Finished {
             self.progress = 1.0;
             self.init = 1.0;
@@ -93,14 +125,18 @@ impl Task {
             "task_id": self.id,
             "last_update_time": self.updated,
             "state": self.state,
-            "task_progress": self.progress,
-            "init_progress": self.init,
             "execution_start_time": self.started,
             "is_latest": true,
             "task_type": self.kind,
-            "detector_id": id,
-            "detector": self.detector,
         });
+        let purpose = self.purpose();
+        shown[purpose.noun()] = self.detector.clone();
+        shown[format!("{}_id", purpose.noun())] = json!(id);
+        // A trial does not say how far it is.
+        if purpose == Purpose::Detect || self.kind.starts_with("REALTIME") {
+            shown["task_progress"] = json!(self.progress);
+            shown["init_progress"] = json!(self.init);
+        }
         let mut put = |name: &str, value: Option<Value>| {
             if let Some(value) = value {
                 shown[name] = value;
@@ -118,6 +154,17 @@ impl Task {
         put("detection_date_range", range);
         shown
     }
+}
+
+/// The type of a task that looks at documents `when`, for `detector`.
+fn kind(when: &str, detector: &Value) -> String {
+    let what = match Purpose::of(detector) {
+        Purpose::Detect if detector["detector_type"] == "MULTI_ENTITY" => "HC_DETECTOR",
+        Purpose::Detect => "SINGLE_ENTITY",
+        Purpose::Forecast if detector["category_field"][0].is_string() => "FORECAST_HC_FORECASTER",
+        Purpose::Forecast => "FORECAST_SINGLE_STREAM",
+    };
+    format!("{when}_{what}")
 }
 
 /// How much is done of all entities, when `at` are done and `done` of `whole` of the next one.

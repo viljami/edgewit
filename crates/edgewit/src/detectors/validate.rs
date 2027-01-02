@@ -9,18 +9,19 @@ use axum::{
 use edgewit_core::search::now;
 use edgewit_detector::{
     Refusal,
-    definition::{Definition, FEWEST_ROWS},
+    advise::{Of, minutes_up},
+    definition::{Definition, Purpose},
     period::Period,
-    row, search,
 };
 use serde_json::{Value, json};
 
 use super::{
     Params, Who,
     access::Access,
-    api::with_ids,
+    advise,
     check::{self, NO_INDEX},
-    checked, parse, user,
+    checked, parse, store, user,
+    written::{fits, with_ids},
 };
 use crate::{error::OpenSearchError, render, state::AppState};
 
@@ -65,15 +66,29 @@ pub async fn validate_part(
     body: Bytes,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    if types
-        .split(',')
-        .any(|kind| !matches!(kind, "detector" | "model"))
-    {
-        return Err(
-            OpenSearchError::illegal_argument("The given validation type doesn't exist").into(),
-        );
+    let answer = answer(&state, Purpose::Detect, caller, (&types, &body)).await?;
+    Ok(render::json(&answer, pretty))
+}
+
+/// What `_validate/{types}` answers about the detector or the forecaster in `body`.
+pub(crate) async fn answer(
+    state: &AppState,
+    purpose: Purpose,
+    caller: Who,
+    (types, body): (&str, &[u8]),
+) -> Result<Value, OpenSearchError> {
+    let body = parse(body)?;
+    let noun = purpose.noun();
+    let has = |kind: &str| types.split(',').any(|given| given == kind);
+    if !has(noun) && !has("model") {
+        let reason = "The given validation type doesn't exist";
+        return Err(Refusal {
+            status: 500,
+            kind: "illegal_state_exception",
+            ..Refusal::bad(reason)
+        }
+        .into());
     }
-    let body = parse(&body)?;
     let user = user(&state.node, caller)?;
     let issue = |refusal: Refusal| {
         let part = refusal
@@ -83,89 +98,103 @@ pub async fn validate_part(
             NO_INDEX => "index does not exist".to_owned(),
             _ => refusal.reason,
         };
-        Ok::<_, OpenSearchError>(render::json(
-            &json!({"detector": {part: {"message": message}}}),
-            pretty,
-        ))
+        Ok(json!({(noun): {(part): {"message": message}}}))
     };
-    let mut detector = match Definition::parse(&body) {
+    let mut detector = match Definition::of(purpose, &body) {
         Ok(detector) => detector,
-        Err(refusal) => return Ok(issue(refusal)?),
+        Err(refusal) => return issue(refusal),
     };
+    if purpose == Purpose::Forecast && body[purpose.interval()].is_null() {
+        let reason = "Forecast interval should be set";
+        return issue(Refusal::issue(purpose.interval(), reason));
+    }
     with_ids(&mut detector)?;
     check::authorized(&state.node, user.as_ref(), &detector)?;
     if let Err(refusal) = check::check(&state.engine, &detector) {
-        return Ok(issue(refusal)?);
+        return issue(refusal);
     }
-    let access = Access::of(&state.engine, &state.node, user).map_err(OpenSearchError::from)?;
-    let empty = check::empty_features(&access, &detector).await?;
-    if !empty.is_empty() {
-        const EMPTY: &str = "Feature has an invalid query returning empty aggregated data";
-        let subs: serde_json::Map<String, Value> = empty
-            .iter()
-            .map(|name| (name.clone(), json!(EMPTY)))
-            .collect();
-        let message = format!("{EMPTY}: {}", empty.join(", "));
-        let shown = json!({"message": message, "sub_issues": subs});
-        return Ok(render::json(
-            &json!({"detector": {"feature_attributes": shown}}),
-            pretty,
-        ));
-    }
-    let answer = if types.contains("model") {
-        model(&access, &detector).await?
-    } else {
-        json!({})
+    let access = Access::to(purpose, (&state.engine, &state.node), user)?;
+    let fits = {
+        let stored = store::read(&state.node, purpose).await?;
+        fits(&stored, "", &detector, false)
     };
-    Ok(render::json(&answer, pretty))
+    if let Err(refusal) = fits {
+        return issue(refusal);
+    }
+    if purpose == Purpose::Detect {
+        let empty = check::empty_features(&access, &detector).await?;
+        if !empty.is_empty() {
+            return Ok(json!({(noun): {"feature_attributes": nothing(&empty)}}));
+        }
+    } else if let Err(refusal) = check::of_forecaster(&access, &detector).await? {
+        return issue(refusal);
+    }
+    if has("model") {
+        model(&access, &detector).await
+    } else {
+        Ok(json!({}))
+    }
+}
+
+/// What is wrong with the features `empty`, which find nothing.
+fn nothing(empty: &[String]) -> Value {
+    const EMPTY: &str = "Feature has an invalid query returning empty aggregated data";
+    let subs = empty.iter().map(|name| (name.clone(), json!(EMPTY)));
+    let subs: serde_json::Map<String, Value> = subs.collect();
+    json!({"message": format!("{EMPTY}: {}", empty.join(", ")), "sub_issues": subs})
 }
 
 /// What the documents are short of for the models of `detector`.
 async fn model(access: &Access, detector: &Definition) -> Result<Value, OpenSearchError> {
-    let issue = |part: &str, message: String| Ok(json!({"model": {part: {"message": message}}}));
-    let answer = access
-        .search(detector, &search::times(detector, None))
-        .await;
-    let Some((_, newest)) = search::found_times(&answer.map_err(OpenSearchError::from)?) else {
-        return issue(
-            "filter_query",
-            "There is no data that the filter query finds".into(),
-        );
+    let issue = |part: &str, message: &str| json!({"model": {(part): {"message": message}}});
+    let Some(newest) = advise::newest(access, detector, false).await? else {
+        let message = "There isn't enough historical data found with current timefield selected.";
+        return Ok(issue("time_field", message));
     };
-    let now = now();
-    let late = now - newest - detector.delay.millis();
-    if late > detector.interval.millis() {
-        let minutes = (now - newest).div_euclid(60_000) + 1;
+    let ago = now() - newest.time;
+    let late = (ago > detector.delay.millis()).then(|| {
+        let wait = Period::minutes(minutes_up(ago));
+        let minutes = wait.interval;
         let message = format!(
             "Latest seen data point is at least {minutes} minutes ago. Consider changing window delay to at least \
              {minutes} minutes."
         );
-        return Ok(json!({"model": {"window_delay": {
-            "message": message, "suggested_value": Period::minutes(minutes).render()
+        json!({"model": {"window_delay": {"message": message, "suggested_value": wait.render()}}})
+    });
+    if let Some(minutes) = advise::interval(access, detector, &newest).await? {
+        let interval = Period::minutes(minutes);
+        if detector.interval.millis() >= interval.millis() {
+            return Ok(late.unwrap_or_else(|| json!({})));
+        }
+        let message = format!(
+            "The selected interval might collect sparse data. Consider changing interval length to: {interval}"
+        );
+        return Ok(json!({"model": {(detector.purpose.interval()): {
+            "message": message, "suggested_value": interval.render()
         }}}));
     }
-    let every = detector.interval.millis();
-    let end = newest - newest.rem_euclid(every);
-    let wanted = detector.history.max(FEWEST_ROWS);
-    let start = end - i64::try_from(wanted).unwrap_or_default() * every;
-    let mut found = 0;
-    let mut at = start;
-    while at < end {
-        let to = end.min(at + search::MOST_ROWS * every);
-        let answer = access
-            .search(detector, &search::rows(detector, None, (at, to)))
-            .await;
-        let answer = answer.map_err(OpenSearchError::from)?;
-        let rows = row::rows(detector, &answer, (at, to));
-        found += rows.iter().filter(|row| !row.values.is_empty()).count();
-        at = to;
+    let sparse = [
+        (Of::All, "indices", SPARSE),
+        (
+            Of::Filtered(None),
+            "filter_query",
+            "Data is too sparse after data filter is applied. Consider changing the data filter",
+        ),
+        (
+            Of::Filtered(newest.entity.as_ref()),
+            "category_field",
+            "Data is most likely too sparse with the given category fields. Consider revising category field/s or \
+             ingesting more data.",
+        ),
+    ];
+    let times = (detector.interval.millis(), newest.time);
+    for (of, part, message) in sparse {
+        if !advise::is_enough(access, detector, of, times).await? {
+            return Ok(issue(part, message));
+        }
     }
-    if found < FEWEST_ROWS {
-        let message = format!(
-            "The data is too sparse with this interval: {found} of the last {wanted} intervals have documents, and \
-             {FEWEST_ROWS} are needed. Consider a longer interval."
-        );
-        return issue("detection_interval", message);
-    }
-    Ok(json!({}))
+    Ok(late.unwrap_or_else(|| issue("indices", SPARSE)))
 }
+
+const SPARSE: &str = "Source index data is potentially too sparse for model training. Consider changing interval \
+                      length or ingesting more data";

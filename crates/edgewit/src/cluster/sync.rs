@@ -29,6 +29,7 @@ use edgewit_cluster::{
     },
 };
 use edgewit_core::engine::Engine;
+use edgewit_detector::definition::Purpose;
 
 use super::Cluster;
 use crate::node::Node;
@@ -57,7 +58,8 @@ pub const FILES: &[&str] = &[
     crate::ml::store::FILE,
     crate::flow::store::FILE,
     crate::transforms::store::FILE,
-    crate::detectors::store::FILE,
+    crate::detectors::store::file(Purpose::Detect),
+    crate::detectors::store::file(Purpose::Forecast),
     crate::relevance::schedules::FILE,
     crate::weighted::FILE,
     crate::decommission::FILE,

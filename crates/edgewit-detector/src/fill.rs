@@ -3,9 +3,44 @@
 use edgewit_forest::Fill;
 use serde_json::{Value, json};
 
-use crate::{Refusal, feature::Feature, fields::Fields};
+use crate::{Refusal, definition::Definition, feature::Feature, fields::Fields, row::Row};
 
 const PART: &str = "imputation_option";
+
+/// The values of a row, and what stands in for those that are missing.
+pub(crate) struct Filled {
+    /// `NaN` where there is none.
+    pub given: Vec<f64>,
+    pub values: Vec<f64>,
+    pub missing: Vec<bool>,
+}
+
+impl Filled {
+    /// Those of `row`, where `last` are the values before it. `None` when nothing stands in for what is missing.
+    pub fn of(detector: &Definition, row: &Row, last: &[f64]) -> Option<Self> {
+        let given = if row.values.is_empty() {
+            vec![f64::NAN; last.len()]
+        } else {
+            row.values.clone()
+        };
+        let missing: Vec<bool> = given.iter().map(|value| !value.is_finite()).collect();
+        if detector.imputation.is_none() && missing.contains(&true) {
+            return None;
+        }
+        let instead = match &detector.imputation {
+            Some(Imputation::Previous) | None => last.to_vec(),
+            Some(fill) => fill.values(&detector.enabled()),
+        };
+        let values = given.iter().zip(&instead);
+        let values =
+            values.map(|(value, instead)| if value.is_finite() { *value } else { *instead });
+        Some(Self {
+            values: values.collect(),
+            given,
+            missing,
+        })
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Imputation {

@@ -5,8 +5,8 @@ use std::{fmt::Write as _, sync::Arc, time::Duration};
 use axum::{Router, http::Method};
 use edgewit_core::{date_render, engine::Engine, search::now};
 use edgewit_detector::{
-    definition::Definition,
-    result::{self, ALIAS, HISTORY},
+    definition::{Definition, Purpose},
+    forecast, result,
 };
 use edgewit_security::user::User;
 use serde_json::{Value, json};
@@ -16,6 +16,8 @@ use crate::{
     node::Node,
     sm_jobs::encode,
 };
+
+use super::Detectors;
 
 /// How long to wait before a request that failed for a while is sent again.
 const WAITS: [Duration; 3] = [
@@ -33,11 +35,9 @@ const KEPT: i64 = 30;
 /// How many bytes of documents one `_bulk` has at most, about.
 const BULK: usize = 4 * 1024 * 1024;
 
-/// The index of what the detectors know.
-pub(super) const MODELS: &str = ".opendistro-anomaly-checkpoints";
-
 #[derive(Clone)]
-pub(super) struct Access {
+pub(crate) struct Access {
+    pub purpose: Purpose,
     pub engine: Arc<Engine>,
     pub node: Arc<Node>,
     api: Router,
@@ -52,12 +52,31 @@ impl Access {
     ///
     /// The node starts or stops just now.
     pub fn of(engine: &Arc<Engine>, node: &Arc<Node>, user: Option<User>) -> Result<Self, Failed> {
+        Self::to(Purpose::Detect, (engine, node), user)
+    }
+
+    /// For a detector or a forecaster of `user`.
+    ///
+    /// # Errors
+    ///
+    /// The node starts or stops just now.
+    pub fn to(
+        purpose: Purpose,
+        (engine, node): (&Arc<Engine>, &Arc<Node>),
+        user: Option<User>,
+    ) -> Result<Self, Failed> {
         Ok(Self {
+            purpose,
             engine: Arc::clone(engine),
             node: Arc::clone(node),
             api: node.api.get()?,
             user,
         })
+    }
+
+    /// What the node keeps for those of this purpose.
+    pub fn detectors(&self) -> &Arc<Detectors> {
+        Detectors::of(&self.node, self.purpose)
     }
 
     /// Searches the documents that `detector` watches, as its user.
@@ -90,7 +109,12 @@ impl Access {
         path: &str,
         body: Option<&Value>,
     ) -> Result<Value, Failed> {
-        let (api, extensions) = as_user(&self.node, &self.api, self.user.as_ref(), "detector")?;
+        let (api, extensions) = as_user(
+            &self.node,
+            &self.api,
+            self.user.as_ref(),
+            self.purpose.noun(),
+        )?;
         send_with(api, method, path, body, extensions).await
     }
 
@@ -106,8 +130,20 @@ impl Access {
 
     /// Searches the results in the indices that all detectors share.
     pub async fn results(&self, body: &Value) -> Result<Value, Failed> {
-        let path = format!("/{ALIAS}*/_search?expand_wildcards=open,hidden");
+        let path = format!(
+            "/{}*/_search?expand_wildcards=open,hidden",
+            self.purpose.results().0
+        );
         self.own(Method::POST, &path, Some(body)).await
+    }
+
+    /// Searches the results of `detector`, as the user when they are in an index of its own.
+    pub async fn results_of(&self, detector: &Definition, body: &Value) -> Result<Value, Failed> {
+        let Some(index) = &detector.result_index else {
+            return self.results(body).await;
+        };
+        let path = format!("/{}/_search", encode(index));
+        self.ask(Method::POST, &path, Some(body)).await
     }
 
     /// Writes the `results` of `detector` with their ids.
@@ -169,9 +205,10 @@ impl Access {
     /// that are too old are deleted then.
     async fn results_index(&self, detector: &Definition) -> Result<String, Failed> {
         let own = detector.result_index.as_deref();
+        let (shared, history) = self.purpose.results();
         let (alias, start) = match own {
             Some(alias) => (alias, format!("{alias}-history-")),
-            None => (ALIAS, HISTORY.to_owned()),
+            None => (shared, history.to_owned()),
         };
         let now = now();
         let days = |name: &str, usual: i64| detector.days(name).unwrap_or(usual) * DAY;
@@ -194,11 +231,15 @@ impl Access {
         }
         let day = date_render::render("yyyy.MM.dd", now);
         let name = format!("{start}{day}-{}", indices.len() + 1);
+        let (is_hidden, mappings) = match self.purpose {
+            Purpose::Detect => (true, result::mappings()),
+            Purpose::Forecast => (false, forecast::mappings()),
+        };
         let body = json!({
             "settings": {
-                "index.hidden": true, "number_of_shards": 1, "number_of_replicas": replicas(self.api.clone()).await
+                "index.hidden": is_hidden, "number_of_shards": 1, "number_of_replicas": replicas(self.api.clone()).await
             },
-            "mappings": result::mappings(),
+            "mappings": mappings,
             "aliases": {alias: {}},
         });
         self.create(own.is_some(), &name, &body).await?;
@@ -234,17 +275,18 @@ impl Access {
         if models.is_empty() {
             return Ok(());
         }
-        if self.engine.catalog().get(MODELS).is_none() {
+        let index = self.purpose.models();
+        if self.engine.catalog().get(index).is_none() {
             let body = json!({
                 "settings": {
                     "index.hidden": true, "number_of_shards": 1, "number_of_replicas": replicas(self.api.clone()).await
                 },
                 "mappings": {"dynamic": false, "properties": {"detector_id": {"type": "keyword"}}},
             });
-            self.create(false, MODELS, &body).await?;
+            self.create(false, index, &body).await?;
         }
         for (id, model) in models {
-            let action = json!({"index": {"_index": MODELS, "_id": id}});
+            let action = json!({"index": {"_index": index, "_id": id}});
             self.bulk(false, format!("{action}\n{model}\n")).await?;
         }
         Ok(())
@@ -252,10 +294,11 @@ impl Access {
 
     /// What [`Access::keep`] kept under `id`.
     pub async fn kept(&self, id: &str) -> Result<Option<Value>, Failed> {
-        if self.engine.catalog().get(MODELS).is_none() {
+        let index = self.purpose.models();
+        if self.engine.catalog().get(index).is_none() {
             return Ok(None);
         }
-        let path = format!("/{MODELS}/_doc/{}", encode(id));
+        let path = format!("/{index}/_doc/{}", encode(id));
         let mut waits = Waits::default();
         loop {
             let found = self.own(Method::GET, &path, None).await;
@@ -272,10 +315,11 @@ impl Access {
 
     /// Forgets the models of the detector `id`.
     pub async fn forget(&self, id: &str) {
-        if self.engine.catalog().get(MODELS).is_none() {
+        let index = self.purpose.models();
+        if self.engine.catalog().get(index).is_none() {
             return;
         }
-        let path = format!("/{MODELS}/_delete_by_query?conflicts=proceed&refresh=true");
+        let path = format!("/{index}/_delete_by_query?conflicts=proceed&refresh=true");
         let body = json!({"query": {"term": {"detector_id": id}}});
         if let Err(failed) = self.own(Method::POST, &path, Some(&body)).await {
             tracing::warn!(

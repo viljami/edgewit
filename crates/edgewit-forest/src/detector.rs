@@ -4,6 +4,8 @@ use num_traits::AsPrimitive;
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    caster::Ranges,
+    deviation::Deviation,
     forest::{Forest, Plan},
     judge::{Asked, Cause, Ignored, Judge, Verdict},
     numbers::count,
@@ -95,6 +97,17 @@ pub struct Anomaly {
 impl Detector {
     #[must_use]
     pub fn new(settings: Settings) -> Self {
+        let Settings { rows, fewest, .. } = settings;
+        let ready_after = if rows > 1 {
+            rows.max(fewest) + 1 - rows
+        } else {
+            fewest
+        };
+        Self::ready_after(settings, ready_after)
+    }
+
+    /// One that says something after `ready_after` rows.
+    pub(crate) fn ready_after(settings: Settings, ready_after: usize) -> Self {
         let Settings {
             width,
             rows,
@@ -107,11 +120,6 @@ impl Detector {
             fewest,
             rate,
         } = settings;
-        let ready_after = if rows > 1 {
-            rows.max(fewest) + 1 - rows
-        } else {
-            fewest
-        };
         let ready_after = u64::try_from(ready_after).unwrap_or(u64::MAX);
         let forest = Forest::new(&Plan {
             size: width * rows,
@@ -150,6 +158,11 @@ impl Detector {
 
     /// Judges the `values` at `time`, which are `NaN` where one is missing, and learns them.
     pub fn next(&mut self, time: i64, values: &[f64]) -> Said {
+        self.learn(time, values, true)
+    }
+
+    /// The same. What goes on for long is only usual then if it `adjusts`.
+    pub(crate) fn learn(&mut self, time: i64, values: &[f64], adjusts: bool) -> Said {
         self.forest.wake();
         let row = Row { time, values };
         let mut said = Said {
@@ -173,6 +186,7 @@ impl Detector {
             scales: &scaling.scales(),
             shifts: &shifts,
             noise: &scaling.noise(),
+            adjusts,
         };
         let Verdict {
             score,
@@ -194,6 +208,32 @@ impl Detector {
             );
         }
         said
+    }
+
+    /// The next `rows`, or `None` as long as too little is known.
+    pub(crate) fn foresee(&self, rows: usize) -> Option<Ranges> {
+        if !self.forest.is_ready() {
+            return None;
+        }
+        let scaling = self.stream.scaling();
+        let (newest, next) = (self.stream.newest(), self.stream.count());
+        let point = self.judge.without_anomaly(newest, &scaling.scales(), next);
+        let mut ranges = self.forest.next(point, rows);
+        scaling.place(&mut ranges);
+        Some(ranges)
+    }
+
+    /// How much the numbers vary.
+    pub(crate) fn spreads(&self) -> Vec<f64> {
+        self.stream.scaling().spreads()
+    }
+
+    pub(crate) fn drifts(&self) -> Vec<Deviation> {
+        self.stream.scaling().drifts()
+    }
+
+    pub(crate) fn set_drifts(&mut self, drifts: &[Deviation]) {
+        self.stream.scaling_mut().set_drifts(drifts);
     }
 
     fn anomaly(&self, row: Row, point: &[f32], grade: f64, cause: &Cause) -> Anomaly {

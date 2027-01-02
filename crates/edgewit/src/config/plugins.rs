@@ -14,6 +14,7 @@ const BUILT_IN: &[&str] = &[
     "_anomaly_detection",
     "_asynchronous_search",
     "_flow_framework",
+    "_forecast",
     "_ism",
     "_knn",
     "_ltr",
