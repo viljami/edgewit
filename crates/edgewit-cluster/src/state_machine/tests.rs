@@ -34,3 +34,18 @@ fn reopening_loads_the_last_stored_state() {
     assert_eq!(*machine.current(), state);
     assert_eq!(machine.current().version, 7);
 }
+
+#[tokio::test]
+async fn a_state_that_comes_as_a_whole_is_counted() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut machine = StateMachine::open(dir.path()).unwrap();
+    assert_eq!(machine.came(), (0, 0));
+    let snapshot = machine.build_snapshot().await.unwrap();
+
+    machine
+        .install_snapshot(&snapshot.meta, snapshot.snapshot)
+        .await
+        .unwrap();
+
+    assert_eq!(machine.came(), (1, 0));
+}

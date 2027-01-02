@@ -57,6 +57,7 @@ fn values_are_kept_as_text_and_null_removes() {
 #[case::above_maximum(json!({"persistent": {"plugins.ml_commons.memory.retention_job_interval_hours": 169}}), "persistent", "Failed to parse value [169] for setting [plugins.ml_commons.memory.retention_job_interval_hours] must be <= 168")]
 #[case::not_a_number(json!({"persistent": {"search.max_buckets": "many"}}), "persistent", "Failed to parse value [many] for setting [search.max_buckets]")]
 #[case::not_a_fraction(json!({"persistent": {"cluster.routing.weighted.default_weight": "x"}}), "persistent", "Failed to parse value [x] for setting [cluster.routing.weighted.default_weight]")]
+#[case::a_negative_duration(json!({"persistent": {"task_cancellation.duration_millis": -5}}), "persistent", "Failed to parse value [-5] for setting [task_cancellation.duration_millis] must be >= 0")]
 #[case::a_fraction_below_minimum(json!({"persistent": {"cluster.routing.weighted.default_weight": 0.9}}), "persistent", "Failed to parse value [0.9] for setting [cluster.routing.weighted.default_weight] must be >= 1.0")]
 #[case::not_an_option(json!({"persistent": {"cluster.routing.allocation.enable": "some"}}), "persistent", "Illegal allocation.enable value [SOME]")]
 #[case::not_a_rebalance_option(json!({"persistent": {"cluster.routing.rebalance.enable": "x"}}), "persistent", "Illegal rebalance.enable value [X]")]

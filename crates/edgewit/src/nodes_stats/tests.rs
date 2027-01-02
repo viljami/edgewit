@@ -1,6 +1,6 @@
 use rstest::rstest;
 
-use super::{selected_index_metrics, selected_metrics};
+use super::{Level, selected_index_metrics, selected_metrics};
 
 const PATH: &str = "/_nodes/stats/x";
 
@@ -82,4 +82,26 @@ fn index_metrics_are_those_edgewit_reports_of_the_named() {
 fn index_metric_errors_are_opensearchs(#[case] list: &str, #[case] expected: &str) {
     let error = selected_index_metrics(PATH, Some(list)).unwrap_err();
     assert_refused(&error, expected);
+}
+
+#[rstest]
+#[case::none(None, Some(Level::Node))]
+#[case::node(Some("node"), Some(Level::Node))]
+#[case::indices(Some("indices"), Some(Level::Indices))]
+#[case::shards(Some("shards"), Some(Level::Shards))]
+#[case::of_index_stats(Some("cluster"), None)]
+fn a_level_is_one_of_three(#[case] given: Option<&str>, #[case] expected: Option<Level>) {
+    let query: Vec<_> = given
+        .map(|level| ("level".to_owned(), level.to_owned()))
+        .into_iter()
+        .collect();
+
+    match (Level::of(&query), expected) {
+        (Ok(level), Some(expected)) => assert_eq!(level, expected),
+        (Err(error), None) => assert_eq!(
+            error.reason,
+            "level parameter must be one of [indices] or [node] or [shards] but was [cluster]"
+        ),
+        (level, _) => panic!("{level:?}"),
+    }
 }

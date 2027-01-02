@@ -137,7 +137,7 @@ async fn a_connection_past_max_connections_waits_until_one_closes() {
     let connections = super::Connections {
         max_concurrent_streams: 100,
         max_connections: 1,
-        counted: true,
+        counted: super::Counted::Nodes,
     };
     tokio::spawn(super::serve_limited(
         listener,
@@ -153,6 +153,7 @@ async fn a_connection_past_max_connections_waits_until_one_closes() {
         status_line(&mut first, wait).await.as_deref(),
         Some("HTTP/1.1 200 OK")
     );
+    assert!(super::open_to_nodes() >= 1);
     let mut second = TcpStream::connect(addr).await.unwrap();
     assert_eq!(status_line(&mut second, wait).await, None);
 
