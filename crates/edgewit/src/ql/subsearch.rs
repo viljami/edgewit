@@ -7,8 +7,8 @@ use std::{future::Future, pin::Pin};
 use edgewit_core::{
     mapping::FieldType,
     ppl::{
-        command::{Command, Rest},
-        illegal,
+        command::{Command, Own, Rest},
+        illegal, metrics,
         parser::Query,
         subsearch::Ask,
         table::{
@@ -34,7 +34,7 @@ impl Runner<'_> {
         let Some(last) = query.commands.iter().rposition(Command::asks) else {
             return Ok(Vec::new());
         };
-        let mut shape = self.start(query)?;
+        let mut shape = self.start(query).await?;
         for at in 0..=last {
             let command = self.settled(query.commands[at].clone(), &shape, kept);
             let command = command.await?;
@@ -43,7 +43,7 @@ impl Runner<'_> {
             if is_open {
                 return Ok(query.commands.split_off(at));
             }
-            match self.shape(shape, &query.commands[at]) {
+            match self.shape(shape, &query.commands[at]).await {
                 Ok(next) => shape = next,
                 // The command says what is wrong when it runs.
                 Err(_) => return Ok(query.commands.split_off(at)),
@@ -98,7 +98,7 @@ impl Runner<'_> {
         around: &Table,
         kept: &mut Kept,
     ) -> Result<Query, SqlError> {
-        let mut shape = self.start(&query)?;
+        let mut shape = self.start(&query).await?;
         let commands = std::mem::take(&mut query.commands);
         let mut commands = commands.into_iter();
         for command in commands.by_ref() {
@@ -111,7 +111,7 @@ impl Runner<'_> {
             } else {
                 own
             };
-            let next = self.shape(shape.within(around), &own);
+            let next = self.shape(shape.within(around), &own).await;
             query.commands.extend(own.own_first());
             match next {
                 Ok(next) => shape = next.alone(),
@@ -124,67 +124,83 @@ impl Runner<'_> {
     }
 
     /// The table that `query` starts with, without rows.
-    fn start(&self, query: &Query) -> Result<Table, SqlError> {
+    async fn start(&self, query: &Query) -> Result<Table, SqlError> {
         if query.index.is_empty() {
             return Ok(Table::empty());
         }
-        let table = Table::of_sources(&merged(&self.indices(&query.index)?), &[]);
+        let table = match self.metric(&query.index)? {
+            Some(metric) => self.unmeasured(&metric).await?,
+            None => Table::of_sources(&merged(&self.indices(&query.index)?), &[]),
+        };
         let names = [Some(&query.index), query.alias.as_ref()];
         let names = names.into_iter().flatten();
         Ok(names.fold(table, |table, name| table.called(name)))
     }
 
     /// The table after `query`, without rows, whose commands read the fields of `around`.
-    fn shaped(&self, query: &Query, around: Option<&Table>) -> Result<Table, SqlError> {
-        let mut table = self.start(query)?;
-        for command in &query.commands {
-            table = match around {
-                Some(around) => self.shape(table.within(around), command)?.alone(),
-                None => self.shape(table, command)?,
-            };
-        }
-        Ok(table.finished())
+    fn shaped<'a>(&'a self, query: &'a Query, around: Option<&'a Table>) -> Coming<'a, Table> {
+        Box::pin(async move {
+            let mut table = self.start(query).await?;
+            for command in &query.commands {
+                table = match around {
+                    Some(around) => self.shape(table.within(around), command).await?.alone(),
+                    None => self.shape(table, command).await?,
+                };
+            }
+            Ok(table.finished())
+        })
     }
 
     /// `table`, which has no rows, after `command`.
-    fn shape(&self, table: Table, command: &Command) -> Result<Table, SqlError> {
-        if let Command::Describe(_) = command {
-            return Ok(Table::of_groups(catalog::field_columns(), Vec::new()));
-        }
-        if let Command::Rest(_) = command {
-            return Ok(Table::of_groups(vec![Rest::column()], Vec::new()));
-        }
-        let mut found = Vec::new();
-        for search in command.searches() {
-            found.push(self.shaped(search, None)?);
-        }
-        if let Command::AppendPipe(inner) = command {
-            let mut after = table.clone();
-            for command in inner {
-                after = self.shape(after, command)?;
+    fn shape<'a>(&'a self, table: Table, command: &'a Command) -> Coming<'a, Table> {
+        Box::pin(async move {
+            if let Command::Describe(_) = command {
+                return Ok(Table::of_groups(catalog::field_columns(), Vec::new()));
             }
-            found.push(after);
-        }
-        let searches = command.asked();
-        if searches.is_empty() {
-            return table.step(command.clone(), found);
-        }
-        let mut answers: Vec<Answers> = Vec::new();
-        for search in &searches {
-            let kind = match &search.ask {
-                Ask::Value => {
-                    let columns = self.shaped(&search.query, Some(&table))?.columns;
-                    search.check(&columns)?;
-                    columns.into_iter().next().map(|column| column.kind)
+            if let Command::Rest(_) = command {
+                return Ok(Table::of_groups(vec![Rest::column()], Vec::new()));
+            }
+            if let Command::Sources = command {
+                return Ok(metrics::sources(&[]));
+            }
+            if let Command::Outside(outside) = command {
+                return Ok(match outside.asked()? {
+                    Own::Range(_) => metrics::ranges(Vec::new()),
+                    Own::Exemplars { .. } => metrics::exemplars(Vec::new()),
+                });
+            }
+            let mut found = Vec::new();
+            for search in command.searches() {
+                found.push(self.shaped(search, None).await?);
+            }
+            if let Command::AppendPipe(inner) = command {
+                let mut after = table.clone();
+                for command in inner {
+                    after = self.shape(after, command).await?;
                 }
-                Ask::Exists | Ask::In(_) => None,
-            };
-            answers.push((
-                kind.unwrap_or_else(|| FieldType::Boolean.into()),
-                Vec::new(),
-            ));
-        }
-        table.told(command.clone().numbered(&searches), found, answers)
+                found.push(after);
+            }
+            let searches = command.asked();
+            if searches.is_empty() {
+                return table.step(command.clone(), found);
+            }
+            let mut answers: Vec<Answers> = Vec::new();
+            for search in &searches {
+                let kind = match &search.ask {
+                    Ask::Value => {
+                        let columns = self.shaped(&search.query, Some(&table)).await?.columns;
+                        search.check(&columns)?;
+                        columns.into_iter().next().map(|column| column.kind)
+                    }
+                    Ask::Exists | Ask::In(_) => None,
+                };
+                answers.push((
+                    kind.unwrap_or_else(|| FieldType::Boolean.into()),
+                    Vec::new(),
+                ));
+            }
+            table.told(command.clone().numbered(&searches), found, answers)
+        })
     }
 
     /// `table` after `command`, whose searches in brackets are answered for each row.

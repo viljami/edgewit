@@ -13,6 +13,7 @@ const BUILT_IN: &[&str] = &[
     "_alerting",
     "_anomaly_detection",
     "_asynchronous_search",
+    "_directquery",
     "_flow_framework",
     "_forecast",
     "_ism",

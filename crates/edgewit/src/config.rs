@@ -2,6 +2,7 @@
 
 pub mod audit;
 pub mod cluster;
+pub mod datasources;
 mod env;
 pub mod forward;
 pub mod ml;
@@ -68,6 +69,7 @@ const KEYS: &[&str] = &[
     "path.analysis",
     "path.repo",
     "ingest.geoip.database_path",
+    "datasources.ca_file",
     "ml.ca_file",
     "ml.host_deny_list",
     "ml.model_memory_mb",
@@ -174,6 +176,8 @@ pub struct Config {
     pub plugins: plugins::Plugins,
     #[serde(default)]
     pub forward: forward::Forward,
+    #[serde(default)]
+    pub datasources: datasources::Datasources,
     #[serde(default)]
     pub ml: ml::Ml,
     #[serde(default)]

@@ -14,21 +14,27 @@ mod asked;
 mod found;
 mod learn;
 pub mod named;
+mod outside;
 mod rest;
 
 pub use asked::AROUND;
 pub use found::{Graph, Patterns, Start};
 pub use learn::{Action, Learn};
+pub use outside::{Outside, Own};
 pub use rest::Rest;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    /// `makeresults` and `show datasources`: rows that are in no index.
+    /// `makeresults`: rows that are in no index.
     Make(Box<Made>),
     /// `describe a`: the fields of an index.
     Describe(String),
     /// `rest '/_cluster/health'`: the health of the cluster, as a text.
     Rest(Rest),
+    /// `show datasources`: what else there is to read than indices.
+    Sources,
+    /// `source = prom.query_range('up', 1, 2, '14s')`: what a data source is asked in its own language.
+    Outside(Outside),
     Where(Expr),
     /// `fields [+] a, b*` keeps the fields, `fields - a, b*` drops them; also `table`.
     Fields {

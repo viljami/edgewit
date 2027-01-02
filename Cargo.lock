@@ -912,6 +912,7 @@ dependencies = [
  "edgewit-cluster",
  "edgewit-core",
  "edgewit-crypto",
+ "edgewit-datasource",
  "edgewit-detector",
  "edgewit-encoder",
  "edgewit-find",
@@ -1050,6 +1051,7 @@ dependencies = [
  "crc32fast",
  "earcut",
  "edgewit-bitmap",
+ "edgewit-datasource",
  "edgewit-expression",
  "edgewit-hunspell",
  "edgewit-learn",
@@ -1097,6 +1099,16 @@ dependencies = [
  "ring",
  "rustls",
  "rustls-webpki",
+]
+
+[[package]]
+name = "edgewit-datasource"
+version = "0.0.0"
+dependencies = [
+ "rstest",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
 ]
 
 [[package]]

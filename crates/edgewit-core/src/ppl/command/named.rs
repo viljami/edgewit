@@ -154,6 +154,8 @@ impl Command {
             Self::Make(_)
             | Self::Describe(_)
             | Self::Rest(_)
+            | Self::Sources
+            | Self::Outside(_)
             | Self::Timewrap(_)
             | Self::Reverse
             | Self::Head { .. }

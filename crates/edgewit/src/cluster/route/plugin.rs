@@ -55,7 +55,7 @@ pub(super) fn classify_plugin(method: &Method, segments: &[&str], write: bool) -
             ..,
         ]
         | ["_notifications", "configs", ..]
-        | ["_query", "settings"]
+        | ["_query", "settings" | "_datasources", ..]
             if write =>
         {
             Kind::Metadata

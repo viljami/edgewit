@@ -116,7 +116,7 @@ pub async fn ppl(
     body: Bytes,
 ) -> Result<Response, Response> {
     let reader = Reader::new(caller.as_deref());
-    PPL.count(of_ppl(&state, &reader, (&uri, &query), &body))
+    PPL.count(Box::pin(of_ppl(&state, &reader, (&uri, &query), &body)).await)
 }
 
 /// The parameters of PPL's `_explain`; those that shape rows change nothing here, as in OpenSearch.
@@ -128,7 +128,7 @@ const PARAMS: &[&str] = &[
     "include_metadata",
 ];
 
-fn of_ppl(
+async fn of_ppl(
     state: &AppState,
     reader: &Reader,
     (uri, query): (&Uri, &[(String, String)]),
@@ -150,17 +150,17 @@ fn of_ppl(
         return Err(refused(&ppl::unsupported("The format [yaml]")));
     }
     let (written, text) = ppl::parser::explained(&text).unwrap_or((String::new(), &text));
-    of_query(state, reader, &[format, named("mode"), written], text)
+    of_query(state, reader, &[format, named("mode"), written], text).await
 }
 
 /// The operators that answer the PPL query `text`, shown in the standard form alone.
-pub(crate) fn of_query(
+pub(crate) async fn of_query(
     state: &AppState,
     reader: &Reader,
     modes: &[String],
     text: &str,
 ) -> Result<Response, Response> {
-    let steps = || {
+    let steps = async {
         check(&state.node, PPL_ENABLED)?;
         for mode in modes {
             if ["simple", "extended", "cost"].contains(&mode.as_str()) {
@@ -173,12 +173,15 @@ pub(crate) fn of_query(
             return Err(ppl::unsupported(what));
         }
         let runner = runner(state, reader, ppl::engine);
+        if let Some(metric) = runner.metric(&parsed.index)? {
+            return runner.explained(parsed, &metric).await;
+        }
         let mappings = merged(&runner.indices(&parsed.index)?);
         let planned = plan::plan(&plan::unqualified(parsed, &mappings))?;
         plan::check(&planned.select, &mappings)?;
         ppl::explain::steps(&planned, &mappings)
     };
-    answer(steps())
+    answer(steps.await)
 }
 
 fn runner<'a>(

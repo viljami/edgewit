@@ -16,6 +16,7 @@ mod learn;
 mod lists;
 mod made;
 mod names;
+mod outside;
 mod patterns;
 mod reduce;
 mod rest;
@@ -162,14 +163,7 @@ impl Parser {
         let made = if is_whole { self.made()? } else { None };
         if let Some(start) = made.map_or_else(|| self.start(), |made| Ok(Some(made)))? {
             self.index = String::new();
-            let mut commands = vec![start];
-            if self.take_symbol("|") {
-                commands.extend(self.pipeline()?);
-            }
-            return Ok(Query {
-                commands,
-                ..Query::of_index(String::new())
-            });
+            return self.after(start);
         }
         if has_pipe {
             return Err(self.unexpected());
@@ -182,6 +176,12 @@ impl Parser {
         }
         self.at += 1;
         self.symbol("=")?;
+        if terms.is_empty()
+            && let Some(outside) = self.outside()?
+        {
+            self.index = String::new();
+            return self.after(outside);
+        }
         self.index = self.list(Self::name)?.join(",");
         let index = self.index.clone();
         let alias = if self.take_keyword("as") {
@@ -201,6 +201,18 @@ impl Parser {
             terms,
             filter: None,
             commands,
+        })
+    }
+
+    /// The query that starts with the rows of `start`.
+    fn after(&mut self, start: Command) -> Result<Query, SqlError> {
+        let mut commands = vec![start];
+        if self.take_symbol("|") {
+            commands.extend(self.pipeline()?);
+        }
+        Ok(Query {
+            commands,
+            ..Query::of_index(String::new())
         })
     }
 

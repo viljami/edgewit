@@ -1,0 +1,18 @@
+[package]
+name = "edgewit-datasource"
+description = "Data outside Edgewit, as the data sources of OpenSearch's SQL plugin: what a Prometheus server is asked and what its answers say, without calling it (library)."
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# The YAML in which rulers answer. Already in the tree through edgewit-security.
+serde-saphyr = "3.1.0"
+serde_json = "1.0.157"
+

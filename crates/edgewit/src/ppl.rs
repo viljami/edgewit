@@ -71,7 +71,7 @@ async fn run(
     let (text_query, fetch) = statement(body).ok_or_else(payload)?;
     check(&state.node, PPL_ENABLED).map_err(|error| refused(&error))?;
     if let Some((mode, explained)) = parser::explained(&text_query) {
-        return explain::of_query(state, &reader, &[mode], explained);
+        return explain::of_query(state, &reader, &[mode], explained).await;
     }
     let parsed = parser::parse(&text_query).map_err(|error| refused(&error))?;
     let runner = Runner {
