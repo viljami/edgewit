@@ -121,13 +121,17 @@ async fn answer(
         // As in OpenSearch, the routing of an alias does not count here.
         let name = engine.catalog().single_index(&index)?;
         let (meta, shard) = engine.read_index_routed(&name, &id, routing.as_deref())?;
-        let (_, filters) = restrictions::targets(&engine, &reader, &index)?;
-        let explained = match hybrid {
-            Some(hybrid) => search::explain::hybrid(&meta, &shard, &hybrid, &filters, &id)?,
-            None => search::explain::explain(&meta, &shard, &parsed, &filters, &id)?,
-        };
+        // The query of a role is not for its users to read.
+        let (_, filters) = restrictions::targets_to_show(&engine, &reader, &index)?;
         let target = (meta, shard);
-        let explained = match explained {
+        let seen = reader.seen(target.clone())?;
+        let (meta, shard) = &seen;
+        let explained = match hybrid {
+            Some(hybrid) => search::explain::hybrid(meta, shard, &hybrid, &filters, &id)?,
+            None => search::explain::explain(meta, shard, &parsed, &filters, &id)?,
+        };
+        let is_hidden = Reader::hides(&seen, &id)?;
+        let explained = match explained.filter(|_| !is_hidden) {
             Some((matched, explanation)) => {
                 let mut answer = json!({"matched": matched, "explanation": explanation});
                 if let Some(shown) = shown {

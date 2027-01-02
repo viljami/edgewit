@@ -22,7 +22,7 @@ use edgewit_core::{
     catalog::IndexMeta,
     engine::Engine,
     error::IndexError,
-    restrict,
+    restrict::{self, mask},
     search::{
         self,
         partial::{self, ShardPartial},
@@ -205,12 +205,13 @@ pub async fn answer(
     if is_named_last {
         parsed.names = Names::Plain;
     }
-    let waiting = super::deferred::Waiting::of(aggs, gathered.metas.values().next());
+    let waiting = super::deferred::Waiting::of(aggs, &gathered.metas);
+    let masks = mask::of(gathered.metas.values());
     let mut body = reduce(gathered, parsed).await?;
     super::collapse::expand(
         (cluster, engine, reader),
         (index, raw),
-        (collapse, &left),
+        (collapse, &masks, &left),
         &mut body,
     )
     .await?;

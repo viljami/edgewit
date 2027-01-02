@@ -24,6 +24,7 @@ use crate::{
     error::IndexError,
     mapping::Mappings,
     painless::{Definition, For, Made, run_counted, run_with},
+    restrict::Masked,
     scripts::Shelf,
     shard::Shard,
     stop,
@@ -60,6 +61,10 @@ struct OnShard {
     shown: Option<Vec<DocAddress>>,
     /// The fields that it may read.
     mappings: Mappings,
+    /// Those of them that it sees masked.
+    masks: Option<Masked>,
+    /// The fields whose words it may look up, when some are masked.
+    searched: Option<Mappings>,
     /// The `nested` field whose objects are the documents of `searcher`; empty when they are documents.
     scope: String,
     searcher: Searcher,
@@ -86,18 +91,15 @@ impl Scripted {
         context: For,
     ) -> Result<Self, IndexError> {
         let meta = ctx.names.meta;
-        // The query of a role reads every field.
-        if meta.masked_fields.is_some() && ctx.mappings.restricted.is_some() {
-            return Err(IndexError::security(format!(
-                "a script is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [{}]",
-                meta.name
-            )));
-        }
+        // The query of a role reads every field as it is.
+        let masks = ctx.mappings.restricted.is_some();
+        let masks = masks.then(|| meta.masked_fields.clone()).flatten();
+        let mappings = ctx.mappings.shown();
         let definition = found(definition, &meta.scripts)?;
         let script = match definition.made(context)? {
             Made::Painless(script) => Script::Painless(script),
             Made::Expression(read) => {
-                let formula = Formula::new(read, (&definition, context), ctx.mappings)?;
+                let formula = Formula::new(read, (&definition, context), mappings)?;
                 Script::Formula(formula)
             }
         };
@@ -107,7 +109,9 @@ impl Scripted {
             definition,
             context,
             meta: meta.clone(),
-            mappings: ctx.mappings.clone(),
+            searched: masks.is_some().then(|| ctx.mappings.searched().clone()),
+            mappings: mappings.clone(),
+            masks,
             scope: ctx
                 .nesting
                 .scope()
@@ -255,13 +259,18 @@ pub fn found(definition: &Definition, scripts: &Shelf) -> Result<Definition, Ind
 }
 
 impl OnShard {
+    /// The fields whose words the script may look up: a word that is found in a masked field would tell its value.
+    fn searched(&self) -> &Mappings {
+        self.searched.as_ref().unwrap_or(&self.mappings)
+    }
+
     /// For what a script asks of the index as a query does.
     fn context(&self) -> Context<'_> {
         let of = (&self.searcher, self.schema);
         let place = Place::of(&self.meta);
         Context {
             shard: self.shard,
-            ..place.context(&self.mappings, of, self.now)
+            ..place.context(self.searched(), of, self.now)
         }
     }
 }

@@ -267,6 +267,7 @@ impl Collector<'_> {
             Query::MatchAll { .. }
             | Query::InBitmap(_)
             | Query::AllFields(_)
+            | Query::Showing(_)
             | Query::MatchNone
             | Query::Exists { .. }
             | Query::Ids { .. }

@@ -115,3 +115,68 @@ async fn documents_are_copied_updated_and_deleted_only_as_the_roles_leave_them()
         assert_eq!(hit["_version"], 1, "{hit}");
     }
 }
+
+/// Every node groups by the masks, and what it is asked about a group's hits names the mask, not the value (ADR 0521).
+#[tokio::test(flavor = "multi_thread")]
+async fn groups_and_scripts_read_masks_on_every_node() {
+    let (mut cluster, coordinator) = secured_people().await;
+    cluster.auth = Some(login("kirk"));
+    let hits = json!({"hits": {"top_hits": {"size": 5}}});
+    let search = json!({
+        "sort": ["note"],
+        "collapse": {"field": "note", "inner_hits": {"name": "all"}},
+        "script_fields": {"read": {"script": "doc['note'].value"}},
+        "aggs": {"notes": {"terms": {"field": "note", "order": {"_key": "asc"}}, "aggs": hits}},
+    });
+
+    let found = post(&cluster, coordinator, "/people/_search", &search).await;
+
+    let shown = found["hits"]["hits"].as_array().expect("hits");
+    let buckets = found["aggregations"]["notes"]["buckets"]
+        .as_array()
+        .expect("buckets");
+    assert_eq!((shown.len(), buckets.len()), (3, 3), "{found}");
+    for (hit, bucket) in shown.iter().zip(buckets) {
+        let mask = &hit["sort"][0];
+        assert_eq!(&hit["fields"]["note"][0], mask, "{found}");
+        assert_eq!(&hit["fields"]["read"][0], mask, "{found}");
+        assert_eq!(&bucket["key"], mask, "{found}");
+        let own = ids(&json!([hit]));
+        assert_eq!(ids(&hit["inner_hits"]["all"]["hits"]["hits"]), own);
+        assert_eq!(ids(&bucket["hits"]["hits"]["hits"]), own);
+    }
+    assert!(!found.to_string().contains("note-"), "{found}");
+}
+
+/// A document that the roles hide is not there, whichever node is asked about it (ADR 0521).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hidden_document_is_neither_explained_nor_taken_apart() {
+    let (mut cluster, _) = secured_people().await;
+    cluster.auth = Some(login("kirk"));
+    let every = json!({"query": {"match_all": {}}});
+    for node in 0..cluster.nodes.len() {
+        let explained = post(&cluster, node, "/people/_explain/1", &every).await;
+        let hidden = status(&cluster, node, Method::POST, "/people/_explain/2", &every).await;
+        let words = cluster
+            .get(node, "/people/_termvectors/1?fields=owner,ssn,note")
+            .await;
+        let none = cluster
+            .get(node, "/people/_termvectors/2?fields=owner")
+            .await;
+
+        assert_eq!(
+            (&explained["matched"], hidden),
+            (&json!(true), 404),
+            "{explained}"
+        );
+        assert_eq!(
+            (&words["found"], &none["found"]),
+            (&json!(true), &json!(false)),
+            "{words}"
+        );
+        let words = words["term_vectors"].as_object().expect("fields");
+        assert_eq!(words["owner"]["terms"]["kirk"]["term_freq"], 1);
+        assert!(!words.contains_key("ssn"), "{words:?}");
+        assert!(!format!("{words:?}").contains("note-"), "{words:?}");
+    }
+}

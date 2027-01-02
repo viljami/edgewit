@@ -20,6 +20,7 @@ use crate::{
         describe::{boosted, describe},
         explain::told,
         query::Query,
+        showing::Showing,
         uncreated,
     },
 };
@@ -132,6 +133,7 @@ fn of(query: &Query) -> Option<&str> {
         Query::Term { field, .. }
         | Query::Terms { field, .. }
         | Query::Exists { field, .. }
+        | Query::Showing(Showing { field, .. })
         | Query::Geo { field, .. } => field,
         Query::Range(query) => &query.field,
         Query::Shape(query) => &query.field,

@@ -109,7 +109,10 @@ pub fn on_shard(
 ) -> Result<Vec<Vec<Completed>>, IndexError> {
     let (meta, shard) = &targets[target];
     let searcher: Searcher = shard.searcher();
-    let ctx = Context::of((meta, shard), &searcher, 0);
+    let ctx = Context {
+        mappings: &meta.mappings,
+        ..Context::of((meta, shard), &searcher, 0)
+    };
     let options = suggestions.iter().map(|suggestion| {
         let Suggester::Completion(completion) = &suggestion.suggester else {
             return Ok(Vec::new());
@@ -166,6 +169,10 @@ impl Completion {
         }
         let keep = shape.size().min(shape.per_shard()?);
         let seeks = self.seeks(field, text)?;
+        let masks = ctx.names.meta.masked_fields.as_ref();
+        if masks.is_some_and(|masks| masks.0.masks(path)) {
+            return Ok((Vec::new(), seeks));
+        }
         let scan = scan::Scan::of(ctx, &ctx.mappings.target(path), &seeks);
         let mut best = Best::new(keep, self.skip_duplicates);
         loop {

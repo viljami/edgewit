@@ -4,6 +4,7 @@
 use std::{io, sync::Arc};
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::{StatusCode, Uri},
@@ -15,7 +16,7 @@ use edgewit_core::{
     error::IndexError,
     if_version::IfVersion,
     json_tree::Node,
-    search,
+    restrict, search,
     shard::Shard,
     store::StoredDoc,
     term_vectors::{self, ONLY_ASKED, Request, request::several},
@@ -29,6 +30,10 @@ use crate::{
     error::OpenSearchError,
     indices::blocking,
     params, render,
+    security::{
+        Caller,
+        restrictions::{self, Reader},
+    },
 };
 
 const PARAMS: &[&str] = &[
@@ -78,12 +83,14 @@ const PARAMS_OF_SEVERAL: &[&str] = &[
 )]
 pub async fn get(
     State(engine): State<Arc<Engine>>,
+    caller: Option<Extension<Caller>>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    of_document(engine, (index, id), &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    of_document((engine, reader), (index, id), &uri, &query, &body).await
 }
 
 /// Handles `POST /{index}/_termvectors/{id}`, the same as `GET`.
@@ -99,12 +106,14 @@ pub async fn get(
 )]
 pub async fn post(
     State(engine): State<Arc<Engine>>,
+    caller: Option<Extension<Caller>>,
     Path((index, id)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Params>,
     body: Bytes,
 ) -> Result<Response, Response> {
-    of_document(engine, (index, id), &uri, &query, &body).await
+    let reader = Reader::new(caller.as_deref());
+    of_document((engine, reader), (index, id), &uri, &query, &body).await
 }
 
 /// Handles `GET /{index}/_termvectors`: the words of the document that the body names or has.
@@ -224,7 +233,7 @@ pub async fn post_several_in(
 }
 
 async fn of_document(
-    engine: Arc<Engine>,
+    (engine, reader): (Arc<Engine>, Reader),
     (index, id): (String, String),
     uri: &Uri,
     query: &Params,
@@ -250,21 +259,30 @@ async fn of_document(
     }
     let expected = version(&request)?;
     let answer = blocking(move || {
-        let (meta, shard) = engine.read_index_routed(&index, &id, request.routing.as_deref())?;
+        let target = engine.read_index_routed(&index, &id, request.routing.as_deref())?;
+        let target = reader.seen(target)?;
+        let (meta, shard) = &target;
         let asked = &request.asked;
+        if asked.counts.of_words && meta.role().is_some() {
+            // Of all documents, they tell which words the hidden ones have.
+            let refused = restrictions::of_hidden("[term_statistics]", meta);
+            return Err(IndexError::security(refused));
+        }
         if let Some(document) = &asked.document {
             let source = Value::Object(document.clone()).to_string();
-            let words = term_vectors::of((&meta, &shard), asked, (ONLY_ASKED, &source))?;
+            let words = term_vectors::of((meta, shard), asked, (ONLY_ASKED, &source))?;
             return Ok(
                 json!({"_index": meta.name, "_version": 0, "found": true, "term_vectors": words}),
             );
         }
-        let Some(document) = find(&shard, &id, is_realtime)? else {
+        let document = find(shard, &id, is_realtime)?;
+        let is_hidden = Reader::hides(&target, &id)?;
+        let Some(document) = document.filter(|_| !is_hidden) else {
             return Ok(json!({"_index": meta.name, "_id": id, "_version": 0, "found": false}));
         };
-        expected.check(&meta, &id, document.version)?;
-        let source = seen(&meta, document.source)?;
-        let words = term_vectors::of((&meta, &shard), asked, (&id, &source))?;
+        expected.check(meta, &id, document.version)?;
+        let source = seen(meta, document.source)?;
+        let words = term_vectors::of((meta, shard), asked, (&id, &source))?;
         Ok(json!({
             "_index": meta.name, "_id": id, "_version": document.version, "found": true, "term_vectors": words,
         }))
@@ -412,12 +430,18 @@ fn version(request: &Request) -> Result<IfVersion, OpenSearchError> {
     Ok(expected)
 }
 
-/// The text of `source`, a document of `meta`, with only the fields that requests see and those that are stored.
+/// The text of `source`, a document of `meta`, with only the fields that requests see and those that are stored, as its reader
+/// sees them.
 fn seen(meta: &IndexMeta, source: String) -> Result<String, IndexError> {
+    let of_reader = |source: String| {
+        let seen = restrict::source(meta, source.as_bytes());
+        String::from_utf8_lossy(&seen).into_owned()
+    };
     let shown = &meta.mappings.source;
     if shown.is_whole() {
-        return Ok(source);
+        return Ok(of_reader(source));
     }
     let document = serde_json::from_str(&source).map_err(io::Error::other)?;
-    Ok(Value::Object(shown.with_stored(document, &meta.mappings)).to_string())
+    let source = Value::Object(shown.with_stored(document, &meta.mappings));
+    Ok(of_reader(source.to_string()))
 }

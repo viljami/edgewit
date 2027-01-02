@@ -19,6 +19,7 @@ use crate::{
         query_string,
         rewrite::Method,
         script_score::Runs,
+        showing::Showing,
         term_pattern::TermPattern,
     },
     stop::Pace,
@@ -32,6 +33,7 @@ pub fn told(ctx: &Context<'_>, nested: &Nested) -> Option<Query> {
     let (Query::Term { field, .. }
     | Query::Terms { field, .. }
     | Query::Exists { field, .. }
+    | Query::Showing(Showing { field, .. })
     | Query::Geo { field, .. }
     | Query::Range(Range { field, .. })
     | Query::TermPattern(TermPattern { field, .. })) = query
@@ -196,6 +198,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         | Query::Range(_)
         | Query::InBitmap(_)
         | Query::Exists { .. }
+        | Query::Showing(_)
         | Query::Ids { .. }
         | Query::Geo { .. }
         | Query::Shape(_)
@@ -281,6 +284,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::Term { field, .. }
         | Query::Terms { field, .. }
         | Query::Exists { field, .. }
+        | Query::Showing(Showing { field, .. })
         | Query::Geo { field, .. } => vec![field],
         Query::TermsSet(query) => query.fields(),
         Query::Range(range) => vec![&range.field],

@@ -76,6 +76,7 @@ pub fn untimed(query: &Query, ctx: &Context<'_>) -> Result<Compiled, IndexError>
         Query::InBitmap(query) => super::in_bitmap::compile(ctx, query)?,
         Query::TermsSet(query) => super::covering::compile(ctx, query)?,
         Query::Range(range) => self::range(ctx, range)?,
+        Query::Showing(query) => query.on(ctx)?,
         Query::Exists { field, boost } => exists::query(ctx, field, *boost)?,
         Query::Ids { values, boost } => {
             let terms = values
@@ -171,7 +172,7 @@ fn check_boosts(ctx: &Context<'_>, fields: &[(String, f32)]) -> Result<(), Index
     }
 }
 
-fn constant(query: Compiled, score: f32) -> Compiled {
+pub(super) fn constant(query: Compiled, score: f32) -> Compiled {
     Box::new(ConstScoreQuery::new(query, score))
 }
 

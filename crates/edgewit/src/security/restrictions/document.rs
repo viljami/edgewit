@@ -88,6 +88,29 @@ impl Reader {
             ignored,
         }))
     }
+
+    /// `target` with the fields that the user may read, as the user sees them.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Reader::restriction`].
+    pub(crate) fn seen(&self, (meta, shard): Target) -> Result<Target, IndexError> {
+        let restrictions = self.restrictions([&meta])?;
+        Ok((restrict::restrict_meta(meta, &restrictions), shard))
+    }
+
+    /// Whether the user's roles hide document `id` of `target`, which [`Self::seen`] gave, as the last refresh left it.
+    ///
+    /// # Errors
+    ///
+    /// Those of the search that checks their query.
+    pub(crate) fn hides(target: &Target, id: &str) -> Result<bool, IndexError> {
+        let Some(query) = target.0.role() else {
+            return Ok(false);
+        };
+        let found = Matches::of(target, &only(id, query), &Filters::new(), 1)?.first()?;
+        Ok(found.is_none())
+    }
 }
 
 /// Document `id`, if `query` matches it.

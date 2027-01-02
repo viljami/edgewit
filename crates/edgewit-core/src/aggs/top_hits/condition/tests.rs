@@ -10,6 +10,6 @@ use crate::aggs::tests::agg;
 fn a_missing_shape_is_in_its_cells(#[case] key: &str, #[case] is_in: bool) {
     let grid = json!({"field": "g", "precision": 1, "missing": "LINESTRING (1 1, 60 60)"});
     let agg = agg("geotile_grid", &grid).unwrap();
-    let found = condition_dsl(&agg, &json!({"key": key, "doc_count": 2}), None).unwrap();
+    let found = condition_dsl(&agg, &json!({"key": key, "doc_count": 2}), None, &[]).unwrap();
     assert_eq!(found.get("bool").is_some(), is_in, "{found}");
 }

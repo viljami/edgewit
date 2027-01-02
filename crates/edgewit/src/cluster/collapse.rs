@@ -7,7 +7,8 @@ use std::sync::Arc;
 use axum::response::Response;
 use edgewit_core::{
     engine::Engine,
-    search::{collapse::Collapse, request},
+    restrict::Masked,
+    search::{collapse::Collapse, request, showing},
 };
 use serde_json::{Map, Value, json};
 
@@ -17,7 +18,8 @@ use super::{
 };
 use crate::{error::OpenSearchError, preference::Preference, security::restrictions::Reader};
 
-/// Fills each hit of `body` with its group's `inner_hits`, when `raw` collapses with some.
+/// Fills each hit of `body` with its group's `inner_hits`, when `raw` collapses with some, for a user who sees fields through
+/// `masks`.
 ///
 /// # Errors
 ///
@@ -25,7 +27,7 @@ use crate::{error::OpenSearchError, preference::Preference, security::restrictio
 pub async fn expand(
     (cluster, engine, reader): (&Arc<Cluster>, &Arc<Engine>, &Reader),
     (index, raw): (&str, &[u8]),
-    (collapse, left): (Option<Collapse>, &Left),
+    (collapse, masks, left): (Option<Collapse>, &[Masked], &Left),
     body: &mut Value,
 ) -> Result<(), Response> {
     let Some(collapse) = collapse.filter(|collapse| !collapse.inner_hits.is_empty()) else {
@@ -52,7 +54,7 @@ pub async fn expand(
         let value = hit["fields"][field][0].clone();
         let mut inner = Map::new();
         for (name, options) in &options {
-            let group = left.limit(group(options, &query, field, &value));
+            let group = left.limit(group(options, &query, (field, &value), masks));
             let node = request::body(&group).map_err(OpenSearchError::from)?;
             let parsed =
                 request::search(node.as_ref(), None, None).map_err(OpenSearchError::from)?;
@@ -105,12 +107,17 @@ fn inner_hits(given: &Value, field: &str) -> Vec<(String, Map<String, Value>)> {
 }
 
 /// The search body of the group of `value`, or of the documents without one for `null`: the request's query, filtered to the group, with `options`.
-fn group(options: &Map<String, Value>, query: &Value, field: &str, value: &Value) -> Vec<u8> {
+fn group(
+    options: &Map<String, Value>,
+    query: &Value,
+    (field, value): (&str, &Value),
+    masks: &[Masked],
+) -> Vec<u8> {
     let mut body = options.clone();
     let group = if value.is_null() {
         json!({"bool": {"must_not": [{"exists": {"field": field}}]}})
     } else {
-        json!({"term": {field: value}})
+        showing::dsl(masks, field, value)
     };
     body.insert(
         "query".to_owned(),

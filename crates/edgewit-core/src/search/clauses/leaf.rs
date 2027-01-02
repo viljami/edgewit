@@ -1,7 +1,7 @@
 //! The clauses of the queries that hold no other.
 
 use super::{
-    super::{compile::text, intervals, query::Query},
+    super::{compile::text, intervals, query::Query, showing::Showing},
     Counter,
 };
 use crate::{
@@ -21,7 +21,9 @@ impl Counter<'_> {
             Query::Range(range) => self.values(&range.field),
             Query::InBitmap(query) => self.values(&query.field).min(1),
             Query::Shape(query) => self.values(&query.field),
-            Query::Exists { field, .. } => self.values(field).min(1),
+            Query::Exists { field, .. } | Query::Showing(Showing { field, .. }) => {
+                self.values(field).min(1)
+            }
             Query::TermPattern(query) => self.values(&query.field).min(1),
             Query::PhrasePrefix(query) => {
                 let words = self.tokens(

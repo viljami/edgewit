@@ -95,9 +95,9 @@ impl Live {
                 Ok(Value::Long(count.as_()))
             }
             ("sumTotalTermFreq", [field]) => {
-                let on = &*self.segment.of.0;
-                let path = on.mappings.target(&show(field)).into_owned();
-                let total = stats_of(&on.context(), &path).sum_total_term_freq;
+                let total = self.with_words(&show(field)).map_or(0, |path| {
+                    stats_of(&self.segment.of.0.context(), &path).sum_total_term_freq
+                });
                 Ok(Value::Long(total.cast_signed()))
             }
             ("randomScore", [seed]) => {
@@ -112,22 +112,24 @@ impl Live {
         }
     }
 
+    /// The path of the field `name`, if it has words that the script may look up.
+    fn with_words(&self, name: &str) -> Option<String> {
+        let mappings = self.segment.of.0.searched();
+        let field = fields::lookup(mappings, name)?;
+        matches!(field, FieldType::Text(_) | FieldType::Keyword)
+            .then(|| mappings.target(name).into_owned())
+    }
+
     fn word(
         &self,
         field: &Value,
         word: &Value,
         count: impl Fn(&Word, &Self) -> tantivy::Result<f32>,
     ) -> Result<f32, Fault> {
-        let on = &*self.segment.of.0;
-        let (name, word) = (show(field), show(word));
-        if !matches!(
-            fields::lookup(&on.mappings, &name),
-            Some(FieldType::Text(_) | FieldType::Keyword)
-        ) {
+        let Some(path) = self.with_words(&show(field)) else {
             return Ok(0.0);
-        }
-        let path = on.mappings.target(&name).into_owned();
-        let word = Word::new(&on.context(), &path, &word);
+        };
+        let word = Word::new(&self.segment.of.0.context(), &path, &show(word));
         count(&word, self).map_err(|error| fault_of(IndexError::from(io::Error::other(error))))
     }
 

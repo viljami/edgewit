@@ -13,7 +13,8 @@ use crate::{
     geo::{self, bounds::Bounds, shape},
     ip, json_tree,
     mapping::DEFAULT_DATE_FORMAT,
-    search::{self, query::Query},
+    restrict::Masked,
+    search::{self, query::Query, showing},
 };
 
 /// The query that selects the documents of the bucket at `place`, from what made it or from its rendered key.
@@ -22,6 +23,7 @@ pub(super) fn condition(
     place: usize,
     bucket: &Value,
     length: Option<&str>,
+    masks: &[Masked],
 ) -> Option<Query> {
     match &agg.kind {
         AggKind::Filter(query) => return Some((**query).clone()),
@@ -29,7 +31,7 @@ pub(super) fn condition(
         AggKind::Adjacency(matrix) => return Some(matrix.query(bucket.get("key")?.as_str()?)),
         _ => {}
     }
-    query(&condition_dsl(agg, bucket, length)?)
+    query(&condition_dsl(agg, bucket, length, masks)?)
 }
 
 /// The query that `dsl` says.
@@ -40,15 +42,21 @@ pub(super) fn query(dsl: &Value) -> Option<Query> {
 
 /// The query, as query DSL, that selects the documents of `bucket`, from its rendered key: a `term` for a `terms` bucket,
 /// a `range` for a histogram or range bucket, no value for a `missing`. The bucket of the `missing` value has the
-/// documents without one too. `length` is how long each bucket of an `auto_date_histogram` is ([`length`]).
+/// documents without one too. `length` is how long each bucket of an `auto_date_histogram` is ([`length`]), and `masks` show the user
+/// the key of a keyword.
 #[must_use]
-pub fn condition_dsl(agg: &Agg, bucket: &Value, length: Option<&str>) -> Option<Value> {
+pub fn condition_dsl(
+    agg: &Agg,
+    bucket: &Value,
+    length: Option<&str>,
+    masks: &[Masked],
+) -> Option<Value> {
     let field = agg.source.field.as_deref()?;
     if bucket.get("doc_count") == Some(&json!(0)) {
         // Values that `hard_bounds` left out may lie in it.
         return Some(json!({"match_none": {}}));
     }
-    let found = with_value(agg, field, bucket, length)?;
+    let found = with_value(agg, field, (bucket, length), masks)?;
     let missing = agg.source.missing.as_ref();
     Some(
         if missing.is_some_and(|missing| holds(agg, bucket, length, missing)) {
@@ -71,7 +79,12 @@ fn without(field: &str) -> Value {
 }
 
 /// The documents with a value of `field` in `bucket`.
-fn with_value(agg: &Agg, field: &str, bucket: &Value, length: Option<&str>) -> Option<Value> {
+fn with_value(
+    agg: &Agg,
+    field: &str,
+    (bucket, length): (&Value, Option<&str>),
+    masks: &[Masked],
+) -> Option<Value> {
     if matches!(agg.kind, AggKind::Missing) {
         return Some(if agg.source.missing.is_some() {
             json!({"match_none": {}})
@@ -102,7 +115,7 @@ fn with_value(agg: &Agg, field: &str, bucket: &Value, length: Option<&str>) -> O
                 }
                 (_, key) => key.clone(),
             };
-            json!({"term": {field: {"value": value}}})
+            showing::dsl(masks, field, &value)
         }
         AggKind::Histogram { interval, .. } => {
             let start = key?.as_f64()?;
