@@ -370,11 +370,11 @@
 
 | PPL: `json_append` to an object | adds a field `meaningless_key` | leaves the object as it is (26.0.0) |
 
-| PPL: [a metric](../../guides/prometheus-in-ppl/) with `!=`, `or`, `like` or a condition on `@value` | a 500 | asks the rows that came; a 400 before a `stats` (vNEXT) |
+| PPL: [a metric](../../guides/prometheus-in-ppl/) with `!=`, `or`, `like` or a condition on `@value` | a 500 | asks the rows that came; a 400 before a `stats` (39.0.0) |
 
-| [PromQL through `_directquery`](../../guides/prometheus-in-ppl/#ask-in-promql) that Prometheus refuses | a 200 without results | a 200 with the reason in `error` (vNEXT) |
+| [PromQL through `_directquery`](../../guides/prometheus-in-ppl/#ask-in-promql) that Prometheus refuses | a 200 without results | a 200 with the reason in `error` (39.0.0) |
 
-| Data sources | `prometheus`, `s3glue` and `security_lake`; need a master key in `opensearch.yml` | `prometheus`, without a master key (vNEXT) |
+| Data sources | `prometheus`, `s3glue` and `security_lake`; need a master key in `opensearch.yml` | `prometheus`, without a master key (39.0.0) |
 
 | Workload groups | need a plugin that the default distribution lacks; `memory` is a share of the Java heap; `total_completions` counts one for each shard; a body without a name or limits is a 500 | [built in](../../guides/sharing-a-node/); a share of the node's memory; one for each node's part of a search; a 400 (25.8.0) |
 | [Search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy) | charges a whole search with what the node that was asked does itself; stops searches in no order; settings for native memory, and `interval_millis` in its file | charges it with what its parts on that node used; the longest one goes first; refuses those settings, and looks every second (28.3.0) |
