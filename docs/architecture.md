@@ -310,6 +310,11 @@ the answers are and what a result looks like; neither has IO. `crates/edgewit::d
 now and then in the index `.opendistro-anomaly-checkpoints`, and `past` for a look at old documents. `access` sends their
 requests through the node's own API, as the user who wrote the detector.
 
+**Forecasting (ADR 0511)** is the same with another `Purpose`. `crates/edgewit::forecasters` serves `_plugins/_forecast` and
+hands most of it to `detectors`; its file is `<data_dir>/_forecast/forecasters.json`. A `Learner` is either a `Model`, which
+judges rows, or a `Foreseer`, which says what comes after them. `trial` runs a forecaster once, `learning` has a model learn
+from old rows, and `top_forecasts` asks the results for the series that will be highest or lowest.
+
 ## Index rollups (ADRs 0013, 0393)
 
 `edgewit-core::rollup` parses and renders jobs; `rollup::jobs` keeps them and their state in `rollups.json`
