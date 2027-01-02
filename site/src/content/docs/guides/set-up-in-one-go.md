@@ -43,8 +43,8 @@ curl localhost:9200/_plugins/_flow_framework/workflow/<workflow_id>/_status
 | `semantic_search_with_local_model`, `hybrid_search_with_local_model`, `local_neural_sparse_search_bi_encoder` | The same with a model inside Edgewit, which it fetches; the last one [with words that a model finds](../sparse-search/) | |
 | `semantic_search_with_cohere_embedding`, `semantic_search_with_cohere_embedding_query_enricher` | The same with a model of Cohere | `create_connector.credential.key` |
 | `semantic_search_with_reindex` | The same, and it copies the documents of an index into the new one | `create_connector.credential.key`, `reindex.source_index` |
-| `multimodal_search` | An ingest pipeline and an index for [texts and pictures](../semantic-search/#pictures), for a model that you have (vNEXT) | `create_ingest_pipeline.model_id` |
-| `multimodal_search_with_bedrock_titan` | The same with Amazon Titan, in AWS (vNEXT) | `create_connector.credential.access_key`, `.secret_key`, `.session_token` |
+| `multimodal_search` | An ingest pipeline and an index for [texts and pictures](../semantic-search/#pictures), for a model that you have (38.1.0) | `create_ingest_pipeline.model_id` |
+| `multimodal_search_with_bedrock_titan` | The same with Amazon Titan, in AWS (38.1.0) | `create_connector.credential.access_key`, `.secret_key`, `.session_token` |
 | `conversational_search_with_llm_deploy` | A chat model of Cohere and a search pipeline that [answers from your documents](../answers-from-documents/) | `create_connector.credential.key` |
 | `open_ai_embedding_model_deploy`, `openai_chat_model_deploy`, `cohere_embedding_model_deploy`, `cohere_chat_model_deploy` | Only a connector and a model | `create_connector.credential.key` |
 | `bedrock_titan_embedding_model_deploy`, `bedrock_titan_multimodal_model_deploy` | Only a connector and a model, in AWS | `create_connector.credential.access_key`, `.secret_key`, `.session_token` |
