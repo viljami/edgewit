@@ -39,3 +39,12 @@ fn quickwit_uses_its_elastic_and_index_apis() {
         "{\"request_raw\":1}"
     );
 }
+
+/// Edgewit, OpenSearch and Elasticsearch each keep the answer of a whole search, which is not what is measured.
+#[test]
+fn no_answer_comes_from_a_request_cache() {
+    for name in ["edgewit", "opensearch", "elasticsearch"] {
+        let searched = target(name).search_url("http://b:2");
+        assert!(searched.ends_with("?request_cache=false"), "{searched}");
+    }
+}
