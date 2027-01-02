@@ -3,7 +3,7 @@ title: Prometheus in PPL
 description: Name a Prometheus server as a data source, and ask for its metrics in PPL, next to your documents. Or send PromQL through Edgewit, and read its rules, alerts and silences.
 ---
 
-Log lines are in Edgewit, measurements are in Prometheus, and the question is about both. With a data source (vNEXT), a PPL query reads a metric as if it were an index. The measurements stay where they are.
+Log lines are in Edgewit, measurements are in Prometheus, and the question is about both. With a data source (39.0.0), a PPL query reads a metric as if it were an index. The measurements stay where they are.
 
 To copy metrics into Edgewit instead, see [Metrics from devices](../metrics/#from-a-prometheus).
 

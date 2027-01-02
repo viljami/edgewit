@@ -57,7 +57,7 @@ The examples below read five requests:
 | `timewrap 1d` | [A day beside the day before](#compare-a-day-with-the-one-before) (26.1.0) |
 | `makeresults count=3` | Starts a query with rows of its own, also from CSV or JSON in `data` (26.1.0) |
 | `explain source=access GET` | Shows the search that a query would run, as `_plugins/_ppl/_explain` does (35.0.0) |
-| `source=prom.pump_pressure` | [A metric of a Prometheus server](../prometheus-in-ppl/) (vNEXT) |
+| `source=prom.pump_pressure` | [A metric of a Prometheus server](../prometheus-in-ppl/) (39.0.0) |
 | `rest '/_cluster/health' \| spath input=response path=status` | Starts a query with the health of the cluster, as JSON in `response` (35.0.0) |
 | `describe access` | Starts a query with the fields of an index and their types (26.1.0) |
 | `patterns line` | [What log lines have in common](#find-what-log-lines-have-in-common) (26.1.0) |

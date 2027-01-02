@@ -122,7 +122,7 @@ edgewit --config edgewit.toml
 | `path.repo` | `EDGEWIT_PATH__REPO` (comma list) or `path.repo` | empty | Directories `fs` snapshot repositories may live in; none until set |
 | `forward.targets.<name>.url`, `.username`, `.password`, `.password_file`, `.ca_file` | `EDGEWIT_FORWARD__TARGETS__<NAME>__URL`, … | none | The OpenSearch clusters that [forwarding rules](../forwarding/) may send to (6.1.0) |
 | `ml.host_deny_list` | `EDGEWIT_ML__HOST_DENY_LIST` (comma list) | empty | Hosts, addresses and networks at which no [model](../models/) is called (22.0.0) |
-| `datasources.ca_file` | `EDGEWIT_DATASOURCES__CA_FILE` | none | PEM file of authorities that requests to [data sources](../prometheus-in-ppl/) trust besides the system's (vNEXT) |
+| `datasources.ca_file` | `EDGEWIT_DATASOURCES__CA_FILE` | none | PEM file of authorities that requests to [data sources](../prometheus-in-ppl/) trust besides the system's (39.0.0) |
 | `ml.ca_file` | `EDGEWIT_ML__CA_FILE` | none | PEM file of authorities that calls of models trust besides the system's (22.0.0) |
 | `ml.model_memory_mb` | `EDGEWIT_ML__MODEL_MEMORY_MB` | `0` | MiB that [models inside Edgewit](../models-inside-edgewit/) may take together; none run with `0` (22.7.0) |
 | `ml.model_path` | `EDGEWIT_ML__MODEL_PATH` | none | Directory whose models can be registered with a `file://` URL (22.7.0) |
