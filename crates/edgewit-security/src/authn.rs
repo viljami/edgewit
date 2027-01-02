@@ -29,7 +29,7 @@ const MAX_CACHED: usize = 10_000;
 type Cache = HashMap<[u8; 32], (Instant, Arc<Subject>)>;
 
 /// An authenticated user and what its roles allow.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Subject {
     pub user: User,
     pub privileges: Privileges,

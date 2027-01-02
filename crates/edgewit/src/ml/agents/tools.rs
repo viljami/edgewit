@@ -14,12 +14,11 @@ use edgewit_agents::{
 use edgewit_ml::{Refusal, agent::Tool, pre::Input, tensor};
 use serde_json::Value;
 
-use super::run::Run;
+use super::{run::Run, searching::EXECUTE};
 use crate::{error::OpenSearchError, ml::asked::allowed, sm_jobs::encode};
 
 /// What a caller needs for tools that do not go through the API.
 const CONNECTOR: &str = "cluster:admin/opensearch/ml/connectors/execute";
-const AGENT: &str = "cluster:admin/opensearch/ml/execute";
 
 /// The indices of OpenSearch that are no indices here, and the API that searches what they have.
 const KEPT: [(&str, &str); 3] = [
@@ -29,7 +28,7 @@ const KEPT: [(&str, &str); 3] = [
 ];
 
 /// The id in the parameter `name`; `what` names it when there is none.
-fn id<'a>(made: &'a Params, name: &str, what: &str) -> Result<&'a str, Refusal> {
+pub(super) fn id<'a>(made: &'a Params, name: &str, what: &str) -> Result<&'a str, Refusal> {
     let id = made.get(name).filter(|id| !id.trim().is_empty());
     id.map(String::as_str)
         .ok_or_else(|| Refusal::bad(format!("{what} can't be null or empty")))
@@ -60,24 +59,14 @@ impl Run {
                 Output::Text(self.meaning(Means::Words, made, &read).await?)
             }
             "RAGTool" => self.answer(made, &read).await?,
-            "MLModelTool" => {
-                let model = id(made, "model_id", "Model ID")?;
-                let field = made
-                    .get("response_field")
-                    .map_or("response", String::as_str);
-                let mut answer = self.model(model, &read).await?;
-                match answer.remove(field) {
-                    Some(Value::String(text)) => Output::Text(text),
-                    Some(value) => Output::Value(value),
-                    None => Output::Text(Value::from(answer).to_string()),
-                }
-            }
+            "MLModelTool" => self.told(made, &read).await?,
+            "QueryPlanningTool" => self.planned(made, &read).await?,
             "ConnectorTool" => self.connector(made, read).await?,
             "AgentTool" => {
                 let Ok(agent) = id(made, "agent_id", "") else {
                     return Err(Refusal::bad("Agent ID cannot be null or empty").into());
                 };
-                allowed(self.caller.as_deref(), AGENT).map_err(OpenSearchError::from)?;
+                allowed(self.caller.as_deref(), EXECUTE).map_err(OpenSearchError::from)?;
                 let parts = self.within(agent.to_owned(), read, depth + 1).await?;
                 Output::Parts(parts)
             }
@@ -90,6 +79,20 @@ impl Run {
                 Output::Text(notes::read(given))
             }
             _ => return Err(Refusal::bad("Tool type not found").into()),
+        })
+    }
+
+    /// What the model that `made` names answers to `read`.
+    pub(super) async fn told(&self, made: &Params, read: &Params) -> Result<Output, Fault> {
+        let model = id(made, "model_id", "Model ID")?;
+        let field = made
+            .get("response_field")
+            .map_or("response", String::as_str);
+        let mut answer = self.model(model, read).await?;
+        Ok(match answer.remove(field) {
+            Some(Value::String(text)) => Output::Text(text),
+            Some(value) => Output::Value(value),
+            None => Output::Text(Value::from(answer).to_string()),
         })
     }
 

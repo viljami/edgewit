@@ -3,6 +3,7 @@
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/filter-query-processor/>
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/oversample-processor/>
 
+pub mod agentic;
 mod ml_inference;
 mod routing;
 mod script;
@@ -42,6 +43,11 @@ pub trait Step: Debug + Send + Sync {
 
     /// Whether it asks a model what to make of the search.
     fn asks_model(&self) -> bool {
+        false
+    }
+
+    /// Whether the search makes no sense when it fails, whatever `ignore_failure` says.
+    fn is_needed(&self) -> bool {
         false
     }
 }
@@ -98,6 +104,7 @@ pub(super) fn parse(
             let by_field = by_field.unwrap_or_default();
             Ok(Box::new(DefaultModels { every, by_field }))
         }
+        "agentic_query_translator" => agentic::parse(config),
         "ml_inference" => ml_inference::parse(config),
         "script" => script::parse(config, scripts),
         "neural_sparse_two_phase_processor" => two_phase::parse(config),

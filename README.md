@@ -66,7 +66,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Set up in one go](https://viljami.github.io/edgewit/guides/set-up-in-one-go/):** one template makes a connector, a model, a pipeline and an index in
   order, as OpenSearch's Flow Framework does, and takes them away again. 16 ready ones are there (25.12.0).
 - **[MCP server](https://viljami.github.io/edgewit/guides/mcp-server/):** Claude, an editor or any other assistant that speaks the Model Context
-  Protocol uses your searches as tools (23.5.0).
+  Protocol uses your searches as tools (23.5.0). A search takes a question, and an agent writes the query (vNEXT).
 - **[Learn from your numbers](https://viljami.github.io/edgewit/guides/learn-from-rows/):** k-means, regressions and random cut forests learn from the
   documents that a search finds, also inside a PPL query, and name the groups behind a change (34.1.0).
 - **[Models inside Edgewit](https://viljami.github.io/edgewit/guides/models-inside-edgewit/):** small models for embeddings, rankings and words run on the machine itself, without a

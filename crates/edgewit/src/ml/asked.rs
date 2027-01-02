@@ -17,6 +17,7 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde_json::Value;
 
 use super::{
+    agents::searching,
     limits::Asking,
     memory::Memory,
     predict::{self, Question},
@@ -56,6 +57,10 @@ pub(crate) async fn ask(node: &Node, models: &mut Models, caller: Option<&Subjec
             if is_of_memory(&request.wish) {
                 return remembered(node, request, caller).await;
             }
+            if request.wish == Wish::Query {
+                let registry = registry.map_err(IndexError::clone)?;
+                return Box::pin(searching::queries(node, registry, request, caller)).await;
+            }
             let call = Asking {
                 registry: registry.map_err(IndexError::clone)?,
                 model: &request.model,
@@ -80,6 +85,7 @@ fn needed(wish: &Wish) -> &'static str {
     match wish {
         Wish::History(_) => READ,
         Wish::Remembered => ADD,
+        Wish::Query => searching::EXECUTE,
         _ => PREDICT,
     }
 }
@@ -146,7 +152,7 @@ async fn answer(
         ),
         Wish::Answer(function) => return whole(node, call, request, function).await,
         Wish::Generated => return whole(node, call, request, "remote").await,
-        Wish::History(_) | Wish::Remembered | Wish::Place => return Ok(Vec::new()),
+        Wish::History(_) | Wish::Remembered | Wish::Place | Wish::Query => return Ok(Vec::new()),
     };
     let outputs = predict::ask(node, call, question).await?;
     read(&outputs)

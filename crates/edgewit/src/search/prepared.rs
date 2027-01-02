@@ -267,6 +267,12 @@ async fn pipeline(
     let by = (&*held.node, request.reader.subject());
     let (piped, parsed, body) =
         Box::pin(Piped::prepare(by, &held.engine, asked, (parsed, body))).await?;
+    if let Some(piped) = &piped
+        && let Some(index) = piped.index(&held.engine, by.1)?
+    {
+        request.index = index;
+        request.indexless = false;
+    }
     request.body = body;
     Ok((noted, piped, parsed))
 }

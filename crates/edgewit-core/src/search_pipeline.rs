@@ -2,6 +2,7 @@
 //! is sent.
 //! <https://docs.opensearch.org/3.10/search-plugins/search-pipelines/index/>
 
+pub mod asked;
 mod counts;
 mod long;
 mod phase;
@@ -16,6 +17,7 @@ use edgewit_neural_stats::usage::{self, Usage};
 use edgewit_painless::value::MapKind;
 use serde_json::{Map, Value};
 
+use asked::Written;
 use counts::Half;
 pub use watch::Watch;
 use watch::{Counted, Name};
@@ -42,6 +44,12 @@ pub struct State {
     /// The routing values of the shards that are searched, with commas between them: those of the request, or of a
     /// processor. `None` for all shards.
     pub routing: Option<String>,
+    /// The names of the indices, as the search gives them; none when it names none.
+    pub indices: Vec<String>,
+    /// The index that an agent chose instead.
+    pub index: Option<String>,
+    /// What an agent said about the query of the search.
+    pub written: Option<Written>,
     /// What models said to the request processors, and what those still want to know.
     pub models: Models,
     /// What the processors that ran are counted as.
@@ -149,9 +157,12 @@ impl Pipeline {
                 ));
             }
         }
-        let request = processors(&mut map, Half::Request.option(), |config| {
+        let mut request = processors(&mut map, Half::Request.option(), |config| {
             request::parse(config, scripts)
         })?;
+        for processor in &mut request {
+            processor.ignore_failure &= !processor.step.is_needed();
+        }
         let phases = processors(&mut map, "phase_results_processors", phase::parse)?;
         let response = processors(&mut map, Half::Response.option(), response::parse)?;
         if !map.is_empty() {

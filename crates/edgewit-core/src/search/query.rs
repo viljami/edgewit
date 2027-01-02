@@ -229,6 +229,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         name @ ("span_term" | "span_multi" | "span_near" | "span_gap" | "span_or" | "span_not"
         | "span_first" | "span_containing" | "span_within" | "span_field_masking"
         | "field_masking_span") => super::span_query::parse(name, body),
+        super::agentic::NAME => super::agentic::parse(body),
         "constant_score" => super::constant_score::parse(body),
         "wrapper" => super::wrapper::parse(body),
         super::template_query::NAME => super::template_query::parse(body),

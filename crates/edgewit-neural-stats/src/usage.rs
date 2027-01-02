@@ -26,7 +26,8 @@ const fn query(event: &'static str) -> Usage {
 pub const NEURAL: Usage = query("query.neural.neural_query_requests");
 pub const NEURAL_VECTOR: Usage = query("query.neural.neural_query_against_knn_requests");
 pub const NEURAL_SPARSE: Usage = query("query.neural_sparse.neural_sparse_query_requests");
-const HYBRID: Usage = query("query.hybrid.hybrid_query_requests");
+pub const HYBRID: Usage = query("query.hybrid.hybrid_query_requests");
+const AGENTIC: Usage = query("query.agentic.agentic_query_requests");
 const HYBRID_FILTER: Usage = query("query.hybrid.hybrid_query_with_filter_requests");
 const HYBRID_PAGES: Usage = query("query.hybrid.hybrid_query_with_pagination_requests");
 const HYBRID_INNER: Usage = query("query.hybrid.hybrid_query_with_inner_hits_requests");
@@ -77,6 +78,8 @@ pub fn ingest(kind: &str, config: &Map<String, Value>) -> Vec<Usage> {
 #[must_use]
 pub fn search(kind: &str, config: &Map<String, Value>) -> Vec<Usage> {
     let mut found = vec![match kind {
+        "agentic_query_translator" => named!("search.agentic.agentic_query_translator"),
+        "agentic_context" => named!("search.agentic.agentic_context"),
         "neural_query_enricher" => named!("search.neural_query_enricher"),
         "neural_sparse_two_phase_processor" => named!("search.neural_sparse_two_phase"),
         "rerank" if config.contains_key("ml_opensearch") => named!("search.rerank_ml"),
@@ -127,9 +130,12 @@ fn has_inner_hits(query: &Value) -> bool {
     }
 }
 
-/// What the `query` of a search is counted as when it is a `hybrid` one.
+/// What the `query` of a search is counted as when it is a `hybrid` or an `agentic` one.
 #[must_use]
-pub fn hybrid(query: &Value) -> Vec<Usage> {
+pub fn whole(query: &Value) -> Vec<Usage> {
+    if query.get("agentic").is_some_and(Value::is_object) {
+        return vec![AGENTIC];
+    }
     let Some(hybrid) = query.get("hybrid").and_then(Value::as_object) else {
         return Vec::new();
     };
