@@ -184,7 +184,7 @@ A wrong password stays a 401.
 
 ## Act as another user
 
-A service that works for many people can sign in once and name the person in each request (vNEXT). Say who may be whom, in the
+A service that works for many people can sign in once and name the person in each request (39.1.0). Say who may be whom, in the
 environment or in the configuration file:
 
 ```yaml
