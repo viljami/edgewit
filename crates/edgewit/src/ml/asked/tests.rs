@@ -37,3 +37,10 @@ fn an_answer_without_numbers_is_refused() {
         refused.reason
     );
 }
+
+#[test]
+fn each_wish_needs_the_right_to_what_it_does() {
+    assert_eq!(needed(&Wish::Query), searching::EXECUTE);
+    assert_eq!(needed(&Wish::Facts), FACTS);
+    assert_eq!(needed(&Wish::Remembered), ADD);
+}
