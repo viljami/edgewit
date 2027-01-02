@@ -111,6 +111,11 @@ fn agent(heard: &Heard, headers: HeaderMap, body: Value) -> Value {
     heard.lock().expect("a lock").push((headers, body));
     let last = messages.last().cloned().unwrap_or_default();
     let text = last["content"].as_str().unwrap_or_default();
+    if let Some((_, query)) = text.split_once("Question: WRITE ") {
+        let query = query.lines().next().unwrap_or_default();
+        let message = json!({"role": "assistant", "content": query});
+        return json!({"choices": [{"message": message}]});
+    }
     if let Some((_, objective)) = text.split_once("Objective: ```") {
         // It plans: the objective is the only step, and what comes of it the answer.
         let (step, _) = objective.split_once("```").expect("an objective");

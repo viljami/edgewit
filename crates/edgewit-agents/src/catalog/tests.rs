@@ -33,6 +33,7 @@ fn every_tool_is_found_by_its_name() {
             "AgentTool",
             "WriteToScratchPadTool",
             "ReadFromScratchPadTool",
+            "QueryPlanningTool",
         ]
     );
     for name in names {
