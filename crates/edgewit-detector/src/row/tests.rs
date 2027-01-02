@@ -13,21 +13,37 @@ fn detector(categories: &Value) -> Definition {
     Definition::parse(&body).expect("a detector")
 }
 
-#[test]
-fn each_interval_is_a_row_with_documents_or_without() {
+#[rstest]
+#[case::left_out(i64::MAX, None)]
+#[case::from_the_next_interval(4000, None)]
+#[case::from_that_interval(3000, Some(5.0))]
+#[case::from_before(0, Some(5.0))]
+fn each_interval_is_a_row_with_documents_or_without(
+    #[case] counted: i64,
+    #[case] of_none: Option<f64>,
+) {
     let bucket = |key: i64, x: f64| json!({"key": key, "doc_count": 1, "x": {"value": x}, "y": {"value": null}});
     let mut empty = bucket(3000, 5.0);
     empty["doc_count"] = json!(0);
     let answer = json!({"aggregations": {"rows": {"buckets": [bucket(0, 9.0), bucket(1000, 1.0), empty, bucket(4000, 4.0)]}}});
-    let rows = rows(&detector(&json!([])), &answer, (1000, 5500));
+    let rows = rows(&detector(&json!([])), &answer, (1000, 5500), counted);
     let times: Vec<_> = rows.iter().map(|row| (row.start, row.end)).collect();
     assert_eq!(
         times,
         [(1000, 2000), (2000, 3000), (3000, 4000), (4000, 5000)]
     );
     let first: Vec<_> = rows.iter().map(|row| row.values.first().copied()).collect();
-    assert_eq!(first, [Some(1.0), None, None, Some(4.0)]);
+    assert_eq!(first, [Some(1.0), None, of_none, Some(4.0)]);
     assert!(rows[0].values[1].is_nan() && !rows[0].is_whole() && !rows[1].is_whole());
+}
+
+#[rstest]
+#[case::empty(json!([{"doc_count": 0}, {"doc_count": 1}]), true)]
+#[case::full(json!([{"doc_count": 1}, {"doc_count": 0}]), false)]
+#[case::none(json!([]), true)]
+fn an_answer_begins_with_documents_or_without(#[case] buckets: Value, #[case] expected: bool) {
+    let answer = json!({"aggregations": {"rows": {"buckets": buckets}}});
+    assert_eq!(begins_empty(&answer), expected);
 }
 
 #[test]

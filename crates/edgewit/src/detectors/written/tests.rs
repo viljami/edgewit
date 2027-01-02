@@ -31,8 +31,8 @@ fn a_name_is_taken_by_others_only() {
 }
 
 #[rstest]
-#[case::with_categories(json!({"category_field": ["c"]}), 10, "Can't create more than 10 multi-entity anomaly detectors.")]
-#[case::without(json!({}), 1000, "Can't create more than 1000 single-entity anomaly detectors.")]
+#[case::with_categories(json!({"category_field": ["c"]}), 10, "Can't create more than 10 HC anomaly detectors.")]
+#[case::without(json!({}), 1000, "Can't create more than 1000 single-stream anomaly detectors.")]
 fn there_are_so_many_detectors_of_a_kind(
     #[case] kind: Value,
     #[case] most: usize,

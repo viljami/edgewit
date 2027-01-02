@@ -260,6 +260,46 @@ fn document(index: &str, id: &str) -> Kind {
     Kind::NodesStats
 )]
 #[case::detector_stats(Method::GET, "/_plugins/_anomaly_detection/stats", Kind::Manager)]
+#[case::detector_stats_of_a_node(
+    Method::GET,
+    "/_plugins/_anomaly_detection/n/stats",
+    Kind::Manager
+)]
+#[case::detector_suggest(
+    Method::POST,
+    "/_plugins/_anomaly_detection/detectors/_suggest/history",
+    Kind::Local
+)]
+#[case::forecaster_create(Method::POST, "/_plugins/_forecast/forecasters", Kind::RemoteMetadata)]
+#[case::forecaster_run_once(
+    Method::POST,
+    "/_plugins/_forecast/forecasters/f/_run_once",
+    Kind::RemoteMetadata
+)]
+#[case::forecaster_get(Method::GET, "/_plugins/_forecast/forecasters/f", Kind::Local)]
+#[case::forecaster_search(Method::POST, "/_plugins/_forecast/forecasters/_search", Kind::Local)]
+#[case::forecaster_tasks(
+    Method::POST,
+    "/_plugins/_forecast/forecasters/tasks/_search",
+    Kind::Local
+)]
+#[case::forecaster_validate(Method::POST, "/_plugins/_forecast/forecasters/_validate", Kind::Local)]
+#[case::forecaster_suggest(
+    Method::POST,
+    "/_plugins/_forecast/forecasters/_suggest/horizon",
+    Kind::Local
+)]
+#[case::forecaster_top(
+    Method::POST,
+    "/_plugins/_forecast/forecasters/f/results/_topForecasts",
+    Kind::Local
+)]
+#[case::forecaster_profile(
+    Method::POST,
+    "/_plugins/_forecast/forecasters/f/_profile/models",
+    Kind::Manager
+)]
+#[case::forecaster_stats(Method::GET, "/_plugins/_forecast/stats/model_count", Kind::Manager)]
 #[case::monitor_search(Method::POST, "/_plugins/_alerting/monitors/_search", Kind::Local)]
 #[case::monitor_put(Method::PUT, "/_plugins/_alerting/monitors/m", Kind::RemoteMetadata)]
 #[case::monitor_get(Method::GET, "/_plugins/_alerting/monitors/m", Kind::Local)]

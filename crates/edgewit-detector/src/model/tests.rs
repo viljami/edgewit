@@ -130,8 +130,36 @@ fn a_model_takes_more_memory_with_more_rows_in_a_point() {
 }
 
 #[test]
+fn a_forecaster_also_remembers_what_it_foresaw() {
+    let body = json!({
+        "name": "f", "time_field": "t", "indices": ["i"], "horizon": 10, "shingle_size": 8,
+        "feature_attributes": [{"feature_name": "v", "aggregation_query": {"v": {"avg": {"field": "v"}}}}],
+        "forecast_interval": {"period": {"interval": 1, "unit": "Minutes"}}
+    });
+    let forecaster = Definition::of(Purpose::Forecast, &body).expect("a forecaster");
+    assert_eq!(bytes(&forecaster), 372_520);
+}
+
+#[test]
 fn a_model_takes_more_memory_with_more_features() {
     let feature = |name: &str| json!({"feature_name": name, "aggregation_query": {"a": {}}});
     let two = json!({"feature_attributes": [feature("a"), feature("b")]});
     assert_eq!(bytes(&detector(&two)), 250_000);
+}
+
+#[test]
+fn a_learner_follows_new_rules() {
+    let feature = json!({"feature_name": "x", "threshold_type": "ACTUAL_OVER_EXPECTED_MARGIN", "value": 5.0, "operator": "LTE"});
+    let rules = json!({"rules": [{"action": "IGNORE_ANOMALY", "conditions": [feature]}]});
+    let mut learner = crate::learner::Learner::new(&detector(&json!({})), "m");
+    let before = learner.write().expect("a text");
+    learner.follow(&detector(&rules));
+    assert_ne!(learner.write().expect("a text"), before);
+}
+
+#[test]
+fn a_change_for_something_else_is_marked() {
+    let mut detector = detector(&json!({}));
+    detector.broke(7);
+    assert_eq!(detector.render(9)["last_ui_breaking_change_time"], 7);
 }

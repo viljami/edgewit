@@ -153,3 +153,32 @@ async fn the_next_manager_goes_on_with_a_detector() {
     let (first, last) = (ends[0], ends[ends.len() - 1]);
     assert_eq!(ends, (first..=last).collect::<Vec<_>>());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forecaster_is_known_and_tried_on_any_node() {
+    const API: &str = "/_plugins/_forecast/forecasters";
+    let cluster = Cluster::start().await;
+    let follower = cluster.follower().await;
+    let now = seconds_now();
+    beats(&cluster, follower, (now - 100, now + 5)).await;
+    let mut forecaster: Value = serde_json::from_str(&count("f")).expect("a forecaster");
+    let fields = forecaster.as_object_mut().expect("fields");
+    let interval = fields.remove("detection_interval").expect("an interval");
+    fields.insert("forecast_interval".to_owned(), interval);
+    fields.insert("horizon".to_owned(), json!(3));
+    let body = forecaster.to_string();
+    let (status, made) = cluster.call(follower, Method::POST, API, Some(&body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{made}");
+    let id = made["_id"].as_str().expect("an id");
+
+    let path = format!("{API}/{id}/_run_once");
+    let (status, begun) = cluster.call(follower, Method::POST, &path, None).await;
+
+    assert_eq!(status, StatusCode::OK, "{begun}");
+    for at in 0..cluster.nodes.len() {
+        let is_done = |found: &Value| found["run_once_task"]["state"] == "TEST_COMPLETE";
+        cluster
+            .wait(at, &format!("{API}/{id}?task=true"), is_done)
+            .await;
+    }
+}

@@ -120,8 +120,8 @@ fn what_is_about_an_index_of_results_needs_one() {
 #[case::no_history(json!({"history": 0}), "history", "We cannot look back more than 10000 intervals.")]
 #[case::a_long_history(json!({"history": 10001}), "history", "We cannot look back more than 10000 intervals.")]
 #[case::no_frequency(json!({"frequency": {"period": {"interval": 0, "unit": "Minutes"}}}), "frequency", "Frequency must be greater than 0.")]
-#[case::an_odd_frequency(json!({"frequency": {"period": {"interval": 90, "unit": "Seconds"}}}), "frequency", "Frequency ({interval=90, unit=Seconds}) must be a multiple of interval ({interval=1, unit=Minutes}), including the interval itself.")]
-#[case::a_rare_frequency(json!({"frequency": {"period": {"interval": 10001, "unit": "Minutes"}}}), "frequency", "Frequency multiple (10001) exceeds the maximum allowed value (10000). Frequency: {interval=10001, unit=Minutes}, Interval: {interval=1, unit=Minutes}.")]
+#[case::an_odd_frequency(json!({"frequency": {"period": {"interval": 90, "unit": "Seconds"}}}), "frequency", "Frequency (90 seconds) must be a multiple of interval (1 minutes), including the interval itself.")]
+#[case::a_rare_frequency(json!({"frequency": {"period": {"interval": 10001, "unit": "Minutes"}}}), "frequency", "Frequency multiple (10001) exceeds the maximum allowed value (10000). Frequency: 10001 minutes, Interval: 1 minutes.")]
 #[case::the_same_feature_twice(json!({"feature_attributes": [{"feature_name": "a", "aggregation_query": {"a": {}}}, {"feature_name": "b", "aggregation_query": {"a": {}}}, {"feature_name": "a", "aggregation_query": {"a": {}}}, {"feature_name": "a", "aggregation_query": {"a": {}}}]}), "feature_attributes", "[a] appears more than once. Feature name has to be unique")]
 #[case::a_feature_of_two(json!({"feature_attributes": [{"feature_name": "a", "aggregation_query": {"a": {}, "b": {}}}]}), "feature_attributes", "Custom query error: the feature [a] must have one aggregation")]
 fn a_detector_that_cannot_be_is_refused_with_the_part_that_is_wrong(

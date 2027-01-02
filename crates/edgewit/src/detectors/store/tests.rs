@@ -41,12 +41,12 @@ fn task(id: &str) -> Task {
 fn changes_are_numbered_and_kept_in_a_file() {
     let (dir, node) = node();
     for name in ["a", "b", "a"] {
-        let put = change(&node, |stored| {
+        let put = change(&node, Purpose::Detect, |stored| {
             Ok(stored.put(name, entry(None, None)).seq_no)
         });
         assert!(put.expect("a file").is_ok());
     }
-    let stored = load(dir.path()).expect("the detectors");
+    let stored = load(dir.path(), Purpose::Detect).expect("the detectors");
     assert_eq!(
         (
             stored.next,
@@ -64,21 +64,23 @@ fn changes_are_numbered_and_kept_in_a_file() {
 #[test]
 fn a_refused_change_changes_nothing() {
     let (dir, node) = node();
-    let refused = change(&node, |stored| {
+    let refused = change(&node, Purpose::Detect, |stored| {
         stored.put("a", entry(None, None));
         Err::<(), _>(Refusal::bad("no"))
     });
     assert_eq!(refused.expect("a file"), Err(Refusal::bad("no")));
-    assert!(!dir.path().join(FILE).exists());
+    assert!(!dir.path().join(file(Purpose::Detect)).exists());
 }
 
 #[test]
 fn a_damaged_file_is_an_error() {
     let dir = tempfile::tempdir().expect("a directory");
-    let path = dir.path().join(FILE);
+    let path = dir.path().join(file(Purpose::Detect));
     fs::create_dir_all(path.parent().expect("a directory")).expect("a directory");
     fs::write(path, "{").expect("a file");
-    let err = load(dir.path()).expect_err("an error").to_string();
+    let err = load(dir.path(), Purpose::Detect)
+        .expect_err("an error")
+        .to_string();
     assert!(
         err.starts_with("_anomaly_detection/detectors.json is damaged"),
         "{err}"
@@ -90,7 +92,9 @@ fn detectors_have_to_fit_in_their_file() {
     let (_dir, node) = node();
     let mut large = entry(None, None);
     large.detector["description"] = json!("x".repeat(MAX_BYTES));
-    let refused = change(&node, move |stored| Ok(stored.put("a", large).version));
+    let refused = change(&node, Purpose::Detect, move |stored| {
+        Ok(stored.put("a", large).version)
+    });
     let reason = "All detectors together would have more than 10485760 bytes";
     assert_eq!(refused.expect("a file"), Err(Refusal::bad(reason)));
 }
@@ -100,17 +104,24 @@ fn a_task_is_changed_while_it_is_on() {
     let (dir, node) = node();
     let catalog = Catalog::open(dir.path()).expect("a catalog");
     let engine = Engine::new(Arc::new(catalog), dir.path(), 15 << 20);
-    let stored = change(&node, |stored| {
+    let stored = change(&node, Purpose::Detect, |stored| {
         stored.put("a", entry(Some(task("live")), Some(task("past"))));
         Ok(())
     });
     assert_eq!(stored.expect("a file"), Ok(()));
     let end = |task: &mut Task| task.end(edgewit_detector::task::State::Stopped, None, 9);
     for id in ["live", "past"] {
-        assert_eq!(record((&engine, &node), id, end), Ok(true));
-        assert_eq!(record((&engine, &node), id, end), Ok(false), "it is over");
+        assert_eq!(record((&engine, &node), Purpose::Detect, id, end), Ok(true));
+        assert_eq!(
+            record((&engine, &node), Purpose::Detect, id, end),
+            Ok(false),
+            "it is over"
+        );
     }
-    assert_eq!(record((&engine, &node), "x", end), Ok(false));
+    assert_eq!(
+        record((&engine, &node), Purpose::Detect, "x", end),
+        Ok(false)
+    );
 }
 
 #[test]
