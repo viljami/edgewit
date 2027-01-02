@@ -260,6 +260,10 @@ show, the search is a 400.
 Over all searches, `GET /_nodes/stats/search_pipeline` counts for each node how often every stored pipeline and each of its processors ran, how often they failed, and how long they took. The
 counts start at 0 when the server starts.
 
+## Questions instead of queries
+
+`agentic_query_translator` has an agent write the search, and `agentic_context` shows how it came to it (since vNEXT): [Ask in your own words](../agentic-search/).
+
 ## Pipelines elsewhere
 
 In a `_msearch`, each search has its own, in its body. In a [search template](../search-templates/), `search_pipeline` goes next to
@@ -272,5 +276,4 @@ the pipeline sees only what the caller may see.
 
 ## Limits
 
-- `agentic_query_translator` and `agentic_context` are refused when the pipeline is stored.
 - **In a cluster,** upgrade every node before you store a pipeline.

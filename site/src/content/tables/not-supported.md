@@ -6,7 +6,6 @@
 | Search body | sections of `ext` other than `rerank`, `ml_inference`, `ubi` and `generative_qa_parameters`; a stored template in `collate`; `explain` in `inner_hits` |
 
 
-| [Search pipelines](../../guides/search-pipelines/) | `agentic_query_translator`, `agentic_context` |
 
 | Bucket aggregations | `significant_terms`, `significant_text` and samplers under `nested` |
 
@@ -38,5 +37,5 @@
 
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), `_batch_predict`; `_execute/metrics_correlation`, which needs PyTorch; [algorithms that learn from rows](../../guides/learn-from-rows/) work; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |
-| [Flow Framework](../../guides/set-up-in-one-go/) | the `use_case` templates `multimodal_search`, `multimodal_search_with_bedrock_titan`, `agentic_search_with_flow_agent`, `agentic_search_with_conversational_agent` and `conversational-search-with-bedrock-rag-tool`; `filter_by_backend_roles` |
+| [Flow Framework](../../guides/set-up-in-one-go/) | the `use_case` templates `multimodal_search`, `multimodal_search_with_bedrock_titan` and `conversational-search-with-bedrock-rag-tool`; `filter_by_backend_roles` |
 | Other plugins | threat intelligence, ready-made rules and the alerts of correlation rules of [security analytics](../../guides/security-analytics/) |

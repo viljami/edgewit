@@ -105,6 +105,7 @@ Send the `memory_id` with the next question, and the model knows what was said b
 | `RAGTool` | Searches and has a model answer out of the hits | those of a search, `inference_model_id`, `prompt` |
 | `MLModelTool` | Asks a model | `model_id`, and what its connector takes |
 | `ConnectorTool` | Calls another service, by the connector's `execute` action | `connector_id`, and what the connector takes |
+| `QueryPlanningTool` | Has a model [write the query](../agentic-search/) for a question (since vNEXT) | `index_name`, `question`, `model_id`, `response_filter`, `generation_type`, `search_templates` |
 | `AgentTool` | Runs another agent | `agent_id` |
 | `WriteToScratchPadTool`, `ReadFromScratchPadTool` | Notes for the time of one question | `notes` |
 

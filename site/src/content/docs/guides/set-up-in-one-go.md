@@ -179,4 +179,4 @@ it with a template either: the step fails with the same reason. The requests the
   deprovision it.
 - When the cluster manager stops in the middle, the workflow is `FAILED`. Deprovision it and begin again.
 - `plugins.flow_framework.enabled` turns all of it off. `plugins.flow_framework.max_workflows` (1000) and `max_workflow_steps` (50) are the limits.
-- Five templates of OpenSearch are not there: two for images and text together, two for agentic search, and one for a model that AWS has retired.
+- Three templates of OpenSearch are not there: two for images and text together, and one for a model that AWS has retired. Those for [agentic search](../agentic-search/) are there since vNEXT.
