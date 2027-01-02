@@ -56,7 +56,7 @@ pub fn of(ctx: &Context<'_>, like: &Like) -> Result<Vec<String>, IndexError> {
         (_, None) if is_prefix && derived::is_one(ctx.mappings, path) => {
             return Err(refuse("derived"));
         }
-        (_, None) => return Ok(Vec::new()),
+        (_, None | Some(FieldType::Object(_))) => return Ok(Vec::new()),
         (Like::Refused(_), Some(_)) => {
             compile::compile(&like.query(), ctx)?;
             return Ok(Vec::new());
