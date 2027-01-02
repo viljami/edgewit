@@ -123,7 +123,7 @@ config:
     ignore_headers: ["/(?i)cookie/"]
 ```
 
-`resolve_bulk_requests: true` records each operation of a `_bulk` by itself (vNEXT): who wrote or deleted which document, by its
+`resolve_bulk_requests: true` records each operation of a `_bulk` by itself (39.2.0): who wrote or deleted which document, by its
 `audit_trace_doc_id`, with its own document as the body. Without it, a `_bulk` is one granted request, and one refused one for each
 shard the user may not write to. That is an event for each document you index: keep it to the users and indices you have to watch.
 
