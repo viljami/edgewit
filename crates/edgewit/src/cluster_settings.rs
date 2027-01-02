@@ -51,7 +51,7 @@ use crate::{
     node::Node,
     params, pressure, render,
     search::{cancel, phases, pool, timeout},
-    security::switches::SENSITIVE,
+    security::switches::EMPTY_LIFTS,
     workload::busy,
 };
 
@@ -233,12 +233,9 @@ pub async fn get(
         "transient": shape(&values.transient, flat),
     });
     if defaults {
-        let is_secured = node.forwarder.security.get().is_some();
         let mut all: Map<String, Value> = known::all()
             .filter(|(name, ..)| {
-                !values.persistent.contains_key(*name)
-                    && !values.transient.contains_key(*name)
-                    && (is_secured || !SENSITIVE.contains(name))
+                !values.persistent.contains_key(*name) && !values.transient.contains_key(*name)
             })
             .map(|(name, kind, default)| {
                 let list = matches!(
@@ -300,8 +297,11 @@ pub async fn put(
     })?;
     let persistent = changes(&body, "persistent")?;
     let transient = changes(&body, "transient")?;
-    if node.forwarder.security.get().is_none() {
-        refuse_security([("persistent", &persistent), ("transient", &transient)])?;
+    if transient.contains_key(EMPTY_LIFTS) {
+        return Err(OpenSearchError::from(IndexError::illegal_argument(format!(
+            "sensitive setting [{EMPTY_LIFTS}] must be updated using persistent settings"
+        )))
+        .into());
     }
     if persistent.is_empty() && transient.is_empty() {
         return Err(OpenSearchError::from(IndexError::of(
@@ -355,19 +355,6 @@ pub async fn put(
         }),
         pretty,
     ))
-}
-
-/// Refuses the settings of security among `changes` on a node without it, as OpenSearch without its plugin does.
-fn refuse_security(changes: [(&str, &Map<String, Value>); 2]) -> Result<(), OpenSearchError> {
-    for (section, changed) in changes {
-        if let Some(name) = SENSITIVE.iter().find(|name| changed.contains_key(**name)) {
-            return Err(OpenSearchError::from(IndexError::of(
-                ErrorKind::SettingsException,
-                format!("{section} setting [{name}], not recognized"),
-            )));
-        }
-    }
-    Ok(())
 }
 
 /// The settings a body's `section` sets, flat, each value checked and as text; `null` for one to remove.
