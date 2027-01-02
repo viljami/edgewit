@@ -87,3 +87,47 @@ async fn every_node_is_counted_whichever_one_answers() {
     assert_eq!(one["_nodes"]["total"], 1, "{one}");
     assert_eq!(one["indices"]["shards"]["total"], 2, "{one}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_nodes_say_to_each_other_is_counted() {
+    let cluster = Cluster::start().await;
+    let at = cluster.node("n1");
+    let (status, created) = cluster
+        .call(at, Method::PUT, "/logs", Some(REPLICATED))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    let health = "/_cluster/health";
+    cluster
+        .wait(at, health, |health| health["status"] == "green")
+        .await;
+
+    let path = "/_nodes/stats/transport,discovery";
+    let shown = cluster.get(at, path).await;
+
+    let nodes = shown["nodes"].as_object().expect("nodes").values();
+    let number = |node: &Value, pointer: &str| {
+        let number = node.pointer(pointer).and_then(Value::as_u64);
+        number.unwrap_or_else(|| panic!("{pointer} in {node}"))
+    };
+    let mut made = 0;
+    for node in nodes {
+        for name in [
+            "server_open",
+            "total_outbound_connections",
+            "rx_count",
+            "rx_size_in_bytes",
+            "tx_count",
+            "tx_size_in_bytes",
+        ] {
+            assert!(
+                number(node, &format!("/transport/{name}")) > 0,
+                "{name} in {node}"
+            );
+        }
+        let changes = "/discovery/published_cluster_states/compatible_diffs";
+        assert!(number(node, changes) > 0, "{node}");
+        made += number(node, "/discovery/cluster_state_stats/overall/update_count");
+    }
+    // Only the manager makes them.
+    assert!(made > 0, "{shown}");
+}

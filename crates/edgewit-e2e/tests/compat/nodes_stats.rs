@@ -3,10 +3,10 @@
 //! <https://docs.opensearch.org/3.10/api-reference/nodes-apis/nodes-stats/>
 
 use rstest::rstest;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::{
-    call::{call, ok, refused},
+    call::{call, created, ok, refused},
     index::{delete_index_quietly, put_index, unique_name},
 };
 
@@ -176,5 +176,176 @@ async fn nodes_stats_accept_opensearchs_parameters_and_other_metrics() {
     ] {
         let (status, answer) = call("GET", path, None).await;
         assert_eq!(status.as_u16(), 200, "{path} -> {answer}");
+    }
+}
+
+/// The keys of `value` and of the objects in it, with the kinds of the other values.
+fn shape(value: &Value) -> Value {
+    match value {
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(name, value)| (name.clone(), shape(value)))
+            .collect(),
+        Value::Number(_) => json!("number"),
+        other => other.clone(),
+    }
+}
+
+#[rstest]
+#[case::transport("transport", json!({
+    "server_open": "number",
+    "total_outbound_connections": "number",
+    "rx_count": "number",
+    "rx_size_in_bytes": "number",
+    "tx_count": "number",
+    "tx_size_in_bytes": "number",
+}))]
+#[case::discovery("discovery", json!({
+    "cluster_state_queue": {"total": "number", "pending": "number", "committed": "number"},
+    "published_cluster_states": {
+        "full_states": "number", "incompatible_diffs": "number", "compatible_diffs": "number"
+    },
+    "cluster_state_stats": {
+        "overall": {"update_count": "number", "total_time_in_millis": "number", "failed_count": "number"}
+    },
+}))]
+#[case::task_cancellation("task_cancellation", json!({
+    "search_task": {"current_count_post_cancel": "number", "total_count_post_cancel": "number"},
+    "search_shard_task": {"current_count_post_cancel": "number", "total_count_post_cancel": "number"},
+}))]
+#[case::shard_indexing_pressure("shard_indexing_pressure", json!({
+    "stats": {},
+    "total_rejections_breakup_shadow_mode": {
+        "node_limits": "number",
+        "no_successful_request_limits": "number",
+        "throughput_degradation_limits": "number",
+    },
+    "enabled": false,
+    "enforced": false,
+}))]
+#[case::segment_replication_backpressure(
+    "segment_replication_backpressure",
+    json!({"total_rejected_requests": "number"})
+)]
+#[case::repositories("repositories", json!([]))]
+#[case::caches("caches", json!({
+    "request_cache": {
+        "size_in_bytes": "number",
+        "evictions": "number",
+        "hit_count": "number",
+        "miss_count": "number",
+        "item_count": "number",
+        "store_name": "opensearch_onheap",
+    },
+}))]
+#[case::remote_store("remote_store", json!({"last_successful_fetch_of_pinned_timestamps": "number"}))]
+#[tokio::test]
+async fn a_section_has_opensearchs_shape(#[case] metric: &str, #[case] expected: Value) {
+    let answer = ok("GET", &format!("/_nodes/stats/{metric}"), None).await;
+    let node = only_node(&answer);
+
+    assert_eq!(shape(&node[metric]), expected);
+    // Every answer has it, whatever was asked for.
+    assert!(number(node, "/native_memory/total_estimated_bytes") > 0);
+}
+
+#[tokio::test]
+async fn an_answer_that_is_kept_is_in_the_caches() {
+    let name = unique_name("nodes-caches");
+    put_index(&name, None).await;
+    let path = format!("/{name}/_doc/1?refresh=true");
+    created("PUT", &path, r#"{"n": 1}"#).await;
+    let counted = async || {
+        let answer = ok("GET", "/_nodes/stats/caches", None).await;
+        number(only_node(&answer), "/caches/request_cache/hit_count")
+    };
+    let before = counted().await;
+
+    for _ in 0..3 {
+        let path = format!("/{name}/_search?size=0&request_cache=true");
+        ok("POST", &path, Some(r#"{"query": {"match_all": {}}}"#)).await;
+    }
+    let after = counted().await;
+    delete_index_quietly(&name).await;
+
+    assert!(after >= before + 2, "{before} {after}");
+}
+
+#[tokio::test]
+async fn a_level_shows_each_index_or_shard() {
+    let name = unique_name("nodes-levels");
+    let body = json!({"settings": {"number_of_shards": 2, "number_of_replicas": 0}});
+    put_index(&name, Some(&body)).await;
+    let path = format!("/{name}/_doc/1?refresh=true");
+    created("PUT", &path, r#"{"n": 1}"#).await;
+
+    let indices = ok("GET", "/_nodes/stats/indices/docs?level=indices", None).await;
+    let shards = ok("GET", "/_nodes/stats/indices/docs?level=shards", None).await;
+    let node = ok("GET", "/_nodes/stats/indices/docs?level=node", None).await;
+    delete_index_quietly(&name).await;
+
+    let indices = &only_node(&indices)["indices"];
+    assert!(indices["docs"].is_object() && indices.get("shards").is_none());
+    assert_eq!(
+        indices["indices"][&name],
+        json!({"docs": {"count": 1, "deleted": 0}})
+    );
+
+    let shards = &only_node(&shards)["indices"];
+    assert!(shards["docs"].is_object() && shards.get("indices").is_none());
+    let copies = shards["shards"][&name].as_array().expect("shards");
+    let mut count = 0;
+    for (number, copy) in copies.iter().enumerate() {
+        assert_eq!(copy.as_object().map(Map::len), Some(1), "{copy}");
+        let shard = &copy[number.to_string()];
+        assert_eq!(shard["routing"]["state"], "STARTED", "{copy}");
+        assert_eq!(shard["routing"]["primary"], true, "{copy}");
+        assert!(shard.get("store").is_none(), "{copy}");
+        count += shard["docs"]["count"].as_u64().unwrap();
+    }
+    assert_eq!((copies.len(), count), (2, 1));
+
+    let node = &only_node(&node)["indices"];
+    assert!(node.get("indices").is_none() && node.get("shards").is_none());
+}
+
+/// Only the statistics of indices have levels.
+#[tokio::test]
+async fn a_level_matters_only_to_indices() {
+    ok("GET", "/_nodes/stats/os?level=zz", None).await;
+}
+
+#[tokio::test]
+async fn what_counts_as_a_search_that_runs_on_is_set_in_milliseconds() {
+    let path = "/_cluster/settings?include_defaults=true&flat_settings=true";
+    let defaults = &ok("GET", path, None).await["defaults"];
+    assert_eq!(defaults["task_cancellation.duration_millis"], "10000");
+    assert_eq!(defaults["task_cancellation.enabled"], "true");
+
+    for (name, value, kind, reason) in [
+        (
+            "duration_millis",
+            "5s",
+            "illegal_argument_exception",
+            "Failed to parse value [5s] for setting [task_cancellation.duration_millis]",
+        ),
+        (
+            "enabled",
+            "maybe",
+            "illegal_argument_exception",
+            "Failed to parse value [maybe] as only [true] or [false] are allowed.",
+        ),
+        (
+            "interval_millis",
+            "100",
+            "settings_exception",
+            "persistent setting [task_cancellation.interval_millis], not recognized",
+        ),
+    ] {
+        let body = format!(r#"{{"persistent": {{"task_cancellation.{name}": "{value}"}}}}"#);
+        assert_eq!(
+            refused("PUT", "/_cluster/settings", Some(&body)).await,
+            (400, kind.to_owned(), reason.to_owned())
+        );
     }
 }

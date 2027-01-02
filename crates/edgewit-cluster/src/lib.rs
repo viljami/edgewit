@@ -10,6 +10,7 @@ pub mod network;
 pub mod rpc;
 pub mod state;
 pub mod state_machine;
+pub mod traffic;
 
 use std::io::Cursor;
 

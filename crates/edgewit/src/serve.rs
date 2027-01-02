@@ -58,11 +58,31 @@ pub struct Connections {
     pub max_concurrent_streams: u32,
     /// `limits.max_connections`: the connections open at once.
     pub max_connections: usize,
-    /// Whether they are those of the node's HTTP API, which `_nodes/stats` counts.
-    pub counted: bool,
+    /// Which of them `_nodes/stats` counts.
+    pub counted: Counted,
 }
 
-/// How many connections there are and were to the HTTP API.
+/// What the connections of a listener count as in `_nodes/stats`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Counted {
+    No,
+    /// Those to the HTTP API: `http`.
+    Api,
+    /// Those of other nodes: `transport`.
+    Nodes,
+}
+
+impl Counted {
+    fn counts(self) -> Option<&'static Opened> {
+        match self {
+            Self::No => None,
+            Self::Api => Some(&HTTP),
+            Self::Nodes => Some(&NODES),
+        }
+    }
+}
+
+/// How many connections there are and were.
 #[derive(Debug, Default)]
 struct Opened {
     now: AtomicU64,
@@ -74,36 +94,43 @@ static HTTP: Opened = Opened {
     ever: AtomicU64::new(0),
 };
 
+static NODES: Opened = Opened {
+    now: AtomicU64::new(0),
+    ever: AtomicU64::new(0),
+};
+
+/// How many connections of other nodes are open.
+pub(crate) fn open_to_nodes() -> u64 {
+    NODES.now.load(Relaxed)
+}
+
 /// `http` of `_nodes/stats`.
 pub(crate) fn stats() -> Value {
     json!({"current_open": HTTP.now.load(Relaxed), "total_opened": HTTP.ever.load(Relaxed)})
 }
 
-/// A connection to the HTTP API, for as long as it is open.
-struct Open;
+/// A counted connection, for as long as it is open.
+struct Open(&'static Opened);
 
 impl Open {
-    fn new() -> Self {
-        HTTP.now.fetch_add(1, Relaxed);
-        HTTP.ever.fetch_add(1, Relaxed);
-        Self
+    fn new(counts: &'static Opened) -> Self {
+        counts.now.fetch_add(1, Relaxed);
+        counts.ever.fetch_add(1, Relaxed);
+        Self(counts)
     }
 }
 
 impl Drop for Open {
     fn drop(&mut self) {
-        HTTP.now.fetch_sub(1, Relaxed);
+        self.0.now.fetch_sub(1, Relaxed);
     }
 }
 
 impl Connections {
-    /// The same, counted for `_nodes/stats`.
+    /// The same, counted for `_nodes/stats` as `counted`.
     #[must_use]
-    pub fn with_counts(self) -> Self {
-        Self {
-            counted: true,
-            ..self
-        }
+    pub fn counted_as(self, counted: Counted) -> Self {
+        Self { counted, ..self }
     }
 }
 
@@ -119,7 +146,7 @@ impl From<&crate::config::Limits> for Connections {
         Self {
             max_concurrent_streams: limits.max_concurrent_streams,
             max_connections: usize::try_from(limits.max_connections).unwrap_or(usize::MAX),
-            counted: false,
+            counted: Counted::No,
         }
     }
 }
@@ -229,7 +256,7 @@ fn spawn_connection(
             connections,
             permit,
         } = serving;
-        let open = connections.counted.then(Open::new);
+        let open = connections.counted.counts().map(Open::new);
         match tls {
             None => connection(stream, (peer, None), app, connections, watcher).await,
             // A failed or stalled handshake concerns only that client.

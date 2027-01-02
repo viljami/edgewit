@@ -50,6 +50,10 @@ pub struct Node {
     pub nodes: Arc<Nodes>,
     /// The tasks of this node, once its API is built: a shutdown stops them (ADR 0396).
     pub tasks: OnceLock<Arc<crate::tasks::Tasks>>,
+    /// What it says to the other nodes of a cluster and hears from them (ADR 0520).
+    pub traffic: Arc<edgewit_cluster::traffic::Traffic>,
+    /// The cluster that it is in, once it has started.
+    pub cluster: OnceLock<std::sync::Weak<crate::cluster::Cluster>>,
     /// What this node knows about the nodes it asked to search (ADR 0210).
     pub adaptive: Arc<crate::adaptive::Adaptive>,
     /// How many searches the nodes of each zone get (ADR 0211).
@@ -142,6 +146,8 @@ impl Default for Node {
             disk_checks: crate::config::monitor::Health::default(),
             pressure: Arc::default(),
             async_searches: Arc::default(),
+            traffic: Arc::default(),
+            cluster: OnceLock::new(),
             adaptive: Arc::default(),
             weighted: Arc::default(),
             decommission: Arc::default(),
@@ -243,6 +249,8 @@ impl Node {
             pressure: Arc::new(crate::pressure::Pressure::new(
                 &config.indexing_pressure.memory.limit,
             )),
+            traffic: Arc::default(),
+            cluster: OnceLock::new(),
             adaptive: Arc::default(),
             certificates: config.security.enabled.then(Arc::default),
             nodes: Arc::new(Nodes::new(&config.security, nodes_dn)),

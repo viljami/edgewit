@@ -6,13 +6,15 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    body::Bytes,
+    body::{Body, Bytes, HttpBody as _},
     extract::{Path, Request, State},
     http::StatusCode,
-    middleware,
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{any, post},
 };
+
+use edgewit_cluster::traffic::Traffic;
 
 use super::{Cluster, discovery::Join, route::Context};
 use crate::{insights::between as insights, tls, workload::between};
@@ -28,6 +30,7 @@ fn of_searches() -> Router<Arc<Context>> {
 /// The transport's routes over `context`, with request bodies limited to `max_body_bytes`.
 pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
     let nodes = Arc::clone(&context.node.nodes);
+    let traffic = Arc::clone(&context.node.traffic);
     let routes = followed()
         .route("/_raft/{kind}", post(raft))
         .route("/_cluster_internal/hello", post(hello))
@@ -120,8 +123,18 @@ pub fn router(context: Arc<Context>, max_body_bytes: u64) -> Router {
     crate::limits::limit_body(routes, transport_body_limit(max_body_bytes))
         .merge(crate::limits::limit_body(forwarded, max_body_bytes))
         .layer(middleware::from_fn_with_state(nodes, tls::nodes::check))
+        .layer(middleware::from_fn_with_state(traffic, count))
         // `limits::limit_body` replaces axum's 2 MB default.
         .layer(axum::extract::DefaultBodyLimit::disable())
+}
+
+/// Counts a request of another node and its answer.
+async fn count(State(traffic): State<Arc<Traffic>>, request: Request, next: Next) -> Response {
+    let size = |body: &Body| body.size_hint().lower();
+    traffic.receive(size(request.body()));
+    let response = next.run(request).await;
+    traffic.send(size(response.body()));
+    response
 }
 
 /// What the nodes of a leader index are asked for.

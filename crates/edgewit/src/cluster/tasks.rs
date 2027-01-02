@@ -5,7 +5,10 @@
 
 use std::{
     collections::BTreeMap,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
     time::{Duration, Instant},
 };
 
@@ -75,11 +78,39 @@ struct Queued {
     reply: oneshot::Sender<Result<u64, String>>,
 }
 
+/// What became of the commands that this node proposed as the manager, since it started.
+#[derive(Debug, Default)]
+pub struct Updates {
+    done: AtomicU64,
+    failed: AtomicU64,
+    millis: AtomicU64,
+}
+
+impl Updates {
+    /// How many were applied and how many were not, and the milliseconds that the applied ones took.
+    #[must_use]
+    pub fn get(&self) -> (u64, u64, u64) {
+        let get = |count: &AtomicU64| count.load(Relaxed);
+        (get(&self.done), get(&self.failed), get(&self.millis))
+    }
+
+    fn note<T, E>(&self, answer: &Result<T, E>, since: Instant) {
+        if answer.is_ok() {
+            self.done.fetch_add(1, Relaxed);
+            let millis = u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX);
+            self.millis.fetch_add(millis, Relaxed);
+        } else {
+            self.failed.fetch_add(1, Relaxed);
+        }
+    }
+}
+
 /// The queue. Proposals go to the task [`run`] drains.
 #[derive(Debug)]
 pub struct Tasks {
     registry: Arc<Mutex<Registry>>,
     queue: mpsc::UnboundedSender<Queued>,
+    pub updates: Arc<Updates>,
 }
 
 /// A task in the list until it drops.
@@ -114,11 +145,13 @@ impl Tasks {
     #[must_use]
     pub fn new() -> (Self, Batches) {
         let (queue, batches) = mpsc::unbounded_channel();
+        let updates = Arc::<Updates>::default();
         let tasks = Self {
             registry: Arc::default(),
             queue,
+            updates: Arc::clone(&updates),
         };
-        (tasks, Batches(batches))
+        (tasks, Batches(batches, updates))
     }
 
     /// Lists a new task, waiting until [`Ticket::start`].
@@ -193,10 +226,10 @@ pub async fn as_task<T>(work: impl Future<Output = T>) -> T {
 }
 
 /// The receiving end of the queue.
-pub struct Batches(mpsc::UnboundedReceiver<Queued>);
+pub struct Batches(mpsc::UnboundedReceiver<Queued>, Arc<Updates>);
 
 /// Proposes the queued commands in batches, most urgent first, until the queue closes.
-pub async fn run(raft: Raft, Batches(mut queue): Batches) {
+pub async fn run(raft: Raft, Batches(mut queue, updates): Batches) {
     let mut batch = Vec::new();
     while queue.recv_many(&mut batch, BATCH).await > 0 {
         // Stable: commands of one priority keep their order.
@@ -206,6 +239,7 @@ pub async fn run(raft: Raft, Batches(mut queue): Batches) {
                 ticket.start();
             }
         }
+        let since = Instant::now();
         let (commands, waiting): (Vec<Command>, Vec<_>) = batch
             .drain(..)
             .map(|queued| (queued.command, (queued.ticket, queued.reply)))
@@ -217,7 +251,9 @@ pub async fn run(raft: Raft, Batches(mut queue): Batches) {
             Ok(answers) => answers,
             Err(fatal) => {
                 for (_, reply) in waiting {
-                    let _ = reply.send(Err(fatal.to_string()));
+                    let answer = Err(fatal.to_string());
+                    updates.note(&answer, since);
+                    let _ = reply.send(answer);
                 }
                 continue;
             }
@@ -229,6 +265,7 @@ pub async fn run(raft: Raft, Batches(mut queue): Batches) {
                 Some(Err(fatal)) => Err(fatal.to_string()),
                 None => Err("Raft stopped".to_owned()),
             };
+            updates.note(&answer, since);
             drop(ticket);
             let _ = reply.send(answer);
         }

@@ -364,6 +364,7 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `search.max_buckets` | `65535` | The most buckets in one answer |
 | `search.default_search_timeout` | `-1` (none) | The `timeout` of searches that give none |
 | `search.cancel_after_time_interval` | `-1` (none) | After how long a search fails (23.8.0); a search can have its own in the URL |
+| `task_cancellation.duration_millis` | `10000` | After how long a stopped search that still runs counts under `_nodes/stats/task_cancellation` (vNEXT); `task_cancellation.enabled: false` adds none up |
 | `search.phase_took_enabled` | `false` | Whether every search shows `phase_took` (23.8.0); Edgewit has one phase, `query` |
 | `thread_pool.search.queue_size` | `1000` | Searches that wait for their turn |
 | `search.default_allow_partial_results` | `true` | Whether a search that gives no `allow_partial_search_results` answers with what it found when a shard fails (28.0.0) |

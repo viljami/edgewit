@@ -164,7 +164,7 @@ impl Cluster {
         let dir = config.data_dir.join("cluster");
         let log = LogStore::open(&dir.join("raft"))?;
         let machine = StateMachine::open(&dir.join("state"))?;
-        let client = Client::with_tls(None, tls);
+        let client = Client::counted(None, tls, Arc::clone(&node.traffic));
         let seed_hosts: Vec<String> = config
             .discovery
             .seed_hosts
@@ -243,6 +243,25 @@ impl Cluster {
     #[must_use]
     pub fn state(&self) -> Arc<ClusterState> {
         self.machine.current()
+    }
+
+    /// How many states came to this node as a whole, and how many as a change, since it started.
+    #[must_use]
+    pub fn states_came(&self) -> (u64, u64) {
+        self.machine.came()
+    }
+
+    /// How many changes of the state this node has in its log but not in its state, and how many its indices do not follow yet.
+    #[must_use]
+    pub fn states_waiting(&self) -> (u64, u64) {
+        let metrics = self.raft.metrics();
+        let metrics = metrics.borrow_watched();
+        let applied = metrics.last_applied.map_or(0, |id| id.index());
+        let logged = metrics.last_log_index.unwrap_or(0);
+        (
+            logged.saturating_sub(applied),
+            applied.saturating_sub(self.synced()),
+        )
     }
 
     /// The states as they are applied.

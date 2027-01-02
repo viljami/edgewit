@@ -30,6 +30,7 @@ use crate::{
     search::{rolled_up, shard_count, whole},
     search_templates,
     security::switches,
+    tasks::stopped,
 };
 
 /// Whether each value of a forced awareness attribute must get as many copies of a shard (ADR 0458).
@@ -41,6 +42,10 @@ pub(super) const DELAYED: &str = "cluster.routing.allocation.unassigned.node_lef
 /// `value`.
 pub(super) fn of_limits(value: impl Fn(&str) -> String) {
     let is_on = |name: &str| value(name) == "true";
+    stopped::set(
+        is_on(stopped::ENABLED),
+        value(stopped::DURATION).parse().ok(),
+    );
     let refresh = value(DEFAULT_REFRESH);
     cluster_wide::set(Defaults {
         replicas: value(REPLICAS).parse().unwrap_or(1),
