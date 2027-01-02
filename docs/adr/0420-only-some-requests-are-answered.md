@@ -33,7 +33,7 @@ handler found". ADR 0364 left it out because OpenSearch shows it only to an admi
 ## Left out
 
 - `api/migrate`, `api/validate`, and `GET`, `POST` and `PUT api/cache` are in OpenSearch's specification, but OpenSearch 3.10.1 does
-  not answer them: "no handler found", and 405.
+  not answer them: "no handler found", and 405. Edgewit does since [ADR 0516](0516-security-requests-of-the-specification.md).
 - `api/nodesdn` lists the certificates of nodes that may join. OpenSearch answers it only with
   `plugins.security.nodes_dn_dynamic_config_enabled`. The nodes of an Edgewit cluster trust each other by their authority
   (`transport.tls.ca_file`, ADR 0023), so there is no list to change.

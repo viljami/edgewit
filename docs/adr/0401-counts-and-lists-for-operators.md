@@ -25,7 +25,7 @@ snapshot status of some indices, `_filecache/prune`, `_dangling` and the older f
 ## Differences that stay
 
 - OpenSearch counts most vector searches twice for each shard, once as it rewrites the query. Edgewit counts them once.
-- `_blockcache/prune`, `_cat/pit_segments`, `_tier`, `_upgrade` and the k-NN models stay unknown.
+- `_blockcache/prune`, `_cat/pit_segments`, `_tier` (now ADR 0517), `_upgrade` and the k-NN models stay unknown.
 
 ## Consequences
 

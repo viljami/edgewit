@@ -229,3 +229,18 @@ fn a_copy_moves_only_to_a_node_below_the_low_watermark(#[case] percent: u64, #[c
         .any(|copies| copies.moving.is_some());
     assert_eq!(moving, moves);
 }
+
+#[rstest]
+#[case::a_share("85%", 1_000, 400, 250)]
+#[case::full("85%", 1_000, 100, 0)]
+#[case::bytes("300b", 1_000, 400, 100)]
+#[case::exactly("400b", 1_000, 400, 0)]
+fn a_disk_has_room_below_a_watermark(
+    #[case] mark: &str,
+    #[case] total: u64,
+    #[case] free: u64,
+    #[case] room: u64,
+) {
+    let mark = Watermark::parse(mark).unwrap();
+    assert_eq!(mark.room(&DiskUsage { total, free }), room);
+}

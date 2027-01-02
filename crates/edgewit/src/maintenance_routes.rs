@@ -5,10 +5,10 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     cluster_settings, documented, index_blocks, knn_cache, maintenance, open_close, resize, scale,
-    search_analyzers, segments, settings, shard_stores, state::AppState, upgrade,
+    search_analyzers, segments, settings, shard_stores, state::AppState, tiers, upgrade,
 };
 
-/// `_flush`, `_flush/synced`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_clone`, `_split`, `_shrink` and
+/// `_flush`, `_flush/synced`, `_forcemerge`, `_cache/clear`, `_close`, `_open`, `_block`, `_scale`, `_tier`, `_clone`, `_split`, `_shrink` and
 /// `_plugins/_knn/`.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     crate::insights::routes(crate::workload::routes(router))
@@ -54,6 +54,11 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         ))
         .routes(documented(&[Method::GET], routes!(knn_cache::warm_up)))
         .routes(documented(&[Method::POST], routes!(knn_cache::clear_cache)))
+        .routes(documented(&[Method::POST], routes!(tiers::warm)))
+        .routes(documented(&[Method::POST], routes!(tiers::hot)))
+        .routes(documented(&[Method::POST], routes!(tiers::cancel)))
+        .routes(documented(&[Method::GET], routes!(tiers::status)))
+        .routes(documented(&[Method::GET], routes!(crate::cat::tiers::all)))
         .routes(documented(&[Method::GET], routes!(segments::all)))
         .routes(documented(&[Method::GET], routes!(segments::some)))
         .routes(documented(

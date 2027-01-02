@@ -433,6 +433,8 @@ curl -X POST localhost:9200/logs-2026-11/_shrink/logs-2026-11-small -H 'Content-
 | `cluster.indices.close.enable` | `true` | Whether indices can be closed (28.0.0) |
 | `action.destructive_requires_name` | `false` | Refuses to delete, close or open indices by wildcard or `_all` |
 | `cluster.max_shards_per_node` | `1000` | The most shard copies of open indices, for each data node |
+| `cluster.tiering.max_concurrent_hot_to_warm_requests` | `200` | How many indices may [move to the warm nodes](../clustering/#old-indices-on-cheaper-nodes) at once (vNEXT) |
+| `cluster.tiering.max_concurrent_warm_to_hot_requests` | `10` | The same for the way back (vNEXT) |
 | `cluster.routing.allocation.total_shards_limit` | `-1` (none) | The same for the whole cluster; not below `cluster.max_shards_per_node` (28.0.0) |
 | `cluster.ignore_dot_indexes` | `false` | Whether indices such as `.kibana` are created past both limits (28.0.0) |
 | `plugins.geospatial.ip2geo.datasource.endpoint`, `….datasource.update_interval_in_days` | that of the OpenSearch project, `3` | The manifest and the interval of [datasources](../ingestion/#places-that-stay-up-to-date) that name none (25.7.0) |

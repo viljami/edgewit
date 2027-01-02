@@ -87,6 +87,9 @@ async fn destructive_requests_must_name_their_indices(
 #[case::delete_by_query("POST", "/logs-1/_delete_by_query", json!({"query": {"match_all": {}}}))]
 #[case::settings("PUT", "/logs-1/_settings", json!({"index.refresh_interval": "5s"}))]
 #[case::template("PUT", "/_index_template/t", json!({"index_patterns": ["t-*"]}))]
+#[case::to_warm_nodes("POST", "/logs-1/_tier/warm", Value::Null)]
+#[case::to_hot_nodes("POST", "/logs-1/_tier/hot", Value::Null)]
+#[case::cancel_a_move("POST", "/_tier/_cancel/logs-1", Value::Null)]
 #[case::other_cluster_settings("PUT", "/_cluster/settings", json!({"persistent": {"search.max_buckets": 7}}))]
 #[tokio::test]
 async fn both_blocks_refuse_a_change(

@@ -34,6 +34,6 @@ accepted none of the index filters and kept the cluster ones without applying th
 - `PUT _cluster/settings {"persistent": {"cluster.routing.allocation.exclude._name": "n3"}}` drains `n3`; setting
   it back to `null` lets the balancer fill it again.
 - A primary whose only allowed nodes are gone waits unassigned (`red`), as in OpenSearch.
-- **Divergences:** no `_tier` filters (Edgewit has no data tiers); host names are not resolved, so `_host` matches
+- **Divergences:** no `_tier` filters (tiers came later, ADR 0517, and go by roles); host names are not resolved, so `_host` matches
   the published host as written; `index.routing.allocation.total_shards_per_node` and `initial_recovery` are not
   supported. The filters apply only in a cluster.

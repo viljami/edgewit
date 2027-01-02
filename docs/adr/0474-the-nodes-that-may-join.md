@@ -31,7 +31,7 @@ and with `plugins.security.nodes_dn_dynamic_config_enabled` its REST API adds na
 ## Left out
 
 - `plugins.security.cert.oid`: an object id in a certificate that makes it a node's. Name the certificates instead.
-- `GET`, `POST` and `PUT api/cache`, `api/migrate` and `api/validate`: OpenSearch 3.10.1 does not answer them either (ADR 0420).
+- `GET`, `POST` and `PUT api/cache`, `api/migrate` and `api/validate`: OpenSearch 3.10.1 does not answer them either (ADR 0420). Edgewit does since [ADR 0516](0516-security-requests-of-the-specification.md).
 
 ## Consequences
 

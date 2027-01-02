@@ -27,6 +27,7 @@ mod issue;
 pub mod methods;
 mod negotiate;
 mod nodes_dn_api;
+mod older_api;
 pub(crate) mod on_behalf;
 pub mod permitted;
 pub mod provider;

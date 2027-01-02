@@ -105,6 +105,7 @@ mod stream_aliases;
 mod synonyms;
 mod tasks;
 mod term_vectors;
+mod tiers;
 mod tls;
 mod transforms;
 mod transport;

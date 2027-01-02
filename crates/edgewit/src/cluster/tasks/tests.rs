@@ -61,6 +61,9 @@ use super::{NOT_THE_MANAGER, Priority, Tasks, of_command, of_request, why};
     Priority::Normal,
     "delete-search-pipeline-p"
 )]
+#[case::to_warm("POST", "/logs/_tier/warm", Priority::Urgent, "hot to warm tiering")]
+#[case::to_hot("POST", "/logs/_tier/hot", Priority::Urgent, "warm to hot tiering")]
+#[case::cancel("POST", "/_tier/_cancel/logs", Priority::Immediate, "cancel tiering")]
 #[case::other("POST", "/logs/_close", Priority::Normal, "POST /logs/_close")]
 fn a_request_is_named_as_opensearch_names_its_task(
     #[case] method: &str,

@@ -2,7 +2,7 @@
 //! to the nodes with the `data` role. No copy holds data of its own, so a shard whose node is gone starts again on any
 //! other warm node.
 
-use super::{ClusterState, Copies, IndexShards, Member, search};
+use super::{ClusterState, Copies, IndexShards, Member, search, tier::Tier};
 
 /// The version that applies this.
 pub const SINCE: (u64, u64) = (7, 13);
@@ -26,10 +26,16 @@ impl ClusterState {
 }
 
 impl IndexShards {
+    /// Whether its copies belong on the nodes with the `warm` role: it is searched from a snapshot, or was moved there
+    /// (ADR 0517).
+    fn is_warm(&self) -> bool {
+        self.searchable || self.tier == Some(Tier::Warm)
+    }
+
     /// Whether the roles of `member` let it hold copies of this index.
     #[must_use]
     pub fn fits(&self, member: &Member) -> bool {
-        if self.searchable {
+        if self.is_warm() {
             member.is_warm()
         } else {
             member.has("data")
@@ -45,7 +51,7 @@ impl IndexShards {
         (!self.fits(member)).then(|| {
             let why = format!(
                 "Routing pools are incompatible. Shard pool: [{}], node pool: [{}]",
-                pool(self.searchable),
+                pool(self.is_warm()),
                 pool(member.is_warm())
             );
             ("target_pool", why)

@@ -349,6 +349,16 @@ pub(super) const SEGMENT_REPLICATION: Table = Table {
     ],
 };
 
+pub(super) const TIERS: Table = Table {
+    api: "tier",
+    columns: &[
+        Column::left("index", "i,idx", "index name"),
+        Column::left("state", "", " the current state of the migration"),
+        Column::left("source", "", " source tier"),
+        Column::left("target", "", " destination tier"),
+    ],
+};
+
 pub(super) const TEMPLATES: Table = Table {
     api: "templates",
     columns: &[

@@ -13,7 +13,9 @@ on the [releases page](../releases/).
 
 Since 37.4.0 a search also takes [a question instead of a query](../../guides/agentic-search/), which an agent turns into one. Since 37.7.0 [`semantic` fields](../../guides/semantic-search/#one-field-that-does-it-all) embed their own text. Since 38.1.0 [`sparse_vector` fields](../../guides/sparse-search/#numbers-instead-of-words) and [`text_image_embedding`](../../guides/semantic-search/#pictures) are there too, so every field and processor of neural search is.
 
-The direction from here is parity with the API of OpenSearch: the settings, options and requests that are still missing, one after the other. Say what you miss, and it comes first.
+Since vNEXT Edgewit answers every request of OpenSearch's API specification. [Tiers](../../guides/clustering/#old-indices-on-cheaper-nodes), which move old indices to cheaper nodes, were the last.
+
+The direction from here is parity in what is inside the requests: the settings, options and fields that are still missing, one after the other. Say what you miss, and it comes first.
 What OpenSearch has and Edgewit lacks is on the compatibility page: [requests](../../reference/compatibility/#api-parity), and
 [options, queries and fields](../../reference/compatibility/#not-supported-yet).
 

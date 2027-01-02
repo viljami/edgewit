@@ -30,7 +30,8 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **Clusters:** an elected manager (Raft), replicas with failover, nodes that only search, disk watermarks, zones, rolling upgrades, nodes that [give their primaries away](https://viljami.github.io/edgewit/guides/clustering/#replace-nodes) before you stop them (25.11.0), [primaries spread evenly](https://viljami.github.io/edgewit/guides/clustering/#spread-the-primaries) (30.1.0), and search
   and replication across clusters.
 - **Shards in object storage:** a write is acknowledged once S3, Azure, Google Cloud or a shared directory holds it, and
-  the shards of a lost node come back from there (7.13.0).
+  the shards of a lost node come back from there (7.13.0). Such an index can
+  [move to cheaper nodes](https://viljami.github.io/edgewit/guides/clustering/#old-indices-on-cheaper-nodes) when it gets old, and stay writable (vNEXT).
 - **Backups:** incremental snapshots to a directory, S3, Azure or Google Cloud, on a schedule, at a speed you set. Old ones can be searched
   where they are, without restoring them (7.13.0).
 - **Security, on by default:** HTTPS, users, roles, sign-in with OpenID Connect, SAML, JSON Web Tokens, LDAP or Active Directory, Kerberos, a client certificate, a proxy, anonymous access where you allow it, document- and field-level security,

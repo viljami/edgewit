@@ -220,6 +220,7 @@ pub(crate) async fn alone(engine: &Arc<Engine>, node: &Node) -> Result<ClusterSt
                     shards: meta.settings.number_of_shards,
                     replicas: meta.settings.number_of_replicas,
                     searchable: meta.settings.searchable.is_some(),
+                    tier: crate::tiers::of(&meta.settings),
                     search: Wanted {
                         copies: meta.settings.number_of_search_replicas(),
                         only: false,

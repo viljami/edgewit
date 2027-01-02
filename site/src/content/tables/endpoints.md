@@ -79,6 +79,10 @@
 
 | `POST /{index}/_close`, `POST /{index}/_open` | Close and open indices |
 
+| `POST /{index}/_tier/warm`, `…/_tier/hot`, `POST /_tier/_cancel/{index}` | [Move an index to cheaper nodes](../../guides/clustering/#old-indices-on-cheaper-nodes) and back while it is used. In OpenSearch they are experimental, and answer only with a feature flag (vNEXT) |
+
+| `GET /{index}/_tier`, `GET /_tier/all` | How far an index is with its move, and all that move (vNEXT) |
+
 | `POST /{index}/_scale` | Leave an index only its [search replicas](../../guides/clustering/#nodes-that-only-search), or bring the other copies back (10.0.0) |
 
 | `PUT /{index}/_block/{block}` | Turn on a [block](../../guides/configuration/#block-an-index): `write`, `read`, `read_only` or `metadata` (7.9.0) |
@@ -263,4 +267,4 @@
 
 | `/_plugins/<name>/…` | Forwarded to a [sidecar plugin](../../guides/plugins/) configured under that name, which cannot be the name of one of the APIs above |
 
-| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `api/tenancy/config` and [`api/securityconfig`](../../guides/single-sign-on/#change-it-over-the-rest-api) with changes (25.10.0); [tokens on behalf of a user](../../guides/services/), `api/certificates`, `api/ssl` and `whoami` (25.4.0); [`api/allowlist`](../../guides/users-and-roles/#answer-only-some-requests) (25.10.0); [`api/nodesdn`](../../guides/clustering/#name-the-nodes) (33.1.0); `DELETE api/cache`. See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |
+| `/_plugins/_security/…` | Security plugin: `authinfo`, `health`, `dashboardsinfo`, `api/account`, `api/permissionsinfo`; users, roles, role mappings, action groups and tenants with `GET`, `PUT`, `PATCH` and `DELETE`; `api/apitokens`; `POST api/authtoken`, which gives a token for the answer of a SAML provider; `api/audit`; `api/tenancy/config` and [`api/securityconfig`](../../guides/single-sign-on/#change-it-over-the-rest-api) with changes (25.10.0); [tokens on behalf of a user](../../guides/services/), `api/certificates`, `api/ssl` and `whoami` (25.4.0); [`api/allowlist`](../../guides/users-and-roles/#answer-only-some-requests) (25.10.0); [`api/nodesdn`](../../guides/clustering/#name-the-nodes) (33.1.0); `DELETE api/cache`; `GET`, `POST` and `PUT api/cache`, `api/migrate` and `api/validate`, which [do nothing and say so](../../guides/users-and-roles/#requests-of-older-tools), and which OpenSearch 3.10 has dropped (vNEXT). See [Users and roles](../../guides/users-and-roles/) and [Audit logs](../../guides/audit-logs/) |

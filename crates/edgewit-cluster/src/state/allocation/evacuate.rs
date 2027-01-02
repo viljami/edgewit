@@ -44,6 +44,7 @@ pub(super) fn evacuate(state: &mut ClusterState, load: &Load, rules: &Rules) -> 
 /// Starts one move of a copy that may not stay on its node to the lightest live data node that has `room` for it, is
 /// below the low watermark, passes the index's filters and awareness, and holds no copy of that shard: a replica
 /// before a primary, unless `cluster.routing.allocation.shard_movement_strategy` says otherwise (ADR 0458).
+/// The replicas of an index that moves to another tier wait for their primary.
 /// Only copies that the cluster's or the index's `routing.allocation.enable` allows (ADR 0133, 0308), and of a shard whose copies are all in sync. The shard's copies before the move, and where to.
 fn start(
     state: &mut ClusterState,
@@ -76,7 +77,8 @@ fn start(
     let find = |copy: Copy, on: &dyn Fn(&Copies) -> Vec<&String>| {
         copies().enumerate().find_map(|(position, (uuid, copies))| {
             let is_still = copies.moving.is_none() && copies.behind().next().is_none();
-            if !is_still || !enables.of(uuid).allocates(copy) {
+            let waits = copy == Copy::Replica && state.is_off_tier(uuid, copies);
+            if !is_still || waits || !enables.of(uuid).allocates(copy) {
                 return None;
             }
             on(copies)

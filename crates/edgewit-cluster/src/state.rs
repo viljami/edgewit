@@ -95,6 +95,9 @@ pub struct IndexShards {
     /// Whether it is searched from a snapshot (ADR 0143): its data is in a repository, not on its nodes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub searchable: bool,
+    /// The nodes that it was moved to (ADR 0517); none for an index that stayed where it was created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<tier::Tier>,
     /// The copies that only search (ADR 0144).
     #[serde(default, skip_serializing_if = "search::Wanted::is_none")]
     pub search: search::Wanted,
@@ -174,37 +177,6 @@ pub enum Command {
     Reroute(Vec<reroute::Reroute>),
     /// Primaries start again from their repositories (ADR 0142).
     Restore(restore::Restore),
-}
-
-impl std::fmt::Display for Command {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Bootstrap { cluster_uuid } => write!(f, "bootstrap {cluster_uuid}"),
-            Self::Join(member) => write!(f, "join {} ({})", member.name, member.id),
-            Self::Live(live) | Self::LiveAt { live, .. } => write!(f, "live {}", live.len()),
-            Self::Tick(at) => write!(f, "tick {at}"),
-            Self::Metadata(metadata) => write!(f, "metadata, {} indices", metadata.indices.len()),
-            Self::MetadataDiff(diff) => write!(
-                f,
-                "metadata diff, {} files and {} indices",
-                diff.files.len(),
-                diff.indices.len()
-            ),
-            Self::InSync(copy) => write!(
-                f,
-                "in sync [{}][{}] on {}",
-                copy.uuid, copy.shard, copy.node
-            ),
-            Self::Stale(copy) => {
-                write!(f, "stale [{}][{}] on {}", copy.uuid, copy.shard, copy.node)
-            }
-            Self::Disk(disks) => write!(f, "disk usage of {} nodes", disks.len()),
-            Self::Remove(node) => write!(f, "remove {node}"),
-            Self::Exclude(nodes) => write!(f, "exclude {} from voting", nodes.len()),
-            Self::Reroute(commands) => write!(f, "reroute, {} commands", commands.len()),
-            Self::Restore(restore) => write!(f, "restore {} indices", restore.indices.len()),
-        }
-    }
 }
 
 /// The state every node holds.
@@ -483,6 +455,7 @@ mod copies;
 pub mod copying;
 pub mod diff;
 pub mod disk;
+mod display;
 pub mod drain;
 pub mod enable;
 pub mod explain;
@@ -495,4 +468,5 @@ pub mod search;
 pub mod searchable;
 #[cfg(test)]
 mod tests;
+pub mod tier;
 pub mod transient;

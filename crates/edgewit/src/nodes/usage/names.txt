@@ -212,6 +212,7 @@ get_task_action GET /_tasks/{}
 get_weighted_routing_action GET /_cluster/routing/awareness/{}/weights
 get_workflow_action GET /_plugins/_alerting/workflows/{}
 get_workflow_alerts_action GET /_plugins/_alerting/workflows/alerts
+hot_tier_action POST /{}/_tier/hot
 import_dangling_index POST /_dangling/{}
 index_alerting_comment_action POST,PUT /_plugins/_alerting/comments/{}
 index_delete_aliases_action DELETE /{}/_alias/{}
@@ -460,7 +461,7 @@ upload_stats GET /_plugins/geospatial/_upload/stats
 validate_query_action GET,POST /_validate/query
 validate_query_action GET,POST /{}/_validate/query
 verify_repository_action POST /_snapshot/{}/_verify
-warm_tiering_action POST /{}/_tier/warm
+warm_tier_action POST /{}/_tier/warm
 wlm_stats_action GET /_list/wlm_stats
 wlm_stats_action GET /_list/wlm_stats/stats/{}
 wlm_stats_action GET /_list/wlm_stats/{}/stats

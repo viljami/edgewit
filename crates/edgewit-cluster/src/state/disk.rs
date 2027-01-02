@@ -48,6 +48,19 @@ impl Watermark {
             Self::FreeBytes(limit) => disk.free < limit,
         }
     }
+
+    /// The bytes `disk` can take before it is above this watermark.
+    #[must_use]
+    pub fn room(self, disk: &DiskUsage) -> u64 {
+        let kept = match self {
+            Self::UsedPpm(limit) => {
+                let kept = u128::from(disk.total) * u128::from(MILLION.saturating_sub(limit));
+                u64::try_from(kept / u128::from(MILLION)).unwrap_or(u64::MAX)
+            }
+            Self::FreeBytes(limit) => limit,
+        };
+        disk.free.saturating_sub(kept)
+    }
 }
 
 /// A decimal number such as `85` or `0.855` times ten to the `places`; digits past them are dropped.

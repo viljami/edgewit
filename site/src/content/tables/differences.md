@@ -312,6 +312,10 @@
 
 | Search replicas | `index.auto_expand_search_replicas`; a lost copy waits a minute before it starts elsewhere; copies move to a search node that joins | that setting is refused; a lost copy starts elsewhere at once; copies stay where they are (10.0.0) |
 
+| Index tiers (`_tier`) | experimental, behind a flag; a warm copy stays in the repository, and its node reads parts of it through a cache; a move waits until every replica has a node of the tier; a node with `warm` is not hot | no flag; a warm copy is a whole one on the disk of its node; a move ends without the replicas that find no node; a node with `data` and `warm` is both (vNEXT) |
+
+| Security requests that do nothing | 3.10 has dropped `GET`, `POST` and `PUT api/cache`, `api/migrate` and `api/validate` | answers as 2.19 did: a 501, and a 400 that says there is nothing to migrate (vNEXT) |
+
 | Searchable snapshots | search the snapshot's own Lucene files; without a warm node the shards stay unassigned; the snapshots may be 5 times the size of the cache | the first restore of a snapshot makes its segments, kept beside it in the repository; without a warm node the restore is a 400; no limit relative to the cache |
 
 | Failed logins in a cluster | each node counts and blocks a client address on its own | every node counts the failures of all nodes, so a blocked client is blocked everywhere (8.2.0, see [Failed logins](../../guides/authentication/#failed-logins)) |

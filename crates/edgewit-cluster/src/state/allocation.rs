@@ -29,6 +29,7 @@
 //! - A node gets no copy past `total_shards_per_node`, the cluster's or the index's, and one past it has copies moved
 //!   off (ADR 0141).
 //! - A node that is drained for a deployment gets no primary, and its primaries move off (ADR 0405).
+//! - The copies of an index that moves to another tier go there, each primary before its replicas ([`super::tier`]).
 //! - The copies that only search are allocated apart ([`super::search`]).
 //! - `cluster.routing.allocation.enable` says which copies may be put on a node at all, and
 //!   `cluster.routing.rebalance.enable` which may move only to even out counts (ADR 0133); an index may say both for
@@ -43,7 +44,7 @@ use super::{
     disk::Level,
     enable::{Copy, Enable},
     load::Load,
-    search, searchable,
+    search, searchable, tier,
 };
 
 /// The disk level of each live data node that has one, by node id.
@@ -250,6 +251,11 @@ pub fn allocate(state: &mut ClusterState) {
                 members.contains_key(copies.primary.as_deref().unwrap_or("")),
             );
             settle(copies);
+            if index.tier.is_some() {
+                tier::follow(copies, |node| {
+                    members.get(node).is_some_and(|member| index.fits(member))
+                });
+            }
         }
     }
     let mut load = Load::new(state);
@@ -280,8 +286,9 @@ pub fn allocate(state: &mut ClusterState) {
             if copies.primary.is_none() {
                 continue;
             }
+            let waits = state.is_off_tier(uuid, copies);
             remove_surplus(copies, wanted + usize::from(copies.moving.is_some()));
-            while copies.replicas.len() < wanted && enable.allocates(Copy::Replica) {
+            while !waits && copies.replicas.len() < wanted && enable.allocates(Copy::Replica) {
                 let Some(node) = target(&load, copies, Level::Low) else {
                     break;
                 };
@@ -339,7 +346,7 @@ fn levels(state: &ClusterState, data: usize) -> Levels {
 
 /// Ends the move of `copies` once its new copy is in sync, or drops it when either node is gone; the new copy then
 /// stays an ordinary replica, kept when one is wanted.
-fn settle(copies: &mut Copies) {
+pub(super) fn settle(copies: &mut Copies) {
     let Some(Move { from, to }) = copies.moving.clone() else {
         return;
     };
