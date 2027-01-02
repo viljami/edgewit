@@ -28,6 +28,7 @@ use objects::Objects;
 
 pub mod aligned;
 pub mod candidates;
+mod explained;
 pub mod inner_hits;
 mod joined;
 pub mod objects;
@@ -259,6 +260,9 @@ pub fn compile(ctx: &Context<'_>, query: &Nested) -> Result<Compiled, IndexError
     limits::check_depth(ctx, ctx.nesting.depth, query)?;
     let mut joined = Joined::new(ctx.searcher, query.score_mode, query.boost);
     if is_mapped(ctx, query)? {
+        if let Some(address) = ctx.explained {
+            return explained::compile(ctx, query, joined, address);
+        }
         if let Some(told) = candidates::told(ctx, query) {
             return super::compile::compile(&told, ctx);
         }

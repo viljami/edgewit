@@ -21,6 +21,7 @@ use crate::{
     geo::{self, Point, Refusal},
     mapping::{FieldType, Mappings},
     moment::Unit,
+    similarity::whole,
     store::FIELDS,
     units::time_value,
 };
@@ -289,8 +290,8 @@ impl Measure {
         out.add_const("weight", weight);
         match self {
             Self::Dates { origin, pivot } => {
-                out.add_const("pivotDistance", pivot.as_());
-                out.add_const("origin", origin.as_());
+                add_whole(&mut out, "pivotDistance", pivot);
+                add_whole(&mut out, "origin", origin);
             }
             Self::Places { origin, pivot } => {
                 out.add_const("pivotDistance", pivot.as_());
@@ -299,7 +300,7 @@ impl Measure {
             }
         }
         match at {
-            At::Date(value) => out.add_const("current value", value.as_()),
+            At::Date(value) => add_whole(&mut out, "current value", value),
             At::Place(place) => {
                 out.add_const("current lat", place.lat.as_());
                 out.add_const("current lon", place.lon.as_());
@@ -383,6 +384,14 @@ impl Scorer for NearScorer {
     fn score(&mut self) -> Score {
         let near = self.measure.nearest(&self.columns, self.docs.doc());
         near.map_or(0.0, |near| self.measure.score(near.distance, self.weight))
+    }
+}
+
+/// Adds the number `value` to what `explanation` is computed from, a date before 1970 rounded.
+fn add_whole(explanation: &mut Explanation, what: &'static str, value: i64) {
+    match u64::try_from(value) {
+        Ok(value) => explanation.add_detail(whole(what, value)),
+        Err(_) => explanation.add_const(what, value.as_()),
     }
 }
 

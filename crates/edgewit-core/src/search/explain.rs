@@ -5,7 +5,7 @@
 use num_traits::AsPrimitive;
 use serde_json::{Map, Value, json};
 use tantivy::{
-    DocAddress, DocId, DocSet, SegmentReader, TERMINATED, Term,
+    DocAddress, DocSet, TERMINATED, Term,
     query::{EnableScoring, Explanation},
     schema::IndexRecordOption,
 };
@@ -13,32 +13,16 @@ use tantivy::{
 use super::{
     Filters, aliased,
     bm25::f32_of,
-    clauses,
-    column::Columns,
-    combined_fields, compile,
-    describe::{self, describe, expanded},
+    clauses, compile,
+    describe::{describe, expanded},
     filtered,
-    full_text::{Match, MatchPhrase, Operator},
     hybrid::Hybrid,
-    match_none::REASON,
     nested::Nesting,
     now,
-    phrase_prefix::PhrasePrefix,
     query::Query,
-    related::Related,
     sort::score_value,
 };
-use crate::{
-    catalog::IndexMeta,
-    error::IndexError,
-    fields,
-    mapping::{FieldType, Mappings},
-    shard::Shard,
-    similarity, stop,
-};
-
-/// What Lucene says of a document that has the words of a phrase, but not side by side.
-const NO_PHRASE: &str = "no matching phrase";
+use crate::{catalog::IndexMeta, error::IndexError, shard::Shard, similarity, stop};
 
 /// Document `id` of `shard` against `query` (through `meta`'s alias filter): `None` when the document is not
 /// there, else whether it matches and the explanation.
@@ -142,195 +126,36 @@ pub fn at(
     query: &Query,
     address: DocAddress,
 ) -> Result<(bool, Value), IndexError> {
-    let (searcher, mappings) = (ctx.searcher, ctx.mappings);
+    let ctx = &compile::Context {
+        explained: Some(address),
+        ..*ctx
+    };
     let query = &*aliased::on(ctx, query);
     let compiled = clauses::compile(query, ctx)?;
     let weight = compiled
-        .weight(EnableScoring::enabled_from_searcher(searcher))
+        .weight(EnableScoring::enabled_from_searcher(ctx.searcher))
         .map_err(io)?;
-    let query = &*expanded(query, ctx);
-    let reader = searcher.segment_reader(address.segment_ord);
-    let doc = address.doc_id;
-    let explained = weight.explain(reader, doc);
+    let reader = ctx.searcher.segment_reader(address.segment_ord);
+    let explained = weight.explain(reader, address.doc_id);
     // It matches, but its score cannot be told.
     stop::check()?;
-    Ok(match explained {
-        Ok(explanation) => (true, shown(query, mappings, tree(&explanation))),
-        Err(_) => (
-            false,
-            json!({
-                "value": 0.0,
-                "description": match query {
-                    Query::MatchNone => REASON.to_owned(),
-                    Query::Related(related) => unrelated(related, ctx, reader, doc)?,
-                    Query::Intervals(_) => "no matching intervals".to_owned(),
-                    Query::Span(_) => "no matching term".to_owned(),
-                    Query::CombinedFields(query) if combined_fields::is_one_word(mappings, query) => {
-                        "no matching term".to_owned()
-                    }
-                    Query::MatchPhrase(MatchPhrase { field, query, analyzer, .. })
-                        if has_words(ctx, (reader, doc), &words(field, query, analyzer.as_ref(), false))? =>
-                    {
-                        NO_PHRASE.to_owned()
-                    }
-                    Query::PhrasePrefix(PhrasePrefix { field, query, analyzer, .. })
-                        if has_words(
-                            ctx,
-                            (reader, doc),
-                            &words(field, &query.as_str().into(), analyzer.as_ref(), true),
-                        )? =>
-                    {
-                        NO_PHRASE.to_owned()
-                    }
-                    _ => unmatched(query, mappings, doc),
-                },
-                "details": [],
-            }),
-        ),
-    })
-}
-
-/// Why Lucene says that `doc` is none of those that `related` finds.
-fn unrelated(
-    related: &Related,
-    ctx: &compile::Context<'_>,
-    reader: &SegmentReader,
-    doc: DocId,
-) -> Result<String, IndexError> {
-    let join = ctx.mappings.join();
-    let ids = join.and_then(|join| Some(join.ids(related.parent(&join)?)));
-    let id = match ids {
-        Some(ids) => Columns::open(reader, &ids).map_err(io)?.texts(doc).pop(),
-        None => None,
+    let Ok(explanation) = explained else {
+        let query = &*expanded(query, ctx);
+        return Ok((false, unmet::why(ctx, query, &compiled, address)?));
     };
-    Ok(id.map_or_else(
-        || "Not a match".to_owned(),
-        |id| format!("Not a match, join value {id}"),
-    ))
+    let mut tree = tree(&explanation);
+    if let Query::Range(_) = query {
+        // Alone, it need not find every document.
+        let shown = describe(query, ctx.mappings);
+        if shown.contains("Approximate(") {
+            tree["description"] = executed(&shown).into();
+        }
+    }
+    Ok((true, tree))
 }
 
 fn io(err: tantivy::TantivyError) -> IndexError {
     IndexError::from(std::io::Error::other(err))
-}
-
-/// A leaf's description as Lucene's query shows it, where Edgewit's own scorer has no details to give: a `bool` of
-/// one `filter` clause is that clause, scoring 0.
-fn shown(query: &Query, mappings: &Mappings, mut tree: Value) -> Value {
-    let inner = match query {
-        Query::FunctionScore(query) => Some(&query.query),
-        Query::ScriptScore(query) if query.is_painless() => Some(&query.query),
-        _ => None,
-    };
-    if let Some(inner) = inner {
-        let inner = executed(&describe(inner, mappings));
-        name_constants(&mut tree, &inner);
-        return tree;
-    }
-    let details = tree["details"].as_array();
-    // Lucene shows nothing for a `knn`, so what found it is said.
-    // And for a query of related documents, the id they share; for a `percolate`, its name.
-    if matches!(
-        query,
-        Query::Knn(_) | Query::Related(_) | Query::Percolate(_)
-    ) || details.is_some_and(|details| !details.is_empty())
-    {
-        return tree;
-    }
-    tree["description"] = match query {
-        Query::Bool(inner)
-            if inner.must.is_empty() && inner.should.is_empty() && inner.must_not.is_empty() =>
-        {
-            match inner.filter.as_slice() {
-                [only] => format!("{}^0.0", executed(&describe(only, mappings))).into(),
-                _ => executed(&describe(query, mappings)).into(),
-            }
-        }
-        _ => executed(&describe(query, mappings)).into(),
-    };
-    tree
-}
-
-/// What tantivy calls it.
-const CONSTANT: &str = "Const";
-
-/// Calls what gives every document the same score `name`, wherever `tree` shows it.
-fn name_constants(tree: &mut Value, name: &str) {
-    if tree["description"] == CONSTANT {
-        tree["description"] = name.into();
-    }
-    for detail in tree["details"].as_array_mut().into_iter().flatten() {
-        name_constants(detail, name);
-    }
-}
-
-/// The words of a phrase, wherever they stand.
-fn words(field: &str, text: &Value, analyzer: Option<&String>, last_is_prefix: bool) -> Match {
-    Match {
-        operator: Operator::And,
-        analyzer: analyzer.cloned(),
-        last_is_prefix,
-        ..Match::new(field, text.clone())
-    }
-}
-
-/// Whether the document has all `words` in a field that is scored.
-fn has_words(
-    ctx: &compile::Context<'_>,
-    (reader, doc): (&SegmentReader, DocId),
-    words: &Match,
-) -> Result<bool, IndexError> {
-    if !is_scored(ctx.mappings, &words.field) {
-        return Ok(false);
-    }
-    let compiled = compile::compile(&Query::Match(words.clone()), ctx)?;
-    let weight = compiled.weight(EnableScoring::disabled_from_searcher(ctx.searcher));
-    let mut scorer = weight
-        .and_then(|weight| weight.scorer(reader, 1.0))
-        .map_err(io)?;
-    Ok(scorer.doc() <= doc && scorer.seek(doc) == doc)
-}
-
-/// Whether the field at `path` is a `text` whose words are scored.
-fn is_scored(mappings: &Mappings, path: &str) -> bool {
-    matches!(fields::lookup(mappings, path), Some(FieldType::Text(text)) if !text.match_only)
-}
-
-/// Why Lucene says that `doc` does not match `query`: the reason that nothing would, if there is one.
-fn unmatched(query: &Query, mappings: &Mappings, doc: DocId) -> String {
-    let shown = describe(query, mappings);
-    let shown = executed(unboosted(&shown).map_or(&*shown, |(query, _)| query));
-    let reason = shown.strip_prefix("MatchNoDocsQuery(\"");
-    if let Some(reason) = reason.and_then(|reason| reason.strip_suffix("\")")) {
-        return reason.to_owned();
-    }
-    let is_one_word = !shown.contains([' ', '*', '~', '"']);
-    match query {
-        Query::FunctionScore(query) => unmatched(&query.query, mappings, doc),
-        Query::Boosting(query) => unmatched(&query.positive, mappings, doc),
-        Query::Blended(_) => "No matching clause".to_owned(),
-        Query::DisMax { queries, .. } => match queries.as_slice() {
-            [only] => unmatched(only, mappings, doc),
-            _ => "No matching clause".to_owned(),
-        },
-        Query::MultiMatch(query) => describe::only(mappings, query).map_or_else(
-            || "No matching clause".to_owned(),
-            |only| unmatched(&only, mappings, doc),
-        ),
-        Query::MatchPhrase(MatchPhrase { field, .. })
-        | Query::PhrasePrefix(PhrasePrefix { field, .. })
-            if is_scored(mappings, field) && shown.contains(":\"") =>
-        {
-            "no matching terms".to_owned()
-        }
-        Query::Term { field, .. }
-        | Query::Match(Match { field, .. })
-        | Query::MatchPhrase(MatchPhrase { field, .. })
-            if is_scored(mappings, field) && is_one_word =>
-        {
-            "no matching term".to_owned()
-        }
-        _ => format!("{shown} doesn't match id {doc}"),
-    }
 }
 
 /// The part of a query, `shown` as [`describe`] does, that looks at a single document: the approximation of a query that
@@ -350,6 +175,20 @@ fn executed(shown: &str) -> String {
             .unwrap_or(shown)
             .to_owned(),
     }
+}
+
+/// `shown` with the query that each approximation stands for instead: inside another query Lucene runs that.
+fn original(mut shown: String) -> String {
+    const WRAPPER: &str = "ApproximateScoreQuery(originalQuery=";
+    const LAST: &str = ", approximationQuery=Approximate(";
+    while let Some(start) = shown.find(WRAPPER)
+        && let Some(last) = shown[start..].find(LAST).map(|last| start + last)
+        && let Some(end) = shown[last..].find("))").map(|end| last + end)
+    {
+        shown.replace_range(last..end + 2, "");
+        shown.replace_range(start..start + WRAPPER.len(), "");
+    }
+    shown
 }
 
 /// The query and the boost of `(query)^boost`.
@@ -427,8 +266,11 @@ fn node(mut fields: Map<String, Value>) -> Value {
     };
     let boost = description.as_str().and_then(boosted::of);
     if let (Some(boost), [clause]) = (boost, details.as_mut_slice()) {
+        // What it says of itself has the boost already.
+        let said = clause["description"].clone();
         let mut boosted = boosted::hand_down(clause.take(), boost);
         boosted["value"] = value;
+        boosted["description"] = said;
         return boosted;
     }
     json!({"value": value, "description": description, "details": details})
@@ -437,3 +279,5 @@ fn node(mut fields: Map<String, Value>) -> Value {
 pub(super) mod boosted;
 #[cfg(test)]
 mod tests;
+pub(super) mod told;
+mod unmet;

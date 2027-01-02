@@ -18,6 +18,7 @@ use crate::{
         boolean::lazy::{Judge, Postponed},
         compile::{self, Compiled, Context},
         describe::{boosted, describe},
+        explain::told,
         query::Query,
         uncreated,
     },
@@ -78,7 +79,8 @@ pub fn compile(ctx: &Context<'_>, query: &Query) -> Result<Option<Compiled>, Ind
             uncreated::by(ctx, why)
         }
     })?;
-    Ok(Some(Box::new(OnField(Arc::new(asked)))))
+    let compiled = Box::new(OnField(Arc::new(asked)));
+    Ok(Some(told::named(ctx, query, compiled)))
 }
 
 /// The error for a span query on the word `value` of the derived field `path`, which has no places of words.

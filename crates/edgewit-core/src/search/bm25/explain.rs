@@ -216,6 +216,19 @@ impl TextQuery {
         Ok(Some(sum))
     }
 
+    /// The query as Lucene shows it, without boosts.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        let clauses = self.clauses.iter();
+        let clauses: Vec<String> = clauses.map(|clause| shown(&self.path, clause)).collect();
+        let all = clauses.join(" ");
+        if self.minimum > 1 {
+            format!("({all})~{}", self.minimum)
+        } else {
+            all
+        }
+    }
+
     /// The explanation of one clause, which scores `value`.
     fn weight(
         &self,
