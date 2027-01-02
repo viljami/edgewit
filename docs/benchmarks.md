@@ -55,6 +55,10 @@ starts a server finds the documents again, and checks that the servers report th
 
 - **Corpus:** OpenSearch Benchmark's [`http_logs`](https://github.com/opensearch-project/opensearch-benchmark-workloads/tree/main/http_logs)
   web server logs. `documents-181998` has 2.7M documents (364 MB); larger files work the same way.
+- **Sensor readings:** `--readings N` loads generated ones in place of the logs, and sends the searches of a dashboard:
+  the average, lowest and highest temperature of each sensor over an hour, a day, a week and a month, one sensor alone, the rooms,
+  and the latest readings. 20 sensors report every 20 seconds, so 2,592,000 readings are 30 days
+  ([`sensors.rs`](../crates/edgewit-bench/src/sensors.rs)).
 - **Mapping:** `http_logs`' own for the fields the corpus holds: `clientip` is `ip` (Quickwit's `ip` too) and
   `request.raw` has `ignore_above: 256`; `message` and `geoip` are left out (that file has neither). Before 2.12,
   Edgewit had no `ip` type, so `clientip` was a `keyword`.
@@ -85,9 +89,13 @@ starts a server finds the documents again, and checks that the servers report th
   work that run led to is ADR 0031. After ADRs 0036 and 0037 came
   [`2026-12-19-three-way.md`](../bench/compare/results/2026-12-19-three-way.md), and after ADRs 0082 to 0084 (compact
   ids, zstd documents and a faster `_bulk`, Edgewit 3.43.0)
-  [`2026-12-21-smaller-faster-bulk.md`](../bench/compare/results/2026-12-21-smaller-faster-bulk.md). The latest is
-  [`three-way-2026-12-29.md`](benchmarks/three-way-2026-12-29.md), with Edgewit 29.0.1. The day before,
-  [`three-way-2026-12-28.md`](benchmarks/three-way-2026-12-28.md) found that Edgewit 28.4.0 was slower than 3.43.0.
+  [`2026-12-21-smaller-faster-bulk.md`](../bench/compare/results/2026-12-21-smaller-faster-bulk.md).
+  [`three-way-2026-12-28.md`](benchmarks/three-way-2026-12-28.md) found that Edgewit 28.4.0 was slower than 3.43.0, and
+  [`three-way-2026-12-29.md`](benchmarks/three-way-2026-12-29.md) measured 29.0.1 after the fix. The latest is
+  [`four-way-2027-01-02.md`](benchmarks/four-way-2027-01-02.md), with Edgewit 39.1.0 and, for the first time,
+  Elasticsearch. The latest with sensor readings is
+  [`sensors-2027-01-02.md`](benchmarks/sensors-2027-01-02.md). The numbers of every round are in
+  [`bench/compare/results/2027-01-02`](../bench/compare/results/2027-01-02) as CSV.
 - **Rounds:** one run can mislead. On 28 December, OpenSearch loaded a quarter more documents a second in its second round
   than in its first and served over half more requests under load, on the same machine, so the numbers are medians of
   three rounds. Do the same before publishing a comparison.
@@ -96,7 +104,8 @@ To run all of it (needs Docker, Rust, and about 8 GB of disk):
 
 ```sh
 docker build -t edgewit:local .         # or: export EDGEWIT_IMAGE=ghcr.io/viljami/edgewit:latest
-bench/compare/run.sh
+bench/compare/run.sh                    # the web server logs
+READINGS=2592000 OUT=bench/compare/out-sensors bench/compare/run.sh
 ```
 
 [`run.sh`](../bench/compare/run.sh) gives each server the machine to itself, in three rounds, and ends with a table of the

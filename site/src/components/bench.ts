@@ -8,6 +8,8 @@ export const repository = 'https://github.com/viljami/edgewit';
 export const sourceUrl = (path: string) => `${repository}/blob/main/${path}`;
 
 export const latest = data.latest;
+/** The run with sensor readings in place of log lines. */
+export const sensors = data.sensors;
 export const ingest = data.ingest;
 export const memory = data.memory;
 
@@ -34,6 +36,14 @@ export const SEARCH_KIND: Record<string, string> = {
 	'prefix-request': 'prefix',
 	'wildcard-request-raw': 'leading wildcard on a keyword',
 	'match-with-sort': 'full-text match sorted by time',
+	'sensors-last-hour': 'each sensor by the minute',
+	'sensors-last-day': 'each sensor by 15 minutes',
+	'sensors-last-week': 'each sensor by the hour',
+	'sensors-last-month': 'each sensor by 6 hours',
+	'one-sensor-last-day': 'one sensor by 15 minutes',
+	'rooms-last-day': 'average of each room',
+	'latest-readings': 'the 20 latest readings',
+	'warm-readings': 'numeric range sorted by time',
 };
 
 /** Searches grouped as the release post discusses them. */
@@ -63,11 +73,29 @@ export const GROUPS: { name: string; searches: string[] }[] = [
 	},
 ];
 
+/** The searches of the sensor readings. */
+export const SENSOR_GROUPS: typeof GROUPS = [
+	{
+		name: 'Average, lowest and highest over time',
+		searches: [
+			'sensors-last-hour',
+			'sensors-last-day',
+			'sensors-last-week',
+			'sensors-last-month',
+			'one-sensor-last-day',
+		],
+	},
+	{ name: 'Others', searches: ['rooms-last-day', 'latest-readings', 'warm-readings'] },
+];
+
 /** How many times faster Edgewit is than OpenSearch at p50: above 1 Edgewit wins, below 1 OpenSearch does. */
 export const speedup = (s: Search) => s.opensearch_p50 / s.edgewit_p50;
 
-/** How many times faster Edgewit is than Quickwit at p50; null for a search Quickwit has no time for. */
-const speedupOverQuickwit = (s: Search) => (s.quickwit_p50 === null ? null : s.quickwit_p50 / s.edgewit_p50);
+/** How many times faster Edgewit is than another server at p50, for the searches the other has a time for. */
+const speedupsOver = (server: 'elasticsearch' | 'quickwit') =>
+	latest.searches
+		.map((s) => ({ edgewit: s.edgewit_p50, other: s[`${server}_p50`] }))
+		.flatMap(({ edgewit, other }) => (other === null ? [] : [other / edgewit]));
 
 /** Searches whose OpenSearch time changed more than threefold between the rounds, with its fastest and slowest one. */
 export const unsteady = latest.searches
@@ -87,10 +115,10 @@ export function versus(ratio: number) {
 export const ms = (value: number | null) =>
 	value === null ? 'n/a' : (value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2));
 
-/** A group's searches in the latest run, each with its ratio against OpenSearch. */
-export function groupRows(group: (typeof GROUPS)[number]) {
+/** A group's searches in a run, the latest unless told otherwise, each with its ratio against OpenSearch. */
+export function groupRows(group: (typeof GROUPS)[number], run: { searches: Search[] } = latest) {
 	return group.searches
-		.map((name) => latest.searches.find((s) => s.search === name))
+		.map((name) => run.searches.find((s) => s.search === name))
 		.filter((s) => s !== undefined)
 		.map((s) => ({ ...s, ratio: speedup(s) }));
 }
@@ -118,7 +146,9 @@ export const summary = {
 	/** Geometric mean of the per-search ratios: the fair average of "times faster". */
 	geomeanVsOpenSearch: geomean(ratios),
 	/** Faster, about even and slower than Quickwit. */
-	quickwit: tally(latest.searches.map(speedupOverQuickwit).filter((r) => r !== null)),
+	quickwit: tally(speedupsOver('quickwit')),
+	/** The same against Elasticsearch. */
+	elasticsearch: tally(speedupsOver('elasticsearch')),
 	openSearchTotalsAgree: latest.searches.every((s) => s.opensearch_total_agrees !== false),
 	/** Searches for which only Quickwit's total differs. */
 	quickwitTotalsDiffer: latest.searches.filter((s) => s.totals_agree === false && s.opensearch_total_agrees).length,

@@ -1,0 +1,44 @@
+---
+// What each server needs beside processor time in the latest run: memory, disk, loading and starting.
+import { fmt, ingest, int, memory } from './bench';
+
+const SERVERS = [
+	{ name: 'Edgewit', key: 'edgewit' },
+	{ name: 'OpenSearch', key: 'opensearch' },
+	{ name: 'Elasticsearch', key: 'elasticsearch' },
+	{ name: 'Quickwit', key: 'quickwit' },
+];
+const row = (run: typeof memory, server: string) => run.rows.find((found) => found.server === server);
+const MEASURES: { label: string; of: (server: string) => string }[] = [
+	{ label: 'Memory without any data, MiB', of: (server) => int(row(memory, server)?.rss_idle_mib ?? null) },
+	{ label: 'Memory after the searches, MiB', of: (server) => int(row(memory, server)?.rss_after_searches_mib ?? null) },
+	{ label: 'Data on disk after loading, MiB', of: (server) => int(row(memory, server)?.disk_mib ?? null) },
+	{ label: 'Documents loaded a second, until searchable', of: (server) => int(row(ingest, server)?.docs_per_s ?? null) },
+	{ label: 'Seconds from start until the data is found', of: (server) => fmt(row(memory, server)?.start_s ?? null) },
+];
+---
+
+<div class="bench-scroll">
+	<table class="bench-table">
+		<thead>
+			<tr>
+				<th></th>
+				{SERVERS.map(({ name }) => (
+					<th class="num">{name}</th>
+				))}
+			</tr>
+		</thead>
+		<tbody>
+			{
+				MEASURES.map(({ label, of }) => (
+					<tr>
+						<td>{label}</td>
+						{SERVERS.map(({ key }) => (
+							<td class="num">{of(key)}</td>
+						))}
+					</tr>
+				))
+			}
+		</tbody>
+	</table>
+</div>

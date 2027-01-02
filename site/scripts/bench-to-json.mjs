@@ -82,6 +82,8 @@ function parse(path) {
 		edgewit_p90: number(row['edgewit p90']),
 		opensearch_p50: number(row['opensearch p50']),
 		opensearch_p90: number(row['opensearch p90']),
+		elasticsearch_p50: number(row['elasticsearch p50']),
+		elasticsearch_p90: number(row['elasticsearch p90']),
 		quickwit_p50: number(row['quickwit p50']),
 		quickwit_p90: number(row['quickwit p90']),
 		totals_agree: row['hits.total agree'] === undefined ? null : row['hits.total agree'] === 'yes',
@@ -101,9 +103,11 @@ function parse(path) {
 		docs: number(row.docs),
 		ingest_s: number(row['ingest s']),
 		docs_per_s: number(row['docs/s']),
+		rss_idle_mib: number(row['RSS idle MiB']),
 		rss_after_ingest_mib: number(row['RSS after ingest MiB']),
 		rss_after_searches_mib: number(row['RSS after searches MiB']),
 		disk_mib: number(row['disk MiB']),
+		start_s: number(row['start s']),
 	}));
 	if (searches.length === 0) throw new Error(`${path} has no "Search latency" table`);
 	return { source: path, title, date, version, searches, load, ingest };
@@ -111,6 +115,7 @@ function parse(path) {
 
 const [latestArg, baselineArg] = process.argv.slice(2);
 const latest = parse(latestArg ?? linkedFrom('The latest is'));
+const sensors = parse(linkedFrom('The latest with sensor readings is'));
 const baseline = parse(baselineArg ?? linkedFrom('\\*\\*Baseline:\\*\\*'));
 // Memory and disk come from the newest run that measured them. Ingest speed needs a run that loaded the corpus:
 // later rounds search the indices already loaded (`--skip-ingest`) and report no docs/s.
@@ -122,6 +127,7 @@ const pick = (run) => ({ source: run.source, version: run.version, rows: run.ing
 const data = {
 	generated_by: 'site/scripts/bench-to-json.mjs',
 	latest,
+	sensors,
 	baseline,
 	memory: pick(memoryFrom),
 	ingest: pick(ingestFrom),

@@ -1,9 +1,22 @@
 ---
-// Every search of the latest run, grouped, with OpenSearch's and Quickwit's times beside Edgewit's. How many times faster
-// one is, the SpeedChart shows.
-import { GROUPS, groupRows, SEARCH_KIND, ms } from './bench';
+// Every search of a run (the latest, or the one with sensor readings), grouped, with the times of the other servers beside Edgewit's. How many times faster one is, the SpeedChart shows.
+import { GROUPS, groupRows, latest, SEARCH_KIND, SENSOR_GROUPS, sensors, ms } from './bench';
 
-const times = (row: ReturnType<typeof groupRows>[number]) => [row.edgewit_p50, row.opensearch_p50, row.quickwit_p50];
+interface Props {
+	readings?: boolean;
+}
+const { readings = false } = Astro.props;
+const groups = (readings ? SENSOR_GROUPS : GROUPS).map((group) => ({
+	name: group.name,
+	rows: groupRows(group, readings ? sensors : latest),
+}));
+
+const times = (row: ReturnType<typeof groupRows>[number]) => [
+	row.edgewit_p50,
+	row.opensearch_p50,
+	row.elasticsearch_p50,
+	row.quickwit_p50,
+];
 const fastest = (row: ReturnType<typeof groupRows>[number]) => Math.min(...times(row).filter((time) => time !== null));
 ---
 
@@ -15,16 +28,17 @@ const fastest = (row: ReturnType<typeof groupRows>[number]) => Math.min(...times
 				<th>Search</th>
 				<th class="num">Edgewit</th>
 				<th class="num">OpenSearch</th>
+				<th class="num">Elasticsearch</th>
 				<th class="num">Quickwit</th>
 			</tr>
 		</thead>
 		{
-			GROUPS.map((group) => (
+			groups.map((group) => (
 				<tbody>
 					<tr>
-						<th colspan="4">{group.name}</th>
+						<th colspan="5">{group.name}</th>
 					</tr>
-					{groupRows(group).map((row) => (
+					{group.rows.map((row) => (
 						<tr>
 							<td>
 								<code class="search-name">{row.search}</code>
