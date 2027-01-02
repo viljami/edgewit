@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [37.4.0](https://github.com/viljami/edgewit/compare/v37.3.0...v37.4.0) - 2027-01-02
+
+### Added
+
+- a search takes a question, and an agent writes the query
+
 ## [37.3.0](https://github.com/viljami/edgewit/compare/v37.2.0...v37.3.0) - 2026-12-31
 
 ### Added
