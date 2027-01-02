@@ -26,7 +26,11 @@ These are documented choices, not vulnerabilities:
 - a node with security turned off answers everyone who can reach it;
 - nodes trust each other's transport port, which needs [mutual TLS](https://viljami.github.io/edgewit/guides/clustering/)
   on a network you do not trust;
-- Edgewit is built for private networks and is not hardened to face the internet.
+- Edgewit is built for private networks and is not hardened to face the internet;
+- a request with both `Content-Length` and `Transfer-Encoding: chunked` is read by its chunks, and not refused. Where
+  untrusted clients reach a node, a reverse proxy in front of it has to refuse or normalize such requests;
+- a [notification channel](https://viljami.github.io/edgewit/guides/notifications/#decide-where-messages-may-go) may name
+  a host in a private network, as in OpenSearch, unless `notifications.host_deny_list` names it.
 
 ## How Edgewit is checked
 
