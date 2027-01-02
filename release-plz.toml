@@ -253,3 +253,8 @@ version_group = "edgewit"
 [[package]]
 name = "edgewit-neural-stats"
 version_group = "edgewit"
+
+[[package]]
+name = "edgewit-datasource"
+release = false
+git_only = false

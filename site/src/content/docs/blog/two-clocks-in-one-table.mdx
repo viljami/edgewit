@@ -1,0 +1,86 @@
+---
+title: 'Two clocks in one table'
+description: "The alarms are in Edgewit, the pressures are in Prometheus. PPL now reads both in one query, so an alarm shows how low the pressure went in the half hour after it."
+date: 2027-01-02T20:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'At 14:20 somebody writes that valve 4 does not close. Was the pressure still fine then?'
+---
+
+At 14:20 somebody writes that valve 4 does not close. Was the pressure still fine then?
+
+The note is in Edgewit, with the other alarms of the day. The pressure is in Prometheus, one value a minute. So you open two windows, put
+14:20 under your finger in one, and look for it in the other.
+
+## One query
+
+First Edgewit has to know where Prometheus is:
+
+```json
+POST _plugins/_query/_datasources
+{
+  "name": "prom",
+  "connector": "prometheus",
+  "properties": { "prometheus.uri": "http://prometheus:9090" }
+}
+```
+
+From then on, `prom.` and the name of a metric is something that PPL can read. Each label is a column, and so are `@timestamp` and `@value`:
+
+```text
+source=alarms
+| join left=a right=p
+    on a.site = p.site
+    and p.`@timestamp` >= a.at
+    and p.`@timestamp` < date_add(a.at, interval 30 minute) [
+      source=prom.pump_pressure_bar
+      | where @timestamp >= "2026-12-30 14:00:00" and @timestamp < "2026-12-30 16:00:00"
+    ]
+| stats min(@value) as lowest, max(@value) as highest by at, site, text
+```
+
+| `at` | `site` | `text` | `highest` | `lowest` |
+|---|---|---|---|---|
+| 14:20 | north | valve 4 does not close | 4.30 bar | 1.02 bar |
+| 14:31 | north | low pressure | 2.74 bar | 1.01 bar |
+
+It was fine when the note was written. Half an hour later three quarters of it were gone, and the alarm had come eleven minutes after
+somebody knew.
+
+The pump is made up, the day is not: we wrote 2,880 values of two pumps into a Prometheus 3.17 and asked it.
+
+## Who does the work
+
+Prometheus is good at numbers over time, so Edgewit leaves it what it can do:
+
+```text
+source=prom.pump_pressure_bar | where site = "north" | stats min(@value) by span(@timestamp, 10m)
+```
+
+is one request with one line of PromQL, and the last hour is seven numbers:
+
+```text
+min (min_over_time(pump_pressure_bar{site="north"}[10m]))
+```
+
+What PromQL cannot say, such as `site != "north"` or a `join`, happens in Edgewit, on the rows that came. OpenSearch refuses such conditions.
+
+## What you should know
+
+**A long time has few values.** When you ask for a whole day, Prometheus gives about 250 values for each series, as for a chart. A pressure
+that was low for a minute can be missing. Use `min` with a `span` for that, which looks at all of them.
+
+**The time of a span is its end.** The row of 14:30 is about the ten minutes before.
+
+**Edgewit asks in your place.** So a data source says which roles may use it, and the addresses where clouds keep their passwords cannot
+be one.
+
+## For those who speak PromQL
+
+`_plugins/_directquery` takes PromQL and hands back what Prometheus says. It also reads rules and alerts, and starts a silence in the
+Alertmanager while you repair valve 4.
+
+All of it is OpenSearch's API. We asked OpenSearch 3.10.1 some 250 questions and compared the answers. Where it says nothing, as
+for a PromQL query with a typo, Edgewit says what is wrong.
+
+The guide is [Prometheus in PPL](../../guides/prometheus-in-ppl/).
