@@ -1,6 +1,7 @@
 # 0402: Explanations, counts and settings of SQL and PPL
 
 - Date: 2026-12-27
+- Changed by: [ADR 0513](0513-metrics-of-prometheus.md), which has data sources
 - Changes: [ADR 0046](0046-sql-queries.md), [ADR 0048](0048-ppl.md)
 
 ## Context
