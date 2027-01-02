@@ -1,7 +1,9 @@
 use rstest::rstest;
 use serde_json::{Value, json};
 
-use super::apply;
+use axum::{body::to_bytes, http::StatusCode, response::IntoResponse as _};
+
+use super::{apply, filtered};
 
 fn nodes() -> Value {
     json!({
@@ -38,4 +40,23 @@ fn arrays_are_filtered_element_by_element() {
         apply(&hits, "hits.hits._id"),
         json!({"hits": {"hits": [{"_id": "1"}, {"_id": "2"}]}})
     );
+}
+
+/// An error stays whole, and one that succeeded in part does not.
+#[rstest]
+#[case::refused(StatusCode::BAD_REQUEST, json!({"error": {"reason": "no"}, "status": 400}), false)]
+#[case::refused_with_more(StatusCode::BAD_REQUEST, json!({"error": "no", "took": 1}), true)]
+#[case::fine(StatusCode::OK, json!({"error": "no", "status": 400}), true)]
+#[tokio::test]
+async fn an_error_is_not_filtered(
+    #[case] status: StatusCode,
+    #[case] body: Value,
+    #[case] is_filtered: bool,
+) {
+    let response = (status, axum::Json(body.clone())).into_response();
+    let answer = filtered(response, "missing", false).await;
+    let answer = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+    let answer: Value = serde_json::from_slice(&answer).unwrap();
+    let expected = if is_filtered { json!({}) } else { body };
+    assert_eq!(answer, expected);
 }

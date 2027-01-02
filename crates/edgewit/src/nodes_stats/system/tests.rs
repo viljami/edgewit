@@ -1,8 +1,8 @@
 use rstest::rstest;
 
 use super::{
-    cpu_ticks, load_average, max_open_files, meminfo, percent, process_ticks, resident_bytes,
-    uptime_ticks, virtual_bytes,
+    cpu_ticks, load_average, machine_ticks, max_open_files, meminfo, percent, process_ticks,
+    resident_bytes, uptime_ticks, virtual_bytes,
 };
 
 #[test]
@@ -82,4 +82,10 @@ fn status_gives_the_resident_size_in_bytes() {
 #[case::capped(7, 5, 100)]
 fn percent_rounds_to_whole_percent(#[case] part: u64, #[case] whole: u64, #[case] expected: u64) {
     assert_eq!(percent(part, whole), expected);
+}
+
+#[test]
+fn the_machine_has_been_busy() {
+    let (busy, all) = machine_ticks().unwrap();
+    assert!(0 < busy && busy < all);
 }

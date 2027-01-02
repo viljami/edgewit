@@ -414,3 +414,6 @@ fn validation(errors: &[String]) -> OpenSearchError {
     )
     .into()
 }
+
+#[cfg(test)]
+mod tests;

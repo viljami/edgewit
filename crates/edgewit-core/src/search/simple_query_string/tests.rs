@@ -31,3 +31,10 @@ fn clauses_nest_up_to_a_limit(#[case] text: String, #[case] parses: bool) {
     let clauses = parse(&text, Operator::Or, Flags::ALL, &|_, _| false);
     assert_eq!(clauses.is_ok(), parses);
 }
+
+#[test]
+fn a_phrase_is_read_to_its_closing_quote() {
+    let whole = parse("\"a b\"", Operator::Or, Flags::ALL, &|_, _| false).unwrap();
+    let first = parse("\"a b\" \"c", Operator::Or, Flags::ALL, &|_, _| false).unwrap();
+    assert_eq!((whole.len(), first.len()), (1, 2));
+}

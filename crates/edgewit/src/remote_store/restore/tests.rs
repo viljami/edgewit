@@ -19,3 +19,16 @@ fn a_body_must_name_indices(#[case] body: &str) {
     let refused = parse(body.as_bytes()).unwrap_err();
     assert_eq!(refused.reason, "Validation Failed: 1: indices are missing;");
 }
+
+#[rstest]
+#[case::all_closed(&[true, true], true)]
+#[case::one_open(&[true, false], false)]
+fn shards_of_closed_indices_alone_are_replaced(#[case] closed: &[bool], #[case] may: bool) {
+    let meta = |closed: &bool| {
+        let mut meta = IndexMeta::new("a").unwrap();
+        meta.closed = *closed;
+        meta
+    };
+    let indices: Vec<IndexMeta> = closed.iter().map(meta).collect();
+    assert_eq!(check_closed(&indices).is_ok(), may);
+}
