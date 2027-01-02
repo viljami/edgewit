@@ -26,7 +26,7 @@
 
 | SQL and PPL | Window frames (`ROWS BETWEEN`), `NTILE`, `LAG` and `LEAD`, which OpenSearch's SQL does not have either; an explanation of a `JOIN`, a subquery, a window function, a PPL query with a second search, `SHOW` or `DESCRIBE`; data sources other than [Prometheus](../../guides/prometheus-in-ppl/), and metrics in SQL; the settings `plugins.sql.*`, `plugins.ppl.*` and `plugins.query.*` other than [these](../../guides/sql/#limits-and-defaults) |
 
-| Security | Revocation lists of client certificates; `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403); `plugins.security.restapi.endpoints_disabled.*` and `plugins.security.system_indices.*` |
+| Security | `collapse`, suggesters, scripts and [some aggregations](../../guides/users-and-roles/#field-masking) on a masked field (403); `plugins.security.system_indices.*`; the `data_stream` and `kafka` sinks of the audit log |
 
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 

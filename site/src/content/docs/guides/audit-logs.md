@@ -81,7 +81,7 @@ Set these in the config file, or in the environment under `EDGEWIT_SECURITY__AUD
 | Category | When |
 |---|---|
 | `FAILED_LOGIN` | A wrong password, an unknown user, or no credentials (the user is then `<NONE>`) |
-| `MISSING_PRIVILEGES` | A refused request, a refused item of a `_bulk`, `_mget` or `_msearch`, another user's scroll, or a refused call to the security REST API |
+| `MISSING_PRIVILEGES` | A refused request, the refused items of a `_bulk` on one shard, a refused item of an `_mget` or `_msearch`, another user's scroll, or a refused call to the security REST API |
 | `INDEX_EVENT` | A granted index operation (`indices:admin/*`): creating or deleting an index, changing a mapping, … |
 | `AUTHENTICATED` | Every signed-in request. Off by default |
 | `GRANTED_PRIVILEGES` | Every allowed request. Off by default |
@@ -122,6 +122,10 @@ config:
     log_request_body: true
     ignore_headers: ["/(?i)cookie/"]
 ```
+
+`resolve_bulk_requests: true` records each operation of a `_bulk` by itself (vNEXT): who wrote or deleted which document, by its
+`audit_trace_doc_id`, with its own document as the body. Without it, a `_bulk` is one granted request, and one refused one for each
+shard the user may not write to. That is an event for each document you index: keep it to the users and indices you have to watch.
 
 `ignore_requests` takes actions and request types for refused and granted requests, and paths for logins.
 `Authorization` headers are never recorded while `exclude_sensitive_headers` is on (the default), and a body with a
