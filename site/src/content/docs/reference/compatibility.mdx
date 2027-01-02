@@ -24,7 +24,7 @@ counts those that it has a handler for.
 - The number is about requests, not about what is inside them. Queries, options and field types that are missing are
   under [Not supported yet](#not-supported-yet).
 - Old spellings of a request count like any other, such as `/_opendistro/…` and `/_plugins/_security/api/user`.
-- Alerting and anomaly detection are not in the specification, so they do not count, though Edgewit has both.
+- Alerting, anomaly detection and forecasting are not in the specification, so they do not count, though Edgewit has them.
 
 <ParityTable />
 
@@ -117,7 +117,7 @@ or the OpenSearch Docker image's environment variables.
 - **A share for each application:** [workload management](../../guides/sharing-a-node/) puts searches in groups with limits on processors, memory and searches at once, by a header or by rules on their indices and users (25.8.0).
 - **A node that defends itself:** [search backpressure](../../guides/sharing-a-node/#stop-searches-when-the-node-is-busy) stops the searches that use too much while processors or memory are short (28.3.0), and [admission control](../../guides/sharing-a-node/#refuse-new-work-when-the-node-is-busy) refuses new searches and writes while processors or disk are busy (28.4.0).
 - **Summaries that stay up to date:** [transforms](../../guides/transforms/) write a document for each group of documents, once or as new ones come (22.5.0).
-- **What is odd:** [anomaly detection](../../guides/anomaly-detection/) learns what is usual in a stream of numbers and says what is not (23.0.0).
+- **What is odd:** [anomaly detection](../../guides/anomaly-detection/) learns what is usual in a stream of numbers and says what is not (23.0.0), and [forecasting](../../guides/forecasting/) says what comes next (vNEXT).
 - **Did you mean:** `suggest` with the `term` suggester, which corrects each word, and the `phrase` suggester, which
   corrects a text by the words that follow each other in the index (8.1.0).
 - **Search as you type:** `suggest` with the `completion` suggester, by `prefix`, `fuzzy` prefix or `regex` (8.3.0), in a

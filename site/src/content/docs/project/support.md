@@ -12,7 +12,7 @@ The newest release, and only that one. Fixes are not ported to older versions, s
 
 - **Patch and minor versions** (24.0.1, 24.1.0) are safe to take as they are.
 - **A major version** changes something you may rely on. Each has a page that says what, how to find out whether it affects
-  you, and what to do, such as [Upgrading to 37.0](../upgrading-to-37/).
+  you, and what to do, such as [Upgrading to 38.0](../upgrading-to-38/).
 - **A cluster upgrades [node by node](../../guides/upgrading-a-cluster/)** while it is in use. CI tests the step from the
   last release under load.
 - **Going back** needs a [snapshot](../../guides/backups/): an older release refuses to start on newer data.
