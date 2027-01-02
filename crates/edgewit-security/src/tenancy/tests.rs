@@ -6,7 +6,10 @@ use rstest::rstest;
 
 use super::{Dashboards, Decision, alias, decide, java_hash, tenant_of};
 use crate::{
-    SecurityConfig, Subject, fixtures, mask, model::Tenant, privileges::Privileges, user::User,
+    SecurityConfig, Subject, fixtures,
+    model::Tenant,
+    privileges::{Privileges, Rules},
+    user::User,
 };
 
 const ROLES: &str = r#"
@@ -40,7 +43,7 @@ fn subject(config: &SecurityConfig, name: &str) -> Subject {
         security_roles: Vec::new(),
     };
     let roles = BTreeSet::from(["hr_editor".to_owned()]);
-    let privileges = Privileges::compile(config, roles, &user, &mask::Config::default());
+    let privileges = Privileges::compile(config, roles, &user, &Rules::default());
     Subject { user, privileges }
 }
 

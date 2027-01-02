@@ -149,7 +149,7 @@ pub fn fixture_with_tokens(
     let catalog = Arc::new(Catalog::open(data_dir.path()).expect("catalog"));
     let engine = Arc::new(Engine::new(catalog, data_dir.path(), 15 << 20));
     engine.recover().expect("recover");
-    let security = Arc::new(Security::new(config, settings.policy()));
+    let security = Arc::new(Security::new(config, settings.policy().expect("policy")));
     let tokens = Tokens::load(&data_dir.path().join(store::DIR), tokens).expect("tokens");
     let place = Place {
         config_dir: settings.config_dir.clone(),

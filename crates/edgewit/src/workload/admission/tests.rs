@@ -2,7 +2,11 @@ use std::{collections::BTreeSet, time::Duration};
 
 use axum::http::StatusCode;
 use edgewit_core::search::request;
-use edgewit_security::{SecurityConfig, mask, privileges::Privileges, user::User};
+use edgewit_security::{
+    SecurityConfig,
+    privileges::{Privileges, Rules},
+    user::User,
+};
 use rstest::rstest;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -28,7 +32,7 @@ fn search(node: &Arc<Node>, id: &str, user: Option<&str>) -> Joined {
         // Those who start with the same letter have the same role.
         let roles = BTreeSet::from([format!("role-{}", &name[..1])]);
         let config = SecurityConfig::default();
-        let privileges = Privileges::compile(&config, roles, &user, &mask::Config::default());
+        let privileges = Privileges::compile(&config, roles, &user, &Rules::default());
         Arc::new(Subject { user, privileges })
     });
     Joined::at(Place {
