@@ -1,5 +1,5 @@
 ---
-version: vNEXT
+version: 39.2.1
 ---
 
 [Painless scripts](../../guides/scripts/) answer like OpenSearch in more of the rare cases: regular expressions that Java refuses are refused, with the place

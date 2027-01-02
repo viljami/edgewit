@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [39.2.1](https://github.com/viljami/edgewit/compare/v39.2.0...v39.2.1) - 2027-01-02
+
+### Fixed
+
+- a prefix, wildcard, regexp or fuzzy query of an object field finds nothing
+- rare Painless answers are OpenSearch's
+- ZoneOffset.of refuses an id in OpenSearch's words
+
 ## [39.2.0](https://github.com/viljami/edgewit/compare/v39.1.0...v39.2.0) - 2027-01-02
 
 ### Added
