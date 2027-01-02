@@ -32,6 +32,8 @@ counts those that it has a handler for.
 
 <Table name="endpoints" />
 
+A **✅** marks a request whose handler has had a round of black-box penetration testing — probed only through the public API and a running server, never its source, against the [threat model in `SECURITY.md`](https://github.com/viljami/edgewit/blob/main/SECURITY.md). Any findings are filed as issues. The marks grow round by round; an unmarked request is not known to be vulnerable, only not yet exercised this way.
+
 Index paths take comma lists, `*` wildcards, `_all` and [exclusions](../../guides/clients/) such as `logs-*,-logs-old` (23.9.0), as in OpenSearch. The full, generated list with parameters
 is in the [API reference](../../api/).
 
