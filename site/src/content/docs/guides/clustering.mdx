@@ -527,6 +527,23 @@ node, searches and aggregations fan out and are merged as one node merges its ow
 `_nodes/stats` add up the nodes, and by-query and `_reindex` requests run on every data node. Index State Management,
 rollup jobs and [transforms](../transforms/) run on the cluster manager, over the whole cluster.
 
+## What the nodes say to each other
+
+`_nodes/stats` shows for each node what it sent to the others and heard from them since it started (vNEXT):
+
+```sh
+curl 'localhost:9200/_nodes/stats/transport,discovery?filter_path=nodes.*.name,nodes.*.transport,nodes.*.discovery'
+```
+
+| Under | Look at | To see |
+|---|---|---|
+| `transport` | `tx_size_in_bytes`, `rx_size_in_bytes` | How much of the network replicas and searches take. Ask twice and subtract |
+| `transport` | `total_outbound_connections` | Whether connections break: once the cluster runs, the number grows slowly |
+| `discovery.cluster_state_queue` | `total` | How many changes of indices and shards a node has yet to follow. It should return to 0 |
+| `discovery.cluster_state_stats.overall` | `update_count`, `failed_count` | What the cluster manager changed, and what it could not |
+
+`level=indices` adds the statistics of each index that the node holds, `level=shards` those of each shard.
+
 ## Removing a node for good
 
 A cluster-manager-eligible node votes in elections. To take one out without risking the majority, exclude it from

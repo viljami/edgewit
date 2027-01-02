@@ -19,7 +19,7 @@
 
 | `POST /_nodes[/{node_id}]/reload_secure_settings` | Answers as OpenSearch without a keystore password; password files are read whenever they are needed (25.4.0) |
 
-| ✅ `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker` (all four since 30.1.0), `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (28.4.0), [`ingest`](../../guides/ingestion/#count-what-a-pipeline-does), `script`, `script_cache` and `http` (37.3.0); the JVM and transport metrics are left out |
+| ✅ `GET /_nodes[/{node_id}]/stats[/{metric}[/{index_metric}]]` | Nodes stats: `indices`, `os`, `process`, `fs`, `breaker` (all four since 30.1.0), `indexing_pressure`, `thread_pool` (`search`), `adaptive_selection` and `weighted_routing` (11.0.0), `search_backpressure` (28.3.0), `admission_control` and `resource_usage_stats` (28.4.0), [`ingest`](../../guides/ingestion/#count-what-a-pipeline-does), `script`, `script_cache` and `http` (37.3.0), [`transport`, `discovery`](../../guides/clustering/#what-the-nodes-say-to-each-other), `caches`, `task_cancellation` and the rest but `jvm` (vNEXT), with `level` for each index or shard |
 
 | `GET /_prometheus/metrics` | The Prometheus exporter plugin's metrics, under its names and labels: cluster and index health, node and index statistics, process, OS and file system |
 
