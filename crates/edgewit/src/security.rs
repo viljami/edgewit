@@ -5,8 +5,7 @@
 //! answers), `GET /` and `GET /_cluster/health` included. The permission its endpoint needs
 //! ([`edgewit_security::action::classify`]) must be granted by the user's roles, or the answer is OpenSearch's 403
 //! `security_exception`, `no permissions for [<actions>] and User [name=…, backend_roles=[…], requestedTenant=null]`.
-//! Requests that name indices in their body are checked item by item ([`bodies`]); the security plugin's endpoints are
-//! answered here ([`api`]).
+//! Requests that name indices in their body are checked item by item ([`bodies`]); [`api`] answers the plugin's endpoints.
 
 pub mod access;
 pub mod allowlist_api;
