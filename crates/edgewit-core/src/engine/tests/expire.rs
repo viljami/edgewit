@@ -87,6 +87,20 @@ fn expire_waits_for_a_block_on_deletes(#[case] block: &str, #[case] expired: usi
 }
 
 #[test]
+fn an_immutable_index_loses_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    engine.recover().unwrap();
+    engine.catalog().keep_unchanged(|name| name == "ledger");
+    for name in ["ledger", "logs"] {
+        timed(&engine, name);
+        put(&engine, name, "old", &at(NOW - 2 * DAY));
+    }
+
+    assert_eq!(engine.expire(NOW), [("logs".to_owned(), 1)]);
+}
+
+#[test]
 fn expire_keeps_a_document_with_any_recent_timestamp() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());

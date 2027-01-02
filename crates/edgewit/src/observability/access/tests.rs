@@ -1,7 +1,11 @@
 use std::collections::BTreeSet;
 
 use axum::http::HeaderValue;
-use edgewit_security::{mask, model::Tenant, privileges::Privileges, user::User};
+use edgewit_security::{
+    model::Tenant,
+    privileges::{self, Privileges},
+    user::User,
+};
 use rstest::rstest;
 
 use super::*;
@@ -12,7 +16,7 @@ fn subject(config: &SecurityConfig, name: &str, role: &str) -> Subject {
     name.clone_into(&mut user.name);
     user.backend_roles = vec![format!("{role}-staff")];
     let roles = BTreeSet::from([role.to_owned()]);
-    let privileges = Privileges::compile(config, roles, &user, &mask::Config::default());
+    let privileges = Privileges::compile(config, roles, &user, &privileges::Rules::default());
     Subject { user, privileges }
 }
 

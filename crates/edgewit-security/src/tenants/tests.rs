@@ -6,7 +6,10 @@ use rstest::rstest;
 
 use super::{allows, map};
 use crate::{
-    SecurityConfig, Subject, fixtures, mask, model::Tenant, privileges::Privileges, user::User,
+    SecurityConfig, Subject, fixtures,
+    model::Tenant,
+    privileges::{Privileges, Rules},
+    user::User,
 };
 
 const ROLES: &str = r#"
@@ -38,7 +41,7 @@ fn subject(config: &SecurityConfig, roles: &[&str]) -> Subject {
         security_roles: Vec::new(),
     };
     let roles: BTreeSet<String> = roles.iter().map(|&role| role.to_owned()).collect();
-    let privileges = Privileges::compile(config, roles, &user, &mask::Config::default());
+    let privileges = Privileges::compile(config, roles, &user, &Rules::default());
     Subject { user, privileges }
 }
 

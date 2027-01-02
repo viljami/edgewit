@@ -12,7 +12,7 @@ use super::{Cluster, central::Central, tls::certificates};
 /// The bcrypt hash of `test-password`, at the lowest cost, for speed.
 const HASH: &str = "$2b$04$kvQPRrRp1LwUqzrRiFrPM.sKVcgLzfN4eU9FDAxiVI6CkPnOvOefS";
 
-const USERS: &str = "admin:\n  hash: \"HASH\"\n  backend_roles: [admin]\nkirk:\n  hash: \"HASH\"\nuhura:\n  hash: \"HASH\"\nscotty:\n  hash: \"HASH\"\n";
+const USERS: &str = "admin:\n  hash: \"HASH\"\n  backend_roles: [admin]\nkirk:\n  hash: \"HASH\"\nuhura:\n  hash: \"HASH\"\nscotty:\n  hash: \"HASH\"\nsulu:\n  hash: \"HASH\"\n";
 
 const ROLES: &str = r#"own_documents:
   cluster_permissions: [cluster_composite_ops_ro, "cluster:admin/opensearch/ql/*", "cluster:admin/opensearch/ppl"]
@@ -45,6 +45,10 @@ moves:
       allowed_actions: [crud, create_index]
 watches:
   cluster_permissions: ["cluster:admin/opendistro/alerting/*", "cluster:admin/opensearch/alerting/*", "cluster:admin/opensearch/securityanalytics/*", "cluster:admin/index/correlation/*", "cluster:admin/opendistro/transform/*", "cluster:admin/opendistro/ad/*", "cluster:admin/opensearch/search_relevance/*", "cluster:admin/opensearch/observability/*", "cluster:admin/opensearch/ml/memory/*", "cluster:admin/opensearch/ml/memory_containers/*", "cluster:admin/opensearch/ml/execute*", "cluster:admin/opensearch/ml/predict/stream", "cluster:admin/opensearch/flow_framework/*"]
+sees_all:
+  index_permissions:
+    - index_patterns: ["*"]
+      allowed_actions: [read]
 forwards:
   cluster_permissions: ["cluster:admin/edgewit/forward/*"]
   index_permissions:
@@ -52,7 +56,7 @@ forwards:
       allowed_actions: [read]
 "#;
 
-const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk]\nforwards:\n  users: [kirk, uhura]\nwatches:\n  users: [kirk, uhura, scotty]\nmoves:\n  users: [uhura]\ntidies:\n  users: [scotty]\n";
+const MAPPING: &str = "all_access:\n  backend_roles: [admin]\nown_documents:\n  users: [kirk, sulu]\nsees_all:\n  users: [sulu]\nforwards:\n  users: [kirk, uhura]\nwatches:\n  users: [kirk, uhura, scotty]\nmoves:\n  users: [uhura]\ntidies:\n  users: [scotty]\n";
 
 pub fn login(user: &str) -> HeaderValue {
     let encoded = STANDARD.encode(format!("{user}:test-password"));

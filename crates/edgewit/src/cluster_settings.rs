@@ -51,6 +51,7 @@ use crate::{
     node::Node,
     params, pressure, render,
     search::{cancel, phases, pool, timeout},
+    security::switches::EMPTY_LIFTS,
     workload::busy,
 };
 
@@ -296,6 +297,12 @@ pub async fn put(
     })?;
     let persistent = changes(&body, "persistent")?;
     let transient = changes(&body, "transient")?;
+    if transient.contains_key(EMPTY_LIFTS) {
+        return Err(OpenSearchError::from(IndexError::illegal_argument(format!(
+            "sensitive setting [{EMPTY_LIFTS}] must be updated using persistent settings"
+        )))
+        .into());
+    }
     if persistent.is_empty() && transient.is_empty() {
         return Err(OpenSearchError::from(IndexError::of(
             ErrorKind::ActionRequestValidationException,

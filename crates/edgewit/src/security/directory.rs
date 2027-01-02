@@ -127,21 +127,25 @@ impl Directories {
         let Some(Domain { ldap, way }) = self.domains.get(domain) else {
             return Ok(None);
         };
-        let found = async {
-            let _permit = way.connections.acquire().await?;
-            let mut directory = way.connect().await?;
-            let entry = directory.user(&ldap.users, name).await?;
-            let Some(entry) = entry else {
-                return Ok(None);
-            };
-            let is_right = directory.takes(&entry.dn, password).await?;
-            directory.leave().await;
-            Ok(is_right.then_some(entry))
+        let is_right = async |directory: &mut Directory, entry: &Entry| {
+            directory.takes(&entry.dn, password).await
         };
-        let found = found.await.inspect_err(|Away(why)| {
+        let found = entry_of((ldap, way), name, is_right).await;
+        let found = found.inspect_err(|Away(why)| {
             tracing::warn!("{domain}: the directory cannot sign users in: {why}");
         })?;
         Ok(found.map(|entry| (ldap.user(name, &entry), entry)))
+    }
+
+    /// The user `name` of the directory of `domain`, for somebody who may act as it; `None` too when the directory does
+    /// not answer.
+    pub async fn find(&self, domain: &str, name: &str) -> Option<User> {
+        let Domain { ldap, way } = self.domains.get(domain)?;
+        let found = entry_of((ldap, way), name, async |_, _| Ok(true)).await;
+        let found = found.inspect_err(|Away(why)| {
+            tracing::warn!("{domain}: the directory cannot say who {name:?} is: {why}");
+        });
+        found.ok()?.map(|entry| ldap.user(name, &entry))
     }
 
     /// `user` with the roles that the directories give it. `entry` is its own, when a directory signed it in. A
@@ -250,6 +254,22 @@ impl Way {
         }
         Ok(directory)
     }
+}
+
+/// The entry of the user `name` in the directory that `way` leads to, if `is_right`.
+async fn entry_of(
+    (ldap, way): (&Ldap, &Way),
+    name: &str,
+    is_right: impl AsyncFnOnce(&mut Directory, &Entry) -> Result<bool, Away>,
+) -> Result<Option<Entry>, Away> {
+    let _permit = way.connections.acquire().await?;
+    let mut directory = way.connect().await?;
+    let Some(entry) = directory.user(&ldap.users, name).await? else {
+        return Ok(None);
+    };
+    let is_right = is_right(&mut directory, &entry).await?;
+    directory.leave().await;
+    Ok(is_right.then_some(entry))
 }
 
 /// A connection to a directory.

@@ -7,7 +7,7 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use edgewit_core::bulk::Parser;
+use edgewit_core::bulk::{Action, Parser};
 use edgewit_security::Subject;
 use serde_json::{Map, Value, json};
 
@@ -19,7 +19,7 @@ use crate::{
     search::pit,
     security::{
         permitted,
-        restrictions::{UPDATE_REFUSED, restricted},
+        restrictions::{UPDATE_REFUSED, refuse_write, restricted},
     },
 };
 
@@ -62,7 +62,13 @@ pub async fn bulk(
             {
                 Some(OpenSearchError::security(UPDATE_REFUSED).body()["error"].clone())
             } else {
-                None
+                let write = match operation.action {
+                    Action::Delete => "DeleteRequest",
+                    _ => "IndexRequest",
+                };
+                refuse_write(layer.engine.catalog(), subject, &operation.index, write)
+                    .err()
+                    .map(|refused| OpenSearchError::from(refused).body()["error"].clone())
             };
             let denied = error.map(|error| {
                 let id = operation

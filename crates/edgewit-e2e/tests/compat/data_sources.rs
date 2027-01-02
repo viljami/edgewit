@@ -12,14 +12,15 @@ use crate::{call::call, refused_definitions::told};
 
 const SOURCES: &str = "/_plugins/_query/_datasources";
 
-/// The answer to a request, asked again while OpenSearch says that all shards failed: the first request makes the index
-/// of its sources, and the others find it before it has started.
+/// The answer to a request, asked again while OpenSearch makes the index of its sources: of the first requests some find
+/// that another made it meanwhile, and some that it has not started.
 async fn answered(method: &str, path: &str, body: Option<&str>) -> (StatusCode, Value) {
     for _ in 0..100 {
         let (status, answer) = call(method, path, body).await;
-        if status != StatusCode::SERVICE_UNAVAILABLE
-            || !answer.to_string().contains("all shards failed")
-        {
+        let said = answer.to_string();
+        let is_early = said.contains("all shards failed")
+            || said.contains("index [.ql-datasources/") && said.contains("already exists");
+        if !is_early || !status.is_server_error() {
             return (status, answer);
         }
         tokio::time::sleep(Duration::from_millis(100)).await;

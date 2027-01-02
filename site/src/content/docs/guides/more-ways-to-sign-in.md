@@ -182,6 +182,27 @@ curl -u admin:$PASSWORD -X PUT localhost:9200/_plugins/_security/api/rolesmappin
 
 A wrong password stays a 401.
 
+## Act as another user
+
+A service that works for many people can sign in once and name the person in each request (39.1.0). Say who may be whom, in the
+environment or in the configuration file:
+
+```yaml
+environment:
+  plugins.security.authcz.rest_impersonation_user.portal: "ann,bob,team-*"
+```
+
+```bash
+curl -u 'portal:changeme-Correct-Horse-7' localhost:9200/orders/_search \
+  -H 'opendistro_security_impersonate_as: ann'
+```
+
+The request has the roles of `ann`, with their `dls` and `fls`, and none of `portal`'s. The user must be an internal one or
+one of your [LDAP directory](../single-sign-on/). Otherwise the answer is a `403`: `No such user:ann`, or
+`'portal' is not allowed to impersonate as 'ann'`. The [audit log](../audit-logs/) names both.
+
+Leave `admin` out of such a list, and out of its patterns: whoever has the password of `portal` is then `admin` too.
+
 ## Names that are refused
 
 A user name that starts with `token:` or `plugin:` gets a 401 from all of these, because API keys and plugins have such names.

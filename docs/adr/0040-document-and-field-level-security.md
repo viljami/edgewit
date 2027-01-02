@@ -99,6 +99,6 @@ field's values, hashed or rewritten, instead of hiding them.
   OpenSearch working unchanged.
 - Restrictions in `_reindex`, `_delete_by_query` and point in time searches came with ADR 0243. Field masking and restrictions in a cluster came in 3.45.0.
 - Writes stay open, as in OpenSearch: a user with write permissions can index documents its query hides. OpenSearch's
-  `plugins.security.dls.write_blocked` is not offered.
+  `plugins.security.dls.write_blocked` came with [ADR 0514](0514-security-beyond-the-roles.md).
 - Rollup jobs and snapshots read whole indices as the system, as they did before; creating them needs permissions a
   restricted reader does not get from the read action groups.

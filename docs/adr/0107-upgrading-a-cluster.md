@@ -19,7 +19,8 @@ a change to a message or to a file could pass every test and still lose data on 
 - **One node is killed, not stopped,** and one written index has no replicas and no refresh. The new release then has
   to replay a write-ahead log the old one wrote, and no replica can hide what it did not read.
 - `EDGEWIT_PREVIOUS_IMAGE` names another image to start from. By default it is `latest`, which is still the release
-  before while CI runs, because a release is published only once its CI has passed.
+  before while CI runs, because a release is published only once its CI has passed. When the CI of an older release runs
+  again after a newer one was published, it is the newest release before that older one whose image can be pulled.
 
 ## Consequences
 

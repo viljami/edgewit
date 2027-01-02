@@ -5,12 +5,14 @@ use std::path::PathBuf;
 
 use edgewit_security::{
     apitoken, mask,
-    password::{Policy, Strength},
+    password::{Policy, Shape, Strength},
+    privileges::Rules,
     tenancy,
 };
 use serde::Deserialize;
 
 pub use super::audit::{Audit, AuditType, Secret};
+use super::protection::{self, Authcz, ProtectedIndices};
 
 /// `security.*`.
 #[derive(Debug, Deserialize)]
@@ -25,6 +27,10 @@ pub struct Security {
     pub password_min_length: Option<usize>,
     /// `plugins.security.restapi.password_score_based_validation_strength`.
     pub password_strength: Strength,
+    /// `plugins.security.restapi.password_validation_regex`: what all of a new password must fit.
+    pub password_validation_regex: Option<String>,
+    /// `plugins.security.restapi.password_validation_error_message`: what one is told whose password does not.
+    pub password_validation_error_message: Option<String>,
     /// `plugins.security.restapi.roles_enabled`: the roles that may use the security REST API.
     pub restapi_roles_enabled: Vec<String>,
     /// `plugins.security.nodes_dn`: the names in the certificates of the nodes that may join (ADR 0474); those of every
@@ -36,6 +42,10 @@ pub struct Security {
     pub audit: Audit,
     /// `security.compliance.*`.
     pub compliance: Compliance,
+    /// `security.protected_indices.*` (ADR 0514).
+    pub protected_indices: ProtectedIndices,
+    /// `security.authcz.*`: who may act as whom (ADR 0514).
+    pub authcz: Authcz,
     /// `security.masked_fields.*`: how roles' `masked_fields` hash (ADR 0040).
     pub masked_fields: MaskedFields,
     /// `security.api_tokens.*`: API keys (ADR 0089), the plugin's `config.dynamic.api_tokens`.
@@ -137,6 +147,8 @@ pub struct Compliance {
     /// `plugins.security.compliance.salt`: what field masking hashes with; its first 16 bytes count. OpenSearch's
     /// default when unset, which anyone can read, so a hash of a guessable value can be guessed.
     pub salt: Option<Secret>,
+    /// `plugins.security.compliance.immutable_indices`: the indices that take new documents and no other change.
+    pub immutable_indices: Vec<String>,
 }
 
 /// `security.masked_fields.*`.
@@ -156,6 +168,8 @@ impl Default for Security {
             source: Source::default(),
             password_min_length: None,
             password_strength: Strength::default(),
+            password_validation_regex: None,
+            password_validation_error_message: None,
             restapi_roles_enabled: vec![
                 "all_access".to_owned(),
                 "security_rest_api_access".to_owned(),
@@ -164,6 +178,8 @@ impl Default for Security {
             nodes_dn_dynamic_config_enabled: false,
             audit: Audit::default(),
             compliance: Compliance::default(),
+            protected_indices: ProtectedIndices::default(),
+            authcz: Authcz::default(),
             masked_fields: MaskedFields::default(),
             api_tokens: ApiTokens::default(),
             dashboards: Dashboards::default(),
@@ -173,13 +189,39 @@ impl Default for Security {
 }
 
 impl Security {
-    /// The policy for passwords set through the REST API.
-    #[must_use]
-    pub fn policy(&self) -> Policy {
-        Policy {
+    /// The policy for passwords set through the REST API. Its [`Shape`] is made for as long as the node runs.
+    ///
+    /// # Errors
+    ///
+    /// Why `password_validation_regex` is no regular expression.
+    pub fn policy(&self) -> Result<Policy, String> {
+        let shape = self.shape()?;
+        Ok(Policy {
             min_length: self.password_min_length,
             strength: self.password_strength,
-        }
+            shape: shape.map(|shape| &*Box::leak(Box::new(shape))),
+        })
+    }
+
+    fn shape(&self) -> Result<Option<Shape>, String> {
+        let message = self.password_validation_error_message.as_deref();
+        let pattern = self.password_validation_regex.as_deref();
+        pattern
+            .filter(|pattern| !pattern.is_empty())
+            .map(|pattern| protection::shape(pattern, message))
+            .transpose()
+    }
+
+    /// What holds for every user beside the roles.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Security::masking`].
+    pub fn rules(&self) -> Result<Rules, String> {
+        Ok(Rules {
+            masking: self.masking()?,
+            protection: self.protected_indices.protection(),
+        })
     }
 
     /// How roles' `masked_fields` hash: the salt and the default algorithm.
@@ -227,6 +269,9 @@ pub fn check(
             "security.masked_fields.algorithm"
         };
         return Some((key, reason));
+    }
+    if let Err(reason) = security.shape() {
+        return Some(("security.password_validation_regex", reason));
     }
     if security.source == Source::Files && security.config_dir.is_none() {
         return Some((

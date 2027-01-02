@@ -57,6 +57,7 @@ fn masking(salt: Option<&str>, algorithm: Option<&str>) -> Security {
     Security {
         compliance: super::Compliance {
             salt: salt.map(|salt| super::Secret(salt.to_owned())),
+            immutable_indices: Vec::new(),
         },
         masked_fields: super::MaskedFields {
             algorithm: algorithm.map(str::to_owned),

@@ -322,6 +322,10 @@
 
 | `do_not_fail_on_forbidden` | a permission on an alias also counts for its indices by their own names; `_cat/shards` shows every index | the alias only; the permitted indices (23.9.0, see [Leave out forbidden indices](../../guides/users-and-roles/#leave-out-forbidden-indices)) |
 | `plugins.security.nodes_dn` | without it only certificates with a special object id (`plugins.security.cert.oid`) are nodes; a node that it leaves out starts and never joins | without it every certificate of `transport.tls.ca_file` is a node's, and there is no such object id; a node that it leaves out does not start and says why (33.1.0, see [Name the nodes](../../guides/clustering/#name-the-nodes)) |
+| `plugins.security.dls.write_blocked` | refuses a write with a 500, and every item of a `_bulk` that goes to the same shard; a by-query request only when something matched | the same texts with a 403, each item by itself, by-query requests at once (39.1.0) |
+| `plugins.security.compliance.immutable_indices` | a refused update or deletion in a `_bulk` takes the items of its shard with it | fails alone; index policies and `data.retention` leave [the index](../../guides/locked-indices/) alone too (39.1.0) |
+| `plugins.security.protected_indices.*` | the 403 says `no permissions for []` | the 403 names the action (39.1.0) |
+| `now` in a `dls` | refused unless `plugins.security.allow_now_in_dls` is on | works always |
 
 | `api/allowlist` | an administrator with a certificate goes around the list; a request that does not exist is told so; a `replace` of a field that is `false` fails | whoever may change the list can always reach `api/allowlist`, and nothing else goes around it; any request that is not on it is a 403; `replace` works (25.10.0, see [Answer only some requests](../../guides/users-and-roles/#answer-only-some-requests)) |
 | Changes through `api/securityconfig` | takes a configuration with which nobody can sign in | refuses it with a 400 that says why, as it does what it does not support; `**********` in a body keeps the secret in that place (25.10.0, see [Change it over the REST API](../../guides/single-sign-on/#change-it-over-the-rest-api)) |

@@ -29,6 +29,7 @@ use crate::{
     opaque_id, params, ql,
     search::{rolled_up, shard_count, whole},
     search_templates,
+    security::switches,
 };
 
 /// Whether each value of a forced awareness attribute must get as many copies of a shard (ADR 0458).
@@ -69,6 +70,7 @@ pub(super) fn of_limits(value: impl Fn(&str) -> String) {
     rolled_up::set(is_on);
     notifications::set(&value, |name| words(&value(name)));
     contexts::limits::set(&value);
+    switches::set(is_on);
     shard_count::set(value(shard_count::SETTING).parse().ok());
     slow::set(&value);
     whole::set_partial(is_on(whole::PARTIAL));

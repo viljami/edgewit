@@ -288,7 +288,15 @@ New passwords, from the REST API or the initial admin password, must pass OpenSe
 
 - a strength score of at least `security.password_strength`: `fair`, `good`, `strong` (default) or `very_strong`;
 - at least `security.password_min_length` characters, if set;
-- at most 100 bytes, and not similar to the user name.
+- at most 100 bytes, and not similar to the user name;
+- all of it fits `security.password_validation_regex`, a Java expression, if set (39.1.0). Who chooses another password is told
+  `security.password_validation_error_message`:
+
+```toml
+[security]
+password_validation_regex = "(?=.*[A-Z])(?=.*[0-9]).{12,}"
+password_validation_error_message = "Use 12 characters, a digit and a capital."
+```
 
 A first sign-in takes a moment (about a quarter of a second of one core on a Raspberry Pi 5), because passwords are
 checked with bcrypt. Edgewit then remembers a successful sign-in for an hour.
@@ -302,9 +310,13 @@ checked with bcrypt. Edgewit then remembers a successful sign-in for an hour.
 | `security.config_dir` | `EDGEWIT_SECURITY__CONFIG_DIR` | none | The directory of the YAML files. `config.yml` there turns on [single sign-on](../single-sign-on/) |
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
 | `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
+| `security.password_validation_regex`, `security.password_validation_error_message` | `EDGEWIT_SECURITY__PASSWORD_VALIDATION_REGEX`, `EDGEWIT_SECURITY__PASSWORD_VALIDATION_ERROR_MESSAGE`, or OpenSearch's `plugins.security.restapi.*` | none | What a new password must look like, and what one is told whose password does not (39.1.0) |
 | `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
 | `security.audit.*` | | off | See [Audit logs](../audit-logs/#settings) |
 | `security.compliance.salt` | `EDGEWIT_SECURITY__COMPLIANCE__SALT` or OpenSearch's `plugins.security.compliance.salt` | OpenSearch's public default | What [field masking](#field-masking) hashes with; at least 16 bytes. Keep it out of the config file |
+| `security.compliance.immutable_indices` | `EDGEWIT_SECURITY__COMPLIANCE__IMMUTABLE_INDICES` or OpenSearch's `plugins.security.compliance.immutable_indices` | none | Indices [that only grow](../locked-indices/#an-index-that-only-grows), by name or pattern (39.1.0) |
+| `security.protected_indices.enabled`, `.indices`, `.roles` | `EDGEWIT_SECURITY__PROTECTED_INDICES__ENABLED`, `__INDICES`, `__ROLES`, or OpenSearch's `plugins.security.protected_indices.*` | `false`, none, none | Indices [for a few roles](../locked-indices/#an-index-for-a-few) (39.1.0) |
+| `security.authcz.rest_impersonation_user.<user>` | `EDGEWIT_SECURITY__AUTHCZ__REST_IMPERSONATION_USER__<USER>` (the name in lower case) or OpenSearch's `plugins.security.authcz.rest_impersonation_user.<user>` | none | The users that this one may [act as](../more-ways-to-sign-in/#act-as-another-user) (39.1.0) |
 | `security.kerberos.acceptor_principal`, `security.kerberos.acceptor_keytab_filepath` | `EDGEWIT_SECURITY__KERBEROS__ACCEPTOR_PRINCIPAL`, `EDGEWIT_SECURITY__KERBEROS__ACCEPTOR_KEYTAB_FILEPATH`, or OpenSearch's `plugins.security.kerberos.*` | unset | The name of Edgewit in [Kerberos](../more-ways-to-sign-in/#kerberos), several with commas, and its keytab (22.4.0) |
 | `security.api_tokens.enabled` | `EDGEWIT_SECURITY__API_TOKENS__ENABLED` | `false` | Turns [API keys](#api-keys) on |
 | `security.api_tokens.max_tokens` | `EDGEWIT_SECURITY__API_TOKENS__MAX_TOKENS` | `100` | The most API keys, revoked ones included |
@@ -347,7 +359,7 @@ A user with this role finds only the tickets whose `owner` is their own name, an
   part of the query.
 - **Several roles:** the queries of every grant that matches the index (or one of its aliases) are joined with OR, and
   a field is shown when any of the grants' `fls` shows it. A role without `dls` or `fls` does not lift another role's
-  restriction, as with OpenSearch's default `plugins.security.dfm_empty_overrides_all: false`.
+  restriction, unless you [say so](#how-far-they-reach).
 - **Fields:** one `fls` lists either fields to show or fields to hide. A name covers what is under it: `~customer`
   hides `customer.phone`, and `~title` also hides `title.keyword`. Wildcards work (`~internal_*`). A hidden field acts as
   unmapped: queries on it match nothing, it sorts and aggregates as a missing field, and it is absent from `_source`,
@@ -418,6 +430,25 @@ with such masks.
   a masked number or date, `collapse` and suggesters on a masked field, sorts of `inner_hits` by one, and scripts and
   `explain` for a user with masks on the index.
 - **Several roles:** every matching role's entries count, and for each field the first entry that names it decides.
+
+### How far they reach
+
+Two cluster settings change that, both `false` unless you set them (39.1.0). Set the second under `persistent` only:
+
+```bash
+curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_cluster/settings \
+  -H 'Content-Type: application/json' \
+  -d '{"persistent": {"plugins.security.dls.write_blocked": true}}'
+```
+
+- **`plugins.security.dls.write_blocked`:** a user who does not see all of an index cannot write to it. Otherwise it can
+  replace and delete documents that it does not see, when it guesses their `_id`.
+- **`plugins.security.dfm_empty_overrides_all`:** a role that covers the index without a `dls` lifts the `dls` of the user's
+  other roles. The same goes for `fls` and for `masked_fields`, each by itself. With it, give a user one more role to show
+  them everything. Look first at roles with `*` as index pattern: they lift every restriction, whatever actions they allow.
+
+Only users who may use the security REST API change these two. Others get a `403`, also when their roles allow
+`cluster:admin/settings/update`.
 
 ## API keys
 

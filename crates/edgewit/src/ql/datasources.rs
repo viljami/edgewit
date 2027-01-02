@@ -29,7 +29,7 @@ pub const LIMIT: &str = "plugins.query.datasources.limit";
 pub const DENIED: &str = "plugins.query.datasources.uri.hosts.denylist";
 
 /// The release whose nodes read metrics: an older one in the cluster would look for an index.
-const SINCE: (u64, u64) = (38, 1);
+const SINCE: (u64, u64) = (39, 0);
 
 type Parameters = Query<Vec<(String, String)>>;
 

@@ -130,6 +130,46 @@ async fn cluster_settings_are_set_shown_and_removed() {
     );
 }
 
+/// Those of the security plugin are there while security is off too. One of them is kept for good or not at all.
+#[tokio::test]
+async fn settings_of_security_are_known_without_it() {
+    const LIFTS: &str = "plugins.security.dfm_empty_overrides_all";
+    const BLOCKS: &str = "plugins.security.dls.write_blocked";
+    let set = |section: &str, name: &str, value: Value| {
+        let body = json!({section: {name: value}}).to_string();
+        async move { call("PUT", "/_cluster/settings", Some(&body)).await }
+    };
+    let all = "/_cluster/settings?include_defaults=true&flat_settings=true";
+
+    let (_, shown) = call("GET", all, None).await;
+    let refused = [
+        set("transient", LIFTS, json!(true)).await,
+        set("transient", LIFTS, Value::Null).await,
+    ];
+    let taken = [
+        set("persistent", LIFTS, json!(true)).await,
+        set("persistent", LIFTS, Value::Null).await,
+        set("transient", BLOCKS, json!(true)).await,
+        set("transient", BLOCKS, Value::Null).await,
+    ];
+
+    for name in [LIFTS, BLOCKS] {
+        assert_eq!(shown["defaults"][name], "false");
+    }
+    for (status, answer) in refused {
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let error = &answer["error"];
+        assert_eq!(error["type"], "illegal_argument_exception");
+        assert_eq!(
+            error["reason"],
+            format!("sensitive setting [{LIFTS}] must be updated using persistent settings")
+        );
+    }
+    for (status, answer) in taken {
+        assert_eq!(status, StatusCode::OK, "{answer}");
+    }
+}
+
 /// One node cannot assign a replica, so a wait for green ends with the timeout: 408 and `timed_out`.
 #[tokio::test]
 async fn waiting_for_green_times_out_while_a_replica_is_unassigned() {

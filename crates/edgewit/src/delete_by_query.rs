@@ -175,6 +175,8 @@ pub(crate) async fn by_query(
     let targets = move |engine: &Engine, search: &SearchRequest| {
         scrolled::check_on_shards(search, &index)?;
         let (targets, filters) = restrictions::targets(engine, &reader, &index)?;
+        let names = targets.iter().map(|(meta, _)| &meta.name);
+        engine.catalog().check_mutable(names)?;
         busy::refuse_search()?;
         Ok::<_, IndexError>((only.searched(engine, &index, targets)?, filters))
     };

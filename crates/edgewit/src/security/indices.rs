@@ -60,6 +60,9 @@ pub(super) fn remote(action: &str, part: &str) -> bool {
 
 /// Whether `privileges` allow `action` on the index `name`. A permission on a data stream covers its backing indices.
 pub(super) fn allows(catalog: &Catalog, privileges: &Privileges, action: &str, name: &str) -> bool {
+    if privileges.forbids(action, name) {
+        return false;
+    }
     privileges.allows_index(action, name)
         || catalog.get(name).is_some_and(|meta| {
             meta.stream()
@@ -95,8 +98,16 @@ fn check_part<'a>(
     }
     match catalog.resolve(part) {
         Ok(_) if catalog.contains(part) => (index(part), false),
-        Ok(names) => (privileges.allows_index(action, part) || all(&names), false),
-        Err(_) => (privileges.allows_index(action, part), true),
+        Ok(names) => {
+            let forbidden = names.iter().any(|name| privileges.forbids(action, name));
+            let allowed = privileges.allows_index(action, part) && !forbidden;
+            (allowed || all(&names), false)
+        }
+        Err(_) => {
+            let allowed =
+                privileges.allows_index(action, part) && !privileges.forbids(action, part);
+            (allowed, true)
+        }
     }
 }
 

@@ -4,8 +4,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rstest::rstest;
 
-use super::{Privileges, expand, substitute};
-use crate::{fixtures::config, pattern::Pattern, user::User};
+use super::{Privileges, Rules, expand, substitute};
+use crate::{
+    fixtures::config,
+    model::{Role, SecurityConfig},
+    pattern::Pattern,
+    protection::Protection,
+    restriction::MATCH_NONE,
+    user::User,
+};
 
 fn kirk() -> User {
     User {
@@ -37,7 +44,7 @@ security_admin:
         "custom:\n  allowed_actions: [\"cluster:admin/custom/*\"]\n",
     );
     let roles: BTreeSet<String> = roles.iter().map(|&role| role.to_owned()).collect();
-    Privileges::compile(&config, roles, &kirk(), &crate::mask::Config::default())
+    Privileges::compile(&config, roles, &kirk(), &Rules::default())
 }
 
 #[rstest]
@@ -174,7 +181,7 @@ fn a_value_in_a_regular_expression_stands_for_itself(
 fn restricted(roles: &str) -> Privileges {
     let config = config("", roles, "", "");
     let roles: BTreeSet<String> = ["a", "b"].iter().map(|&role| role.to_owned()).collect();
-    Privileges::compile(&config, roles, &kirk(), &crate::mask::Config::default())
+    Privileges::compile(&config, roles, &kirk(), &Rules::default())
 }
 
 #[test]
@@ -196,8 +203,12 @@ b:
 "#,
     );
 
-    let web = privileges.restriction(&["logs-web"]).expect("restricted");
-    let app = privileges.restriction(&["logs-app"]).expect("restricted");
+    let web = privileges
+        .restriction(&["logs-web"], false)
+        .expect("restricted");
+    let app = privileges
+        .restriction(&["logs-app"], false)
+        .expect("restricted");
 
     assert!(privileges.restricts());
     assert_eq!(
@@ -209,7 +220,7 @@ b:
     );
     assert_eq!(web.fields, [vec!["~ssn"], vec!["title", "body"]]);
     assert_eq!(app.queries, [r#"{"term":{"owner":"kirk"}}"#]);
-    assert_eq!(privileges.restriction(&["other"]), None);
+    assert_eq!(privileges.restriction(&["other"], false), None);
 }
 
 #[test]
@@ -226,7 +237,7 @@ a:
 
     assert_eq!(
         privileges
-            .restriction(&["logs-1", "shared"])
+            .restriction(&["logs-1", "shared"], false)
             .map(|restriction| restriction.fields),
         Some(vec![vec!["~secret".to_owned()]])
     );
@@ -250,7 +261,7 @@ b:
 
     assert_eq!(
         privileges
-            .restriction(&["logs"])
+            .restriction(&["logs"], false)
             .map(|restriction| restriction.queries),
         Some(vec![r#"{"term":{"public":true}}"#.to_owned()])
     );
@@ -276,15 +287,123 @@ b:
 
     assert!(privileges.restricts());
     let restriction = privileges
-        .restriction(&["patients-2026"])
+        .restriction(&["patients-2026"], false)
         .expect("restricted");
     assert_eq!(restriction.masks, [vec!["ssn"], vec!["phone::SHA-256"]]);
     let masks = restriction.masks().expect("masks");
     assert!(masks.masks("ssn") && masks.masks("phone") && !masks.masks("name"));
     assert_eq!(
         privileges
-            .restriction(&["patients-2025"])
+            .restriction(&["patients-2025"], false)
             .map(|restriction| restriction.masks),
         Some(vec![vec!["ssn".to_owned()]])
     );
+}
+
+/// A role that restricts `logs` in every way, and one that has `rest` of the restrictions.
+fn beside(rest: &str) -> Privileges {
+    restricted(&format!(
+        r#"
+a:
+  index_permissions:
+    - index_patterns: ["logs"]
+      dls: '{{"term":{{"public":true}}}}'
+      fls: ["~ssn"]
+      masked_fields: ["phone"]
+      allowed_actions: ["read"]
+b:
+  index_permissions:
+    - index_patterns: ["log*"]
+      allowed_actions: ["indices:monitor/*"]
+{rest}"#
+    ))
+}
+
+/// Each restriction is lifted by itself: by a grant without it, whatever else that one restricts or allows.
+#[rstest]
+#[case::nothing("", [0, 0, 0])]
+#[case::a_query("      dls: '{\"match_all\":{}}'\n", [2, 0, 0])]
+#[case::fields("      fls: [\"~a\"]\n", [0, 2, 0])]
+#[case::masks("      masked_fields: [\"a\"]\n", [0, 0, 2])]
+fn a_grant_without_a_restriction_lifts_it_when_asked(#[case] rest: &str, #[case] left: [usize; 3]) {
+    let privileges = beside(rest);
+    let counted = |names: &[&str], empty_lifts| {
+        let found = privileges.restriction(names, empty_lifts);
+        found.map(|found| [found.queries.len(), found.fields.len(), found.masks.len()])
+    };
+
+    assert_eq!(
+        counted(&["logs"], true),
+        Some(left).filter(|left| *left != [0, 0, 0])
+    );
+    let all = left.map(|count| count.max(1));
+    assert_eq!(counted(&["logs"], false), Some(all));
+    assert!(privileges.restricts());
+}
+
+/// `b` reads an index that is for `boss`; so does `boss`.
+#[rstest]
+#[case::another("b", true)]
+#[case::one_of_the_roles("boss", false)]
+fn a_protected_index_is_for_its_roles(#[case] role: &str, #[case] is_kept_out: bool) {
+    let config = config(
+        "",
+        "b:\n  index_permissions:\n    - index_patterns: [\"*\"]\n      allowed_actions: [\"*\"]\n",
+        "",
+        "",
+    );
+    let rules = Rules {
+        protection: Protection::new(&["guard*".to_owned()], &["bo*".to_owned()]),
+        ..Rules::default()
+    };
+    let privileges = Privileges::compile(&config, [role.to_owned()].into(), &kirk(), &rules);
+    let hidden = |names: &[&str]| {
+        privileges
+            .restriction(names, true)
+            .map(|hides| hides.queries)
+    };
+
+    assert_eq!(privileges.is_kept_out(), is_kept_out);
+    assert_eq!(privileges.restricts(), is_kept_out);
+    assert_eq!(
+        privileges.forbids("indices:data/write/index", "guarded"),
+        is_kept_out
+    );
+    assert!(!privileges.forbids("indices:data/write/index", "logs"));
+    assert!(!privileges.forbids("indices:data/read/search", "guarded"));
+    assert_eq!(
+        hidden(&["guarded", "logs"]),
+        is_kept_out.then(|| vec![MATCH_NONE.to_owned()])
+    );
+    assert_eq!(hidden(&["logs", "guarded"]), None);
+}
+
+#[rstest]
+#[case::nothing("", false)]
+#[case::a_query("      dls: '{\"match_all\":{}}'\n", true)]
+#[case::fields("      fls: [\"~a\"]\n", true)]
+#[case::masks("      masked_fields: [\"a\"]\n", true)]
+fn each_restriction_alone_restricts(#[case] rest: &str, #[case] expected: bool) {
+    let grant = "a:\n  index_permissions:\n    - index_patterns: [\"*\"]\n";
+
+    assert_eq!(restricted(&format!("{grant}{rest}")).restricts(), expected);
+}
+
+/// A role that no configuration names, as that of an API key, has what it says.
+#[test]
+fn a_role_of_its_own_gives_its_permissions() {
+    let role: Role = serde_json::from_value(serde_json::json!({
+        "index_permissions": [{"index_patterns": ["logs"], "allowed_actions": ["indices:data/read/*"]}]
+    }))
+    .expect("a role");
+
+    let privileges = Privileges::of_role(
+        &SecurityConfig::default(),
+        &role,
+        &kirk(),
+        &Rules::default(),
+    );
+
+    assert!(privileges.allows_index("indices:data/read/search", "logs"));
+    assert!(!privileges.allows_index("indices:data/read/search", "other"));
 }

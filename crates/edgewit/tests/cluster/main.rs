@@ -65,6 +65,7 @@ mod next_copy;
 mod nodes;
 mod notifications;
 mod observability;
+mod past_roles;
 mod pending;
 mod pipelines;
 mod pressure;

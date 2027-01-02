@@ -29,6 +29,7 @@ pub struct Catalog {
     indices: Mutex<Indices>,
     /// Indices defined by files in `index_definitions_dir`: the API cannot delete them (spec §6, Q9).
     protected: Mutex<BTreeSet<String>>,
+    immutable: Immutable,
     limit: Limit,
     /// Where new indices keep their segments and write-ahead log (ADR 0142).
     remote: OnceLock<RemoteStore>,
@@ -58,6 +59,7 @@ impl Catalog {
             dir: data_dir.to_owned(),
             indices: Mutex::new(indices),
             protected: Mutex::default(),
+            immutable: Immutable::default(),
             limit: Limit::default(),
             remote: OnceLock::new(),
             synonyms,
@@ -223,10 +225,15 @@ impl Catalog {
     pub fn update_aliases(&self, list: &[Action]) -> Result<Vec<IndexMeta>, IndexError> {
         let mut indices = self.lock();
         let mut next = indices.clone();
-        let deleted = actions::apply(&mut next, list, |names| {
-            self.check_deletable(names)?;
-            data_stream::check_deletable(&indices, names)
-        })?;
+        let deleted = actions::apply(
+            &mut next,
+            list,
+            |targets| self.check_mutable(&targets.indices),
+            |names| {
+                self.check_deletable(names)?;
+                data_stream::check_deletable(&indices, names)
+            },
+        )?;
         self.replace(&mut indices, next)?;
         Ok(deleted)
     }
@@ -241,6 +248,7 @@ impl Catalog {
         let mut indices = self.lock();
         let targets = data_stream::aliases::of_action(&indices, expr)?;
         actions::check_targets(&indices, &targets)?;
+        self.check_mutable(&targets.indices)?;
         let mut next = indices.clone();
         let patterns: Vec<String> = patterns.split(',').map(str::to_owned).collect();
         if !actions::remove(&mut next, &targets, &patterns) {
@@ -372,8 +380,9 @@ impl Catalog {
         lock(&self.protected).extend(names);
     }
 
-    /// `illegal_argument_exception` for the first protected name in `names`.
+    /// `illegal_argument_exception` for the first protected name in `names`, and [`Catalog::check_mutable`].
     pub(crate) fn check_deletable(&self, names: &[String]) -> Result<(), IndexError> {
+        self.check_mutable(names)?;
         let protected = lock(&self.protected);
         match names.iter().find(|name| protected.contains(*name)) {
             Some(name) => Err(IndexError::illegal_argument(format!(
@@ -449,6 +458,7 @@ fn check_free(indices: &Indices, name: &str) -> Result<(), IndexError> {
 mod blocks;
 mod expression;
 mod file;
+mod immutable;
 mod limit;
 mod meta;
 mod resolve;
@@ -459,6 +469,7 @@ mod synonyms;
 mod vector_models;
 
 pub(crate) use blocks::check_blocks;
+use immutable::Immutable;
 pub use limit::Allowed;
 use limit::Limit;
 pub use synonyms::Changed;

@@ -8,8 +8,8 @@ use edgewit_security::{Subject, action::Required, user::User};
 use super::{Layer, restrictions};
 use crate::{cluster::ccs::RemoteUser, error::OpenSearchError};
 
-/// Checks that the roles of `user` allow `action` on `index` without document- or field-level restrictions. `what`
-/// names the request in the refusal.
+/// Checks that the roles of `user` allow `action` on `index`, hide nothing of any index and do not keep it from this one.
+/// `what` names the request in the refusal.
 ///
 /// # Errors
 ///
@@ -28,7 +28,9 @@ pub(crate) fn check(
         security_roles: Vec::new(),
     };
     let subject = allowed(layer, user, action, index)?;
-    if subject.privileges.restricts() {
+    // An index that is made later may fit a pattern in `index`, and a role that hides something of it.
+    let catalog = layer.engine.catalog();
+    if subject.privileges.hides() || restrictions::restricted(catalog, &subject, index).is_some() {
         return Err(restrictions::unsupported(what, None));
     }
     Ok(())

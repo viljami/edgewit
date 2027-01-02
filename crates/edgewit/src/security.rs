@@ -21,6 +21,7 @@ pub mod dashboards_api;
 pub mod directory;
 pub mod fetch;
 pub mod identity;
+mod impersonate;
 pub(crate) mod in_force;
 pub mod indices;
 mod issue;
@@ -35,8 +36,10 @@ mod proxied;
 pub mod restrictions;
 pub mod saml;
 mod saved;
+mod sensitive;
 pub mod sign_in;
 pub mod store;
+pub mod switches;
 pub(crate) mod teams;
 pub mod tenancy;
 #[cfg(test)]
@@ -136,6 +139,8 @@ pub struct Layer {
     checks: Semaphore,
     /// Failed logins per client address, those the other nodes of a cluster saw included (ADR 0170).
     pub(crate) lockout: Lockout,
+    /// Who may act as whom (ADR 0514).
+    impersonation: impersonate::Rules,
     /// Changes through the REST API run one at a time.
     writes: tokio::sync::Mutex<()>,
     /// The sidecar plugins, whose paths need [`crate::plugins::action`] (ADR 0051).
@@ -175,6 +180,7 @@ impl Layer {
             certificates: None,
             checks: Semaphore::new(CONCURRENT_CHECKS),
             lockout: Lockout::default(),
+            impersonation: impersonate::Rules::new(&settings.authcz.rest_impersonation_user),
             writes: tokio::sync::Mutex::new(()),
             plugins: Vec::new(),
             auditor: Arc::new(audit::Auditor::off()),
@@ -335,6 +341,12 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
             return sign_in::failed(&layer, scope, peer, request, (credentials, refusal)).await;
         }
     };
+    let name = subject.user.name.clone();
+    let acting = layer.acting(&methods, subject, request.headers(), client);
+    let subject = match acting.await {
+        Ok(subject) => subject,
+        Err(refused) => return refused,
+    };
     let refused = allowlist_api::refuse(&layer, Some(&subject), &access, &request);
     let Some(mut scope) = scope.take() else {
         if let Some(refused) = refused {
@@ -342,7 +354,10 @@ async fn require(State(layer): State<Arc<Layer>>, mut request: Request, next: Ne
         }
         return authorize(&layer, subject, peer, access, request, next).await;
     };
-    scope.signed_in(Arc::clone(&subject), Arc::clone(layer.engine.catalog()));
+    scope.signed_in(
+        (Arc::clone(&subject), name),
+        Arc::clone(layer.engine.catalog()),
+    );
     let (action, checks_items) = match &access {
         Access::Check(required) => (main_action(required).0, required.body.is_some()),
         Access::SecurityApi(_) => ("", false),
@@ -407,6 +422,10 @@ async fn authorize(
                 audit::missing_privileges_in(action, &expressions);
                 return err.into_response();
             }
+            let request = match sensitive::check(layer, &subject, action, request).await {
+                Ok(request) => request,
+                Err(refused) => return refused,
+            };
             audit::granted(action, &expressions);
             let response = match &required.body {
                 Some(body) => bodies::check(layer, &subject, body, request, next).await,

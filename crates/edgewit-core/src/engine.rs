@@ -331,7 +331,7 @@ impl Engine {
     }
 
     /// Deletes the expired documents of every index with `index.data.retention` (ADR 0012), as of `now_ms` (epoch
-    /// milliseconds), unless a block keeps them. Returns each index that lost documents, with how many. Does nothing
+    /// milliseconds), unless a block keeps them or the index is immutable. Returns each index that lost documents, with how many. Does nothing
     /// before recovery ends. An index that fails is logged and skipped: the next sweep tries again.
     pub fn expire(&self, now_ms: i64) -> Vec<(String, u64)> {
         const DAY_MS: i64 = 86_400_000;
@@ -340,8 +340,9 @@ impl Engine {
             return expired;
         }
         for meta in self.catalog.list() {
-            let blocked = meta.settings.allow(&meta.name, Level::Delete).is_err();
-            let Some(days) = (meta.settings.retention_days).filter(|_| !meta.closed && !blocked)
+            let kept = meta.settings.allow(&meta.name, Level::Delete).is_err()
+                || self.catalog.is_immutable(&meta.name);
+            let Some(days) = (meta.settings.retention_days).filter(|_| !meta.closed && !kept)
             else {
                 continue;
             };
