@@ -605,6 +605,9 @@ and `output` read a tool's parameters and write what it found. `edgewit-ml` keep
 `talk` keeps the conversation (`ml::memory::chat`), and `execute` answers at once or leaves the answer in a task.
 For agentic search (ADR 0506), `edgewit_agents::planner` has the tool that writes a query and `searching` reads what an agent answers, `search_pipeline::request::agentic` in the core puts the query in the
 place of the question, and `ml::agents::searching` runs the agent in between.
+
+**Semantic fields (ADR 0510).** In the core, `mapping::semantic` reads the type and completes a mapping once the model is known, `ingest::semantic` embeds the texts after the pipelines, and `search::neural::semantic` says what a query
+becomes on each index. In the server, `neural_queries::mappings` and `neural_queries::fields` ask the models for both, inside the security layer.
 The MCP server (ADR 0352) lends the same tools to other programs: `edgewit_agents::mcp` reads and writes its messages, `edgewit-ml` keeps
 what is served (`served`), and `ml::agents::server` answers.
 
