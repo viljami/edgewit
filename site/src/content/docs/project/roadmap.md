@@ -11,7 +11,7 @@ on the [releases page](../releases/).
 
 [Scripts](../../guides/scripts/) change documents in updates, copies and ingest pipelines since 35.1.0, find, score and sort them in searches since 36.1.0, and compute over them in aggregations since 36.2.0. They weigh and choose the words of a text since 36.3.0. Since 37.0.0 they change searches in search pipelines, compute the documents of transforms, score features for learning to rank and decide when a monitor warns, and formulas in the language `expression` run wherever OpenSearch takes them. Since 37.2.0 they also give the values of [`derived` fields](../../guides/scripts/#fields-that-a-script-gives), the last place that was missing.
 
-Since 37.4.0 a search also takes [a question instead of a query](../../guides/agentic-search/), which an agent turns into one. Since vNEXT [`semantic` fields](../../guides/semantic-search/#one-field-that-does-it-all) embed their own text.
+Since 37.4.0 a search also takes [a question instead of a query](../../guides/agentic-search/), which an agent turns into one. Since 37.7.0 [`semantic` fields](../../guides/semantic-search/#one-field-that-does-it-all) embed their own text.
 
 The direction from here is parity with the API of OpenSearch: the settings, options and requests that are still missing, one after the other. Say what you miss, and it comes first.
 What OpenSearch has and Edgewit lacks is on the compatibility page: [requests](../../reference/compatibility/#api-parity), and
