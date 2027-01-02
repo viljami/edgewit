@@ -1,0 +1,342 @@
+return 0x
+=> compile error at 8 in 0..9, illegal_argument_exception: unexpected token ['x'] was expecting one of [{<EOF>, ';'}].
+return 0
+=> 0
+return 08
+=> compile error at 8 in 0..9, illegal_argument_exception: unexpected token ['8'] was expecting one of [{<EOF>, ';'}].
+return 1e
+=> compile error at 8 in 0..9, illegal_argument_exception: unexpected token ['e'] was expecting one of [{<EOF>, ';'}].
+return 'a\q'
+=> compile error at 7 in 0..12, illegal_argument_exception: unexpected character ['a\q]. The only valid escape sequences in strings starting with ['] are [\\] and [\'].
+return "abc\x"
+=> compile error at 7 in 0..14, illegal_argument_exception: unexpected character ["abc\x]. The only valid escape sequences in strings starting with ["] are [\\] and [\"].
+int i = 5; i.foo(); return 1
+=> compile error at 12 in 0..28, illegal_argument_exception: member method [int, foo/0] not found
+byte b = (byte) 1; short s = b; return s
+=> 1
+long l = 5; int i = l; return i
+=> compile error at 20 in 0..31, class_cast_exception: Cannot cast from [long] to [int].
+int i = 5; long l = i; float f = l; double d = f; return d
+=> 5.0
+double d = 1.5; float f = d; return f
+=> compile error at 26 in 1..37, class_cast_exception: Cannot cast from [double] to [float].
+return true == 1
+=> compile error at 7 in 0..16, class_cast_exception: Cannot cast from [boolean] to [int].
+return true == false
+=> false
+return true == null
+=> compile error at 7 in 0..19, class_cast_exception: Cannot cast from [boolean] to [java.lang.Object].
+return 'a' == null
+=> false
+return null == null
+=> compile error at 7 in 0..19, illegal_argument_exception: extraneous comparison of [null] constants
+return null != null
+=> compile error at 7 in 0..19, illegal_argument_exception: extraneous comparison of [null] constants
+return null === null
+=> compile error at 7 in 0..20, illegal_argument_exception: extraneous comparison of [null] constants
+return null !== null
+=> compile error at 7 in 0..20, illegal_argument_exception: extraneous comparison of [null] constants
+boolean b = true; Boolean c = b; return c == true
+=> compile error at 30 in 5..49, class_cast_exception: Cannot cast from [boolean] to [java.lang.Boolean].
+boolean b = true; def c = true; return b == c
+=> true
+return 'a' == 'a' ? 1 : 'x'
+=> 1
+return true ? 1 : 2.5
+=> 1
+return true ? 'a' : 1
+=> a
+return false ? (short) 65 : (byte) 66
+=> 66
+Object o = 1; return o == 1
+=> compile error at 11 in 0..27, class_cast_exception: Cannot cast from [int] to [java.lang.Object].
+def o = 'a'; int s = o; return s
+=> runtime error at 21 in 17..24, class_cast_exception: cannot implicitly cast def [java.lang.String] to int
+def i = null; int c = i; return c
+=> runtime error at 22 in 18..25, null_pointer_exception
+def i = null; boolean c = i; return c
+=> runtime error at 26 in 22..29, null_pointer_exception: Cannot invoke "Object.getClass()" because "value" is null
+Boolean i = null; boolean c = i; return c
+=> compile error at 30 in 5..41, class_cast_exception: Cannot cast from [java.lang.Boolean] to [boolean].
+def i = null; boolean c = (boolean) i; return c
+=> runtime error at 36 in 22..39, null_pointer_exception: Cannot invoke "Object.getClass()" because "value" is null
+Number n = 5; int i = n; return i
+=> compile error at 11 in 0..33, class_cast_exception: Cannot cast from [int] to [java.lang.Number].
+Number n = 5; int i = (int) n; return i
+=> compile error at 11 in 0..36, class_cast_exception: Cannot cast from [int] to [java.lang.Number].
+def n = 5; Number i = n; return i
+=> 5
+Object n = 5; Number i = (Number) n; return i
+=> compile error at 11 in 0..36, class_cast_exception: Cannot cast from [int] to [java.lang.Object].
+return (Object) 5
+=> compile error at 16 in 0..17, class_cast_exception: Cannot cast from [int] to [java.lang.Object].
+return (Object) 'a'
+=> a
+return (def) 5
+=> 5
+int x = 5; return (Object) x
+=> compile error at 27 in 2..28, class_cast_exception: Cannot cast from [int] to [java.lang.Object].
+return !true
+=> false
+return !null
+=> compile error at 8 in 0..12, illegal_argument_exception: Cannot cast null to a primitive type [boolean].
+def x = 5; return !x
+=> runtime error at 19 in 11..20, class_cast_exception: cannot cast def [int] to boolean
+def a = 1; def b = 1.0; return a == b
+=> true
+def a = (byte) 1; def b = (short) 1; return a == b
+=> true
+def a = 1; def b = 1; return a === b
+=> true
+def a = 'x'; def b = 'x'; return a !== b
+=> false
+def a = 'abc'; return a.length
+=> runtime error at 23 in 15..30, illegal_argument_exception: dynamic getter [java.lang.String, length] not found
+def a = 'abc'; return a.length()
+=> 3
+return Byte.valueOf((byte) 5).compareTo(Byte.valueOf((byte) 9))
+=> -4
+return Short.valueOf((short) 5).compareTo(Short.valueOf((short) 9))
+=> -4
+Byte b = (byte) 5; return b.compareTo((byte) 9)
+=> compile error at 9 in 0..34, class_cast_exception: Cannot cast from [byte] to [java.lang.Byte].
+Short b = (short) 5; return b.compareTo((short) 9)
+=> compile error at 10 in 0..35, class_cast_exception: Cannot cast from [short] to [java.lang.Short].
+5; return 1
+=> compile error at 0 in 0..11, illegal_argument_exception: not a statement: numeric constant [5] not used
+5.5; return 1
+=> compile error at 0 in 0..13, illegal_argument_exception: not a statement: decimal constant [5.5] not used
+'a'; return 1
+=> compile error at 0 in 0..13, illegal_argument_exception: not a statement: string constant [a] not used
+true; return 1
+=> compile error at 0 in 0..14, illegal_argument_exception: not a statement: boolean constant [true] not used
+null; return 1
+=> compile error at 0 in 0..14, illegal_argument_exception: not a statement: null constant not used
+int x = 1; x == 1; return 1
+=> compile error at 11 in 0..27, illegal_argument_exception: not a statement: result not used from equals operation [==]
+def x = 1; x ?: 2; return 1
+=> compile error at 11 in 0..27, illegal_argument_exception: not a statement: result not used from elvis operation [?:]
+def x = 1; (int) x; return 1
+=> compile error at 11 in 0..28, illegal_argument_exception: not a statement: result not used from explicit cast with target type [int]
+def x = 1; x; return 1
+=> compile error at 11 in 0..22, illegal_argument_exception: not a statement: variable [x] not used
+int f(int a) { return a } f(5); return 1
+=> 1
+return 5 = 6
+=> compile error at 7 in 0..12, illegal_argument_exception: invalid assignment: cannot assign a value to numeric constant [5]
+return 'a' = 6
+=> compile error at 7 in 0..14, illegal_argument_exception: invalid assignment: cannot assign a value to string constant [a]
+5 = 6; return 1
+=> compile error at 0 in 0..15, illegal_argument_exception: invalid assignment: cannot assign a value to numeric constant [5]
+1.5 = 6; return 1
+=> compile error at 0 in 0..17, illegal_argument_exception: invalid assignment: cannot assign a value to decimal constant [1.5]
+'a' = 6; return 1
+=> compile error at 0 in 0..17, illegal_argument_exception: invalid assignment: cannot assign a value to string constant [a]
+true = 6; return 1
+=> compile error at 0 in 0..18, illegal_argument_exception: invalid assignment: cannot assign a value to boolean constant [true]
+null = 6; return 1
+=> compile error at 0 in 0..18, illegal_argument_exception: invalid assignment: cannot assign a value to null constant
+def x = 1; (x ?: 2) = 6; return 1
+=> compile error at 12 in 0..33, illegal_argument_exception: invalid assignment: cannot assign a value to elvis operation [?:]
+def x = 1; ((int) x) = 6; return 1
+=> compile error at 12 in 0..34, illegal_argument_exception: invalid assignment: cannot assign a value to an explicit cast with target type [int]
+int f(int a) { return a } f(5) = 6; return 1
+=> compile error at 26 in 1..44, illegal_argument_exception: invalid assignment: cannot assign a value to function call [f/1]
+return null ?: 5
+=> compile error at 7 in 0..16, illegal_argument_exception: Extraneous elvis operator. LHS is null.
+return 5 ?: 6
+=> compile error at 7 in 0..13, illegal_argument_exception: Extraneous elvis operator. LHS is a constant.
+return 'a' ?: 6
+=> compile error at 7 in 0..15, illegal_argument_exception: Extraneous elvis operator. LHS is a constant.
+return true ?: 6
+=> compile error at 7 in 0..16, illegal_argument_exception: Extraneous elvis operator. LHS is a constant.
+def x = null; return x ?: null
+=> compile error at 21 in 0..30, illegal_argument_exception: Extraneous elvis operator. RHS is null.
+def x = null; return x ?: 7
+=> 7
+int x = 1; return x ?: 7
+=> compile error at 18 in 0..24, illegal_argument_exception: Extraneous elvis operator. LHS is a primitive.
+def x = null; return x?.foo ?: 7
+=> 7
+def x = null; return x?.length()
+=> null
+def x = null; return x.length()
+=> runtime error at 22 in 14..31, null_pointer_exception: Cannot invoke "Object.getClass()" because "callArgs[0]" is null
+int x = 1; return x?.foo
+=> compile error at 19 in 0..24, illegal_argument_exception: field [int, foo] not found
+return params.nope
+=> null
+while (true) { } return 1
+=> compile error at 0 in 0..25, illegal_argument_exception: no paths escape from while loop
+while (true) { return 1 }
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous while loop
+while (true) { break } return 1
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous while loop
+while (false) { return 1 } return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous while loop
+for (;;) { } return 1
+=> runtime error at 0 in 0..13, painless_error: The maximum number of statements that can be executed in a loop has been reached.
+for (;;) { if (params.t) break; } return 1
+=> 1
+for (;;) { if (params.t) { return 1 } else { break; } }
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous for loop
+do { return 1 } while (true); return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous do-while loop
+do { break; } while (true); return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous do-while loop
+do { } while (true); return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous do-while loop
+do { int x = 1; } while (false); return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous do-while loop
+do { continue; } while (false); return 2
+=> compile error at 5 in 0..30, illegal_argument_exception: extraneous continue statement
+if (params.t) { return 1 } else { return 2 }
+=> 1
+if (params.t) { return 1 } else { return 2 } return 3
+=> compile error at 0 in 0..25, illegal_argument_exception: invalid block: unreachable statement
+if (params.t) { return 1 }
+=> 1
+if (true) { return 1 } return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous if block
+if (params.t) { } return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous if block
+if (params.t) return 1; else return 2;
+=> 1
+for (x in params.list) { return x }
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous foreach loop
+for (x in params.list) { if (x == 2) return x; else continue; } return 9
+=> compile error at 52 in 27..72, illegal_argument_exception: extraneous continue statement
+for (x in params.list) { break; } return 9
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous foreach loop
+for (def x : params.list) { x = 1 } return 9
+=> compile error at 28 in 3..44, illegal_argument_exception: Variable [x] is read-only.
+for (x in params.map) { return x }
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous foreach loop
+for (x in 5) { return x }
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous foreach loop
+for (x in null) { return x }
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous foreach loop
+def n = null; for (x in n) { return x } return 1
+=> compile error at 14 in 0..39, illegal_argument_exception: extraneous foreach loop
+try { return 1 } catch (Exception e) { return 2 }
+=> 1
+try { return 1 } catch (Exception e) { } return 3
+=> 1
+try { params.n.foo() } catch (NullPointerException e) { return e.getMessage() != null }
+=> true
+try { throw new IllegalArgumentException('a') } catch (IllegalStateException e) { return 1 } catch (RuntimeException e) { return e.getMessage() }
+=> a
+try { throw new Exception('a') } catch (RuntimeException e) { return 1 }
+=> runtime error at 12 in 6..33, exception: a
+try { } catch (Exception e) { return 1 } return 2
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous try statement
+throw new IllegalArgumentException('boo')
+=> runtime error at 6 in 0..41, illegal_argument_exception: boo
+def e = new IllegalArgumentException('boo'); throw e
+=> runtime error at 8 in 4..45, illegal_argument_exception: boo
+break; return 1
+=> compile error at 0 in 0..15, illegal_argument_exception: invalid break statement: not inside loop
+continue; return 1
+=> compile error at 0 in 0..18, illegal_argument_exception: invalid continue statement: not inside loop
+int f(int a) { } return f(1)
+=> compile error at 0 in 0..25, illegal_argument_exception: invalid function definition: found no statements for function [f] with [1] parameters
+int f() { return 'a' } return f()
+=> compile error at 17 in 0..33, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+def f() { return 'a' } return f()
+=> a
+def f() { return } return f()
+=> compile error at 10 in 0..29, class_cast_exception: cannot cast from [def] to [void]
+int f(int a) { return 1 } int f(int a) { return 2 } return f(1)
+=> compile error at 26 in 1..51, illegal_argument_exception: invalid function definition: found duplicate function [f/1].
+int f(int a) { int a = 2; return 1 } return f(1)
+=> compile error at 19 in 0..44, illegal_argument_exception: variable [a] is already defined
+int x = 1; int x = 2; return x
+=> compile error at 15 in 0..30, illegal_argument_exception: variable [x] is already defined
+{ int x = 1; } return x
+=> compile error at 0 in 0..23, illegal_argument_exception: invalid sequence of tokens near ['{'].
+int f() { return x } int x = 5; return f()
+=> compile error at 17 in 0..42, illegal_argument_exception: cannot resolve symbol [x]
+Function f = params.s::concat; return f.apply('five')
+=> compile error at 21 in 0..46, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+def s = 'abc'; Function f = s::concat; return f.apply('five')
+=> compile error at 29 in 4..54, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+Function f = nope::foo; return 1
+=> compile error at 17 in 0..32, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+def x = 'a'; return x.nope
+=> runtime error at 21 in 13..26, illegal_argument_exception: dynamic getter [java.lang.String, nope] not found
+def x = 1; x.y.z = 5; return 1
+=> runtime error at 12 in 11..22, illegal_argument_exception: dynamic getter [java.lang.Integer, y] not found
+def x = (byte) 1; return x instanceof Byte
+=> true
+def x = null; return x instanceof Object
+=> false
+int x; x = 5; return x
+=> 5
+def x; return x
+=> null
+boolean x; return x
+=> false
+double x; return x
+=> 0.0
+int i = 'a'; return i
+=> compile error at 8 in 0..21, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+int i = 1.5; return i
+=> compile error at 8 in 0..21, class_cast_exception: Cannot cast from [double] to [int].
+int i = (int) 1.5; return i
+=> 1
+int i = (int) 'a'; return i
+=> compile error at 14 in 0..27, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+byte c = 200; return c
+=> compile error at 9 in 0..22, class_cast_exception: Cannot cast from [int] to [byte].
+byte c = 100; return c
+=> 100
+short c = 40000; return c
+=> compile error at 10 in 0..25, class_cast_exception: Cannot cast from [int] to [short].
+long c = 9223372036854775808; return c
+=> compile error at 9 in 0..34, illegal_argument_exception: Invalid int constant [9223372036854775808].
+return 2147483648
+=> compile error at 7 in 0..17, illegal_argument_exception: Invalid int constant [2147483648]. If you want a long constant then change it to [2147483648L].
+return 1e400
+=> Infinity
+return 08.5
+=> compile error at 8 in 0..11, illegal_argument_exception: unexpected token ['8.5'] was expecting one of [{<EOF>, ';'}].
+return 5.
+=> compile error at 9 in 0..9, illegal_argument_exception: unexpected end of script.
+return 'a' 'b'
+=> compile error at 11 in 0..14, illegal_argument_exception: unexpected token [''b''] was expecting one of [{<EOF>, ';'}].
+return (1
+=> compile error at 9 in 0..9, illegal_argument_exception: unexpected end of script.
+return @
+=> compile error at 7 in 0..8, illegal_argument_exception: unexpected character [@].
+return 'unclosed
+=> compile error at 7 in 0..16, illegal_argument_exception: unexpected character ['unclosed].
+def class = 5; return class
+=> 5
+def params = 5; return params
+=> compile error at 4 in 0..29, illegal_argument_exception: variable [params] is already defined
+params = 5; return params
+=> compile error at 9 in 0..25, class_cast_exception: Cannot cast from [int] to [java.util.Map].
+params.x = 5; return params.x
+=> runtime error at 6 in 0..14, unsupported_operation_exception
+params.map.x = 9; return params.map
+=> {x=9, y=z}
+params.list.add(9); return params.list
+=> [1, 2, 3, 9]
+return foo()
+=> compile error at 7 in 0..12, illegal_argument_exception: Unknown call [foo] with [[]] arguments.
+return foo
+=> compile error at 7 in 0..10, illegal_argument_exception: cannot resolve symbol [foo]
+foo = 5; return 1
+=> compile error at 0 in 0..17, illegal_argument_exception: cannot resolve symbol [foo]
+return Foo.bar()
+=> compile error at 10 in 0..16, illegal_argument_exception: cannot resolve symbol [Foo]
+Foo x = 5; return 1
+=> compile error at 4 in 0..19, illegal_argument_exception: invalid declaration: cannot resolve type [Foo]
+new Foo(); return 1
+=> compile error at 0 in 0..19, illegal_argument_exception: Not a type [Foo].
+return Short.parseShort(null)
+=> runtime error at 12 in 0..29, number_format_exception: Cannot parse null string
+return 0x1FL
+=> 31
+return 0xE
+=> 14

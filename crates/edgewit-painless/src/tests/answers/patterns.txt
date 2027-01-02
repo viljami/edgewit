@@ -1,0 +1,320 @@
+return /a[/]b/.matcher('a/b').matches()
+=> compile error at 11 in 0..36, illegal_argument_exception: unexpected token [']'] was expecting one of [{<EOF>, ';'}].
+return /a/.matcher('a').matches()
+=> true
+return /a\/b/.matcher('a/b').matches()
+=> true
+return /a\Rb/.matcher('a\nb').matches()
+=> true
+return /\D+/.matcher('12ab3').find() + ',' + /\D/.matcher('1').matches()
+=> true,false
+return /\s+/.matcher('a \t\n').find() + ',' + /\S/.matcher('a').matches() + ',' + /\S/.matcher(' ').matches()
+=> compile error at 21 in 0..46, illegal_argument_exception: unexpected character ['a \t]. The only valid escape sequences in strings starting with ['] are [\\] and [\'].
+return /[\s]/.matcher(' ').matches() + ',' + /[\S]/.matcher(' ').matches() + ',' + /[\D]/.matcher('a').matches()
+=> true,false,true
+return /\bab\b/.matcher('x ab y').find() + ',' + /\bab\b/.matcher('xab').find() + ',' + /\Bb/.matcher('ab').find() + ',' + /\Bb/.matcher('b').find()
+=> true,false,true,false
+return /[\b]/.matcher('b').matches()
+=> compile error at 10 in 0..35, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\b]] with flags []
+return /[\B]/.matcher('b').matches()
+=> compile error at 10 in 0..35, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\B]] with flags []
+return /[\R]/.matcher('b').matches()
+=> compile error at 10 in 0..35, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\R]] with flags []
+return /\e/.matcher('e').matches()
+=> false
+return /\w+/.matcher('ab_1').matches() + ',' + /\W/.matcher('-').matches() + ',' + /\h/.matcher(' ').matches() + ',' + /\v/.matcher('\n').matches()
+=> true,true,true,true
+return /(?<name>a)(b)\k<name>/.matcher('aba').matches()
+=> true
+return /(?<name>a)(b)\2/.matcher('abb').matches()
+=> true
+def m = /a/.matcher('b'); return m.group()
+=> runtime error at 34 in 26..42, illegal_state_exception: No match found
+def m = /a/.matcher('banana'); int n = 0; while (m.find()) { n += m.start() } return n
+=> 9
+def m = /a/.matcher('banana'); return m.find(2) + ',' + m.start() + ',' + m.find(6) + ',' + m.reset().find()
+=> true,3,false,true
+def m = /a/.matcher('banana'); return m.find(7)
+=> runtime error at 39 in 31..47, index_out_of_bounds_exception: Illegal start index
+def m = /a/.matcher('banana'); return m.find(-1)
+=> runtime error at 39 in 31..48, index_out_of_bounds_exception: Illegal start index
+return /a/.matcher('banana').replaceAll('<$0>') + /(a)(n)/.matcher('banana').replaceFirst('$2$1')
+=> b<a>n<a>n<a>bnaana
+return /a/.matcher('banana').replaceAll('$5')
+=> runtime error at 28 in 7..45, index_out_of_bounds_exception: No group 5
+return /a/.matcher('banana').replaceAll('\\$')
+=> b$n$n$
+return /[a[bc]]/.matcher('c').matches() + ',' + /[a-z&&[^b]]/.matcher('b').matches() + ',' + /[a-z&&[def]]/.matcher('e').matches()
+=> true,false,true
+return /[[:alpha:]]/.matcher('a').matches()
+=> true
+return /[a-\d]/.matcher('5').matches()
+=> compile error at 12 in 0..37, illegal_argument_exception: invalid regular expression: could not compile regex constant [[a-\d]] with flags []
+return /[\w-\d]/.matcher('-').matches()
+=> true
+return /(?i)AB/.matcher('ab').matches() + ',' + /ab/i.matcher('AB').matches() + ',' + /a b/x.matcher('ab').matches() + ',' + /a.b/s.matcher('a\nb').matches()
+=> true,true,true,true
+return /^b/m.matcher('a\nb').find() + ',' + /a$/m.matcher('a\nb').find() + ',' + /a$/.matcher('a\n').find()
+=> true,true,true
+return /ab/i.flags() + ',' + /ab/imsx.flags() + ',' + /ab/iu.flags() + ',' + /ab/.pattern() + ',' + /ab/
+=> 2,46,66,ab,ab
+return /ab/ii.flags()
+=> 2
+return /ab/z
+=> compile error at 11 in 0..12, illegal_argument_exception: unexpected token ['z'] was expecting one of [{<EOF>, ';'}].
+return /,/.split('a,b,,c,,').length + ',' + /,/.split('a,b', 1).length + ',' + /,/.split('').length + ',' + /,/.split(',a').length + ',' + /,/.split('a,b,,', -1).length
+=> 4,1,1,2,4
+return /,/.splitAsStream('a,b').collect(Collectors.toList())
+=> [a, b]
+return /a/.asPredicate().test('banana') + ',' + Pattern.quote('a.b') + ',' + Pattern.matches('a', 'a')
+=> compile error at 84 in 59..102, illegal_argument_exception: static method [java.util.regex.Pattern, matches/2] not found
+return 'a1b2' =~ /\d/
+=> true
+return 'a1b2' ==~ /\d/
+=> false
+return '12' ==~ /\d+/
+=> true
+return /a{2,3}/.matcher('aaaa').find() + ',' + /a{2}?/.matcher('aa').matches() + ',' + /(a|b)*+c/.matcher('abc').matches()
+=> true,true,true
+return /\p{Lu}\p{L}/.matcher('Ab').matches() + ',' + /\p{Alpha}/.matcher('a').matches() + ',' + /\P{Alpha}/.matcher('a').matches() + ',' + /\p{IsLatin}/.matcher('a').matches()
+=> true,true,false,true
+return /\x41A\cA?\0101/.matcher('AAA').matches()
+=> true
+return /\Qa.b\E/.matcher('a.b').matches() + ',' + /\Qa.b\E/.matcher('axb').matches()
+=> true,false
+return /(?=a)a(?!b)/.matcher('ac').find() + ',' + /(?<=a)b/.matcher('ab').find() + ',' + /(?<!a)b/.matcher('ab').find()
+=> true,true,false
+return /[/
+=> compile error at 8 in 0..10, illegal_argument_exception: invalid regular expression: could not compile regex constant [[] with flags []
+return /(/
+=> compile error at 9 in 0..10, illegal_argument_exception: invalid regular expression: could not compile regex constant [(] with flags []
+return /a**/
+=> compile error at 10 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [a**] with flags []
+return /(?<1a>b)/
+=> compile error at 11 in 0..17, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?<1a>b)] with flags []
+return /\k<x>/
+=> compile error at 12 in 0..14, illegal_argument_exception: invalid regular expression: could not compile regex constant [\k<x>] with flags []
+/a/i; return 1
+=> compile error at 0 in 0..14, illegal_argument_exception: not a statement: regex constant [a] with flags [i] not used
+/a/i = 6; return 1
+=> compile error at 0 in 0..18, illegal_argument_exception: invalid assignment: cannot assign a value to regex constant [a] with flags [i]
+return /(a/
+=> compile error at 10 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [(a] with flags []
+return /ab(c/
+=> compile error at 12 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [ab(c] with flags []
+return /a)b/
+=> compile error at 8 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [a)b] with flags []
+return /*a/
+=> compile error at 8 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [*a] with flags []
+return /a|*b/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [a|*b] with flags []
+return /a++ +/
+=> a++ +
+return /a+*/
+=> compile error at 10 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [a+*] with flags []
+return /a{2/
+=> compile error at 11 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [a{2] with flags []
+return /a{2,1}/
+=> compile error at 13 in 0..15, illegal_argument_exception: invalid regular expression: could not compile regex constant [a{2,1}] with flags []
+return /a{x}/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [a{x}] with flags []
+return /[b-a]/
+=> compile error at 11 in 0..14, illegal_argument_exception: invalid regular expression: could not compile regex constant [[b-a]] with flags []
+return /[abc/
+=> compile error at 11 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[abc] with flags []
+return /a[bc/
+=> compile error at 11 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [a[bc] with flags []
+return /\p{Foo}/
+=> compile error at 14 in 0..16, illegal_argument_exception: invalid regular expression: could not compile regex constant [\p{Foo}] with flags []
+return /\pZ/.matcher(' ').matches()
+=> true
+return /\p/
+=> compile error at 10 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\p] with flags []
+return /(?z)a/
+=> compile error at 10 in 0..14, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?z)a] with flags []
+return /(?<n>a)(?<n>b)/
+=> compile error at 19 in 0..23, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?<n>a)(?<n>b)] with flags []
+return /\1a/.matcher('a').matches()
+=> false
+return /\y/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\y] with flags []
+return /\j/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\j] with flags []
+return /[\y]/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\y]] with flags []
+return /[a-\w]/
+=> compile error at 12 in 0..15, illegal_argument_exception: invalid regular expression: could not compile regex constant [[a-\w]] with flags []
+return /\x4/
+=> compile error at 11 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [\x4] with flags []
+return /\u004/
+=> compile error at 13 in 0..14, illegal_argument_exception: invalid regular expression: could not compile regex constant [\u004] with flags []
+return /\u0041/.matcher('A').matches()
+=> true
+return /\0/
+=> compile error at 10 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\0] with flags []
+return /\08/
+=> compile error at 10 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [\08] with flags []
+return /\07/.matcher('a').matches()
+=> false
+return /[\v]/.matcher('\n').matches() + ',' + /\v/.matcher('v').matches() + ',' + /[\h]/.matcher(' ').matches() + ',' + /[^\v]/.matcher('v').matches()
+=> true,false,true,true
+return /\x41/.matcher('A').matches() + ',' + /\cA/.matcher('\\').matches() + ',' + /\0101/.matcher('A').matches() + ',' + /\0377/.matcher('ÿ').matches() + ',' + /\07/.matcher('7').matches()
+=> true,false,true,true,false
+return /\01018/.matcher('A8').matches() + ',' + /\0478/.matcher("'8").matches() + ',' + /\0400/.matcher(' 0').matches()
+=> true,true,true
+return /\xZZ/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [\xZZ] with flags []
+return /\c/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\c] with flags []
+return /\cA?A/.matcher('A').matches()
+=> true
+return /\va/.matcher('\u000ba').matches()
+=> compile error at 21 in 0..41, illegal_argument_exception: unexpected character ['\u]. The only valid escape sequences in strings starting with ['] are [\\] and [\'].
+return /[a\vb]/.matcher('v').matches() + ',' + /[a\Vb]/.matcher('v').matches() + ',' + /\V/.matcher('v').matches() + ',' + /\H/.matcher('v').matches() + ',' + /[\H]/.matcher('v').matches() + ',' + /\N/.matcher('v').matches()
+=> compile error at 200 in 175..224, illegal_argument_exception: invalid regular expression: could not compile regex constant [\N] with flags []
+return /\G/
+=> \G
+return /\Z\z\A/.matcher('').matches()
+=> true
+return /[\A]/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\A]] with flags []
+return /[\z]/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\z]] with flags []
+return /[\G]/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\G]] with flags []
+return /[\X]/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\X]] with flags []
+return /[\N]/
+=> compile error at 11 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\N]] with flags []
+return /[\1]/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\1]] with flags []
+return /[\k]/
+=> compile error at 10 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\k]] with flags []
+return /\_/.matcher('_').matches() + ',' + /\-/.matcher('-').matches() + ',' + /\ /.matcher(' ').matches()
+=> true,true,true
+return /\é/.matcher('é').matches()
+=> true
+return /\g/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\g] with flags []
+return /\i/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\i] with flags []
+return /\l/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\l] with flags []
+return /\m/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\m] with flags []
+return /\o/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\o] with flags []
+return /\q/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\q] with flags []
+return /\C/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\C] with flags []
+return /\E/.matcher('').matches()
+=> compile error at 9 in 0..33, illegal_argument_exception: invalid regular expression: could not compile regex constant [\E] with flags []
+return /\F/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\F] with flags []
+return /\I/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\I] with flags []
+return /\L/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\L] with flags []
+return /\U/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\U] with flags []
+return /\Y/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\Y] with flags []
+return /\k/
+=> compile error at 10 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [\k] with flags []
+return /\ka/
+=> compile error at 10 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [\ka] with flags []
+return /a{1,2}{3}/.matcher('aaa').matches()
+=> false
+return /a{1,2}{3}b/.matcher('aaab').matches()
+=> false
+return /a{1}+/.matcher('a').matches() + ',' + /a?+a/.matcher('a').matches()
+=> true,false
+return /a???/
+=> compile error at 11 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [a???] with flags []
+return /+a/
+=> compile error at 8 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [+a] with flags []
+return /?a/
+=> compile error at 8 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [?a] with flags []
+return /{1}/
+=> {1}
+return /a{,5}/
+=> compile error at 10 in 0..14, illegal_argument_exception: invalid regular expression: could not compile regex constant [a{,5}] with flags []
+return /a{1,/
+=> compile error at 12 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [a{1,] with flags []
+return /a{1,}/.matcher('aaa').matches()
+=> true
+return /a{99999999999}/
+=> compile error at 19 in 0..23, illegal_argument_exception: invalid regular expression: could not compile regex constant [a{99999999999}] with flags []
+return /}a]/.matcher('}a]').matches()
+=> true
+return /()/.matcher('').matches()
+=> true
+return /(|a)+/.matcher('aa').matches()
+=> true
+return /[]/
+=> compile error at 9 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [[]] with flags []
+return /[]a]/.matcher(']').matches()
+=> true
+return /[^]a]/.matcher('b').matches()
+=> true
+return /[a-]/.matcher('-').matches() + ',' + /[-a]/.matcher('-').matches()
+=> true,true
+return /[a&&b]/.matcher('a').matches() + ',' + /[a&b]/.matcher('&').matches() + ',' + /[&&a]/.matcher('a').matches()
+=> false,true,true
+return /(?i:a)b/.matcher('Ab').matches() + ',' + /(?-i:a)/i.matcher('A').matches() + ',' + /a(?i)b/.matcher('aB').matches()
+=> true,false,true
+return /(?<n/
+=> compile error at 12 in 0..13, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?<n] with flags []
+return /(?<n)/
+=> compile error at 12 in 0..14, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?<n)] with flags []
+return /(?<>a)/
+=> compile error at 11 in 0..15, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?<>a)] with flags []
+return /(?<a_b>a)/
+=> compile error at 12 in 0..18, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?<a_b>a)] with flags []
+return /(?<a1>a)/.matcher('a').matches()
+=> true
+return /(?P<n>a)/
+=> compile error at 10 in 0..17, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?P<n>a)] with flags []
+return /(?a/
+=> compile error at 10 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?a] with flags []
+return /(?/
+=> compile error at 10 in 0..11, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?] with flags []
+return /(?=/
+=> compile error at 11 in 0..12, illegal_argument_exception: invalid regular expression: could not compile regex constant [(?=] with flags []
+return /(?<=a+)b/
+=> (?<=a+)b
+return /(?<=a{1,3})b/.matcher('aab').find()
+=> true
+return /(?<=a|bc)d/.matcher('bcd').find()
+=> true
+return /(?>a+)b/.matcher('aab').matches()
+=> true
+return /\2(a)(b)/.matcher('ab').find()
+=> false
+return /(a)\1/.matcher('aa').matches()
+=> true
+return /(a)\11/.matcher('aa1').matches()
+=> true
+return /(a)\2/.matcher('aa').matches()
+=> false
+return /\k<n>(?<n>a)/
+=> compile error at 12 in 0..21, illegal_argument_exception: invalid regular expression: could not compile regex constant [\k<n>(?<n>a)] with flags []
+/[&&a]/.matcher('a').matches()
+=> true
+return /[&&a]/.matcher('a').matches() + ',' + /[a&&]/.matcher('a').matches() + ',' + /[^&&a]/.matcher('b').matches()
+=> true,true,true
+return /(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10/.matcher('abcdefghijj').matches() + ',' + /(a)\10/.matcher('aa0').matches() + ',' + /(a)\2/.matcher('aa').find()
+=> true,true,false
+return /\1(a)/.matcher('aa').find() + ',' + /(a\1)/.matcher('aa').find() + ',' + /(a)|\1b/.matcher('b').find()
+=> false,false,false
+return /(?i)\cA\x41/.matcher('\\').find()
+=> false
+return /(?x)a # comment (/.matcher('a').matches()
+=> true
+return /\v/.matcher('x').find() + ',' + /\V/.matcher('x').find() + ',' + /\H/.matcher(' ').find() + ',' + /[\v]/.matcher('x').find() + ',' + /[\V]/.matcher('x').find() + ',' + /[\H]/.matcher(' ').find()
+=> false,true,false,false,true,false
+return /(?i)\u0041/.matcher('a').matches() + ',' + /\x{1F600}/.matcher('a').matches()
+=> true,false
+return /^(?<y>\d{4})-(?<m>\d\d)$/.matcher('2024-05').matches()
+=> true

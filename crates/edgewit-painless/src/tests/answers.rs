@@ -60,6 +60,12 @@ fn moving_functions_answer_as_in_opensearch() {
 #[case::times(include_str!("answers/times.txt"))]
 #[case::times_and_numbers(include_str!("answers/times2.txt"))]
 #[case::language(include_str!("answers/language.txt"))]
+#[case::more_of_the_language(include_str!("answers/language2.txt"))]
+#[case::numbers(include_str!("answers/numbers.txt"))]
+#[case::words(include_str!("answers/words.txt"))]
+#[case::patterns(include_str!("answers/patterns.txt"))]
+#[case::collections(include_str!("answers/collections.txt"))]
+#[case::more_times(include_str!("answers/times3.txt"))]
 fn a_script_answers_as_in_opensearch(#[case] recorded: &'static str) {
     deep(move || {
         let lines: Vec<&str> = recorded.lines().collect();
