@@ -66,7 +66,7 @@ impl Map {
     #[must_use]
     pub fn for_items(kept: Kept, items: usize) -> Self {
         let mut map = Self::new(kept);
-        let parts = (items * 4 / 3 + 1).next_power_of_two();
+        let parts = (items * 4).div_ceil(3).next_power_of_two();
         if kept != Kept::Sorted && parts > PARTS {
             map.parts = vec![Vec::new(); parts];
         }

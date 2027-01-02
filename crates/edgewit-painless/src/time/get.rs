@@ -1,11 +1,16 @@
 //! What a date or a time has in a field.
 
+use num_traits::AsPrimitive as _;
+
 use super::{
-    DAY, Field, Local, SECOND, Time,
+    DAY, Field, Local, SECOND, Time, Zone,
     civil::{Civil, first_day, is_leap, week, weekday},
     unsupported,
 };
-use crate::fault::{Fault, thrown};
+use crate::{
+    fault::{Fault, thrown},
+    value::{Value, hash},
+};
 
 impl Time {
     /// The day of a value that has a date.
@@ -72,14 +77,28 @@ impl Time {
         }
     }
 
-    /// Java's hash of a date; those of others are not known to scripts.
+    /// Java's hash of a value, if it has one that does not depend on chance.
     pub(crate) fn hash(&self) -> Option<i32> {
-        let Self::Date(day) = self else {
-            return None;
-        };
-        let Civil { year, month, day } = Civil::of(*day);
-        let low = (year << 11) + (month << 6) + day;
-        i32::try_from((year & !0x7ff) ^ low).ok()
+        Some(match self {
+            Self::Date(day) => of_date(*day),
+            Self::Clock(nanos) => folded(*nanos),
+            Self::Local(local) => of_local(*local),
+            Self::Offset(local, offset) => of_local(*local) ^ offset,
+            Self::Zoned(local, offset, zone) => {
+                of_local(*local) ^ offset ^ of_zone(zone).rotate_left(3)
+            }
+            Self::Zone(zone) => of_zone(zone),
+            Self::Instant(at) | Self::Duration(at) => {
+                let nanos: i32 = at.nanos.as_();
+                folded(at.seconds).wrapping_add(nanos.wrapping_mul(51))
+            }
+            Self::Period([years, months, days]) => {
+                let [years, months, days]: [i32; 3] = [years.as_(), months.as_(), days.as_()];
+                let shifted = months.rotate_left(8).wrapping_add(days.rotate_left(16));
+                years.wrapping_add(shifted)
+            }
+            _ => return None,
+        })
     }
 
     /// `getLong(field)`
@@ -102,6 +121,27 @@ impl Time {
             return Err(thrown("UnsupportedTemporalTypeException", why));
         }
         Ok(part)
+    }
+}
+
+/// `Long.hashCode`
+fn folded(of: i64) -> i32 {
+    (of ^ (of.cast_unsigned() >> 32).cast_signed()).as_()
+}
+
+fn of_date(day: i64) -> i32 {
+    let Civil { year, month, day } = Civil::of(day);
+    ((year & !0x7ff) ^ ((year << 11) + (month << 6) + day)).as_()
+}
+
+fn of_local(local: Local) -> i32 {
+    of_date(local.day) ^ folded(local.nanos)
+}
+
+fn of_zone(zone: &Zone) -> i32 {
+    match zone {
+        Zone::Fixed(offset) => *offset,
+        Zone::Named(name) => hash(&Value::text(&**name)),
     }
 }
 

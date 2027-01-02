@@ -4,7 +4,8 @@ use std::cmp::Ordering;
 
 use super::{
     Run, Slots,
-    convert::convert,
+    calculate::no_number,
+    convert::{adapt, convert},
     dynamic::{illegal, not_a_list, nothing, outside, outside_array, place},
 };
 use crate::{
@@ -12,7 +13,7 @@ use crate::{
     code::{Change, Code, Target},
     fault::{Fault, HOLDS_ITSELF, null, plain, thrown},
     map::Map,
-    types::Type,
+    types::{Num, Type},
     value::{ListKind, MapKind, Object, Value, class_of, compare, fixed_values, only_looked_up},
 };
 
@@ -94,11 +95,24 @@ impl Run<'_> {
             None => before.clone(),
         };
         let right = self.eval(&change.value, slots)?;
+        let shifts = matches!(change.op, Op::Left | Op::Right | Op::Unsigned);
+        if let (Type::Def, Value::Bool(_), Some(num), false) =
+            (&change.of, &left, right.num(), shifts)
+        {
+            let num = num.max(Num::Int).names().0;
+            let why = format!("Cannot cast {num} to boolean");
+            return Err(thrown("ClassCastException", why));
+        }
         let mut after = if change.op == Op::Add && change.of.is_class("java.lang.String") {
             self.join(&[left, right])?
         } else {
             self.calculate(change.op, &change.of, left, right)?
         };
+        if change.of == Type::Def && before.big().is_some() {
+            // What the calculation makes of a `BigInteger` is none.
+            let why = format!("Cannot cast {} to {}", class_of(&after), class_of(&before));
+            return Err(thrown("ClassCastException", why));
+        }
         if let Some(down) = &change.down {
             after = convert(down, after)?;
         } else if let (Type::Def, Some(num)) = (&change.of, before.num()) {
@@ -179,6 +193,10 @@ impl Run<'_> {
             return compare(one, two);
         };
         let order = self.call(by, vec![one.clone(), two.clone()])?;
+        if matches!(order, Value::Text(_) | Value::Object(_)) && order.num().is_none() {
+            return Err(no_number(&order));
+        }
+        let order = adapt(order, &Type::INT, false)?;
         Ok(order.as_int().ok_or_else(null)?.cmp(&0))
     }
 

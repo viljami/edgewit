@@ -360,11 +360,11 @@ fn regex(pattern: &str, flags: &str, at: usize) -> Result<Does, Fault> {
         let why = format!("invalid regular expression: unknown flag [{flag}]");
         return Err(compile(at, why));
     }
-    let read = Pattern::new(pattern, flags).map_err(|_| {
+    let read = Pattern::new(pattern, flags).map_err(|place| {
         let why = format!(
             "invalid regular expression: could not compile regex constant [{pattern}] with flags [{flags}]"
         );
-        compile(at + 1, why)
+        compile(at + 1 + place, why)
     })?;
     Ok(Does::Pattern(Arc::new(read)))
 }

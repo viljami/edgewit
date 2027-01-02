@@ -28,17 +28,21 @@ pub(super) fn unary(op: Op, of: &Type, value: &Value) -> Result<Value, Fault> {
     let sign = op.names().0;
     let fits = match value {
         Value::Bool(_) => false,
-        Value::Char(_) => *of != Type::Def || op != Op::Add,
         Value::Float(_) | Value::Double(_) => op != Op::BitNot,
         _ => value.num().is_some(),
     };
     if !fits {
-        let class = class_of(value);
-        return Err(cast_fault(match (op, value.num()) {
-            (Op::BitNot, Some(num)) => {
-                format!("Cannot apply not [~] to type [{}]", num.names().0)
+        let simple = match value {
+            Value::Bool(_) => Some("boolean"),
+            _ => value.num().map(|num| num.names().0),
+        };
+        return Err(cast_fault(match simple {
+            Some(simple) if op == Op::BitNot => format!("Cannot apply not [~] to type [{simple}]"),
+            Some(simple) => format!("Cannot apply [{sign}] operation to type [{simple}]"),
+            None => {
+                let class = class_of(value);
+                format!("Cannot apply [{sign}] operation to type [{class}].")
             }
-            _ => format!("Cannot apply [{sign}] operation to type [{class}]."),
         }));
     }
     let wide = value.num().map_or(Num::Int, |num| num.max(Num::Int));
@@ -84,6 +88,18 @@ impl Run<'_> {
         }
         let shifts = matches!(op, Op::Left | Op::Right | Op::Unsigned);
         let bits = matches!(op, Op::BitAnd | Op::Xor | Op::BitOr);
+        if shifts && let Value::Bool(_) | Value::Object(_) | Value::Text(_) = &right {
+            return Err(cannot_shift(&right));
+        }
+        if (shifts || bits)
+            && let Some(no_number) = [&left, &right].into_iter().find(|of| is_object(of))
+        {
+            // What stands left is turned into a whole number first.
+            let is_left = matches!(left, Value::Bool(_)) || left.num() >= Some(Num::Float);
+            return Err(no_whole(if is_left { &left } else { no_number }));
+        }
+        let has_big = left.big().or(right.big()).is_some();
+        let refused = has_big.then(|| cannot_apply(op, &left, &right));
         let (left, right) = if shifts || bits {
             (left, right)
         } else {
@@ -93,7 +109,7 @@ impl Run<'_> {
             return known(op, &left, &right);
         }
         let (Some(one), Some(two)) = (left.num(), right.num()) else {
-            return Err(cannot_apply(op, &left, &right));
+            return Err(refused.unwrap_or_else(|| cannot_apply(op, &left, &right)));
         };
         if shifts && two >= Num::Float {
             return Err(no_shift(two));
@@ -101,7 +117,8 @@ impl Run<'_> {
         let has_fraction = one >= Num::Float || two >= Num::Float;
         if (shifts || bits) && has_fraction {
             let sign = op.names().0;
-            let name = one.max(two).names().0;
+            // OpenSearch names a `float` for both kinds of fractions when it has no bits to work on.
+            let name = if bits { Num::Float } else { one }.names().0;
             return Err(cast_fault(format!(
                 "Cannot apply [{sign}] operation to type [{name}]"
             )));
@@ -123,8 +140,8 @@ impl Run<'_> {
     }
 }
 
-/// `of`, if it is a `BigInteger` or a count of OpenSearch's, as what calculating with `other` makes of it: a `long` beside a `long`, a fraction beside one,
-/// else an `int`.
+/// `of`, if it is a `BigInteger` or a count of OpenSearch's, as what calculating with `other` makes of it: a `long`
+/// beside a `long`, a fraction beside one, else an `int`.
 fn shrunk(of: &Value, other: &Value) -> Value {
     if of.count().is_some() {
         return of.number_as(other.num().unwrap_or(Num::Int).max(Num::Int));
@@ -158,13 +175,39 @@ fn is_text(left: &Value, right: &Value) -> bool {
     matches!(left, Value::Text(_)) || matches!(right, Value::Text(_))
 }
 
+/// Whether `of` is an object that is no boxed number and no count.
+fn is_object(of: &Value) -> bool {
+    matches!(of, Value::Text(_) | Value::Object(_)) && of.num().is_none() && of.count().is_none()
+}
+
 /// The refusal of `left` and nothing as the sides of `&`, `|` or `^`.
 fn not_whole(left: &Value) -> Fault {
     if left.is_null() || left.num().is_some_and(|num| num < Num::Float) {
         return nothing_on("o");
     }
-    let class = class_of(left);
+    no_whole(left)
+}
+
+fn no_whole(of: &Value) -> Fault {
+    let class = class_of(of);
     cast_fault(format!("Cannot convert [{class}] to an integral value."))
+}
+
+/// The refusal of what is no number as what another is shifted by.
+fn cannot_shift(by: &Value) -> Fault {
+    let class = class_of(by);
+    if matches!(by, Value::Bool(_)) || by.big().is_some() {
+        return cast_fault(format!("Cannot cast {class} to java.lang.Long"));
+    }
+    no_number(by)
+}
+
+/// Java's own refusal of an object where it needs a number.
+pub(super) fn no_number(of: &Value) -> Fault {
+    let (class, number) = (class_of(of), "java.lang.Number");
+    cast_fault(format!(
+        "class {class} cannot be cast to class {number} ({class} and {number} are in module java.base of loader 'bootstrap')"
+    ))
 }
 
 /// The refusal of a number with a fraction as what another is shifted by.
@@ -175,6 +218,12 @@ fn no_shift(by: Num) -> Fault {
 
 fn cannot_apply(op: Op, left: &Value, right: &Value) -> Fault {
     let (sign, one, two) = (op.names().0, class_of(left), class_of(right));
+    let shifts = matches!(op, Op::Left | Op::Right | Op::Unsigned);
+    if let (Value::Bool(_), right) = (left, right)
+        && (shifts || matches!(right, Value::Bool(_)))
+    {
+        return cast_fault(format!("Cannot apply [{sign}] operation to type [boolean]"));
+    }
     // Java looks for the calculation by the kind of number, and only then sees that a truth is none.
     if let (Value::Bool(_), Some(num)) = match (left, right) {
         (Value::Bool(_), _) => (left, right.num()),
@@ -183,6 +232,8 @@ fn cannot_apply(op: Op, left: &Value, right: &Value) -> Fault {
         let to = num.max(Num::Int).names().1;
         return cast_fault(format!("Cannot cast java.lang.Boolean to {to}"));
     }
+    // OpenSearch names the wrong one of these.
+    let sign = if op == Op::AtLeast { ">" } else { sign };
     cast_fault(format!(
         "Cannot apply [{sign}] operation to types [{one}] and [{two}]."
     ))
@@ -262,13 +313,22 @@ fn shift(by: &Value, bits: i64) -> Result<u32, Fault> {
     if let Some(num) = by.num().filter(|num| *num >= Num::Float) {
         return Err(no_shift(num));
     }
-    let by = by.as_long().ok_or_else(null)?;
+    if by.is_null() {
+        return Err(null());
+    }
+    let long = by.as_long().filter(|_| by.big().is_none());
+    let by = long.ok_or_else(|| cannot_shift(by))?;
     Ok((by & bits).as_())
 }
 
 /// `left op right` for the comparisons, done in `of`.
 pub(super) fn compare(op: Op, of: &Type, left: &Value, right: &Value) -> Result<bool, Fault> {
-    if left.count().or(right.count()).is_some() && !matches!(op, Op::Same | Op::NotSame) {
+    let is_number = |of: &Value| of.num().is_some() || of.count().is_some() || of.big().is_some();
+    let is_simple = left.num().is_some() && right.num().is_some();
+    let are_numbers = !is_simple && is_number(left) && is_number(right);
+    if (are_numbers || left.count().or(right.count()).is_some())
+        && !matches!(op, Op::Same | Op::NotSame)
+    {
         let (one, two) = (shrunk(left, right), shrunk(right, left));
         return compare(op, of, &one, &two);
     }
