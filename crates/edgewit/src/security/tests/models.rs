@@ -5,6 +5,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 mod agentic;
+mod semantic;
 mod trained;
 
 use super::{as_user, fixture, indices};

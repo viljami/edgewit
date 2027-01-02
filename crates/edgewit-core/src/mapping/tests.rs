@@ -113,9 +113,9 @@ fn deep_dotted_name_expands_every_level() {
     json!({"properties": {"q": {"type": "percolator", "index": false}}}),
     "Mapping definition for [q] has unsupported parameters:  [index : false]"
 )]
-#[case::semantic(
-    json!({"properties": {"addr": {"type": "semantic"}}}),
-    "type [semantic] on field [addr] is not supported by Edgewit"
+#[case::sparse_vector(
+    json!({"properties": {"addr": {"type": "sparse_vector"}}}),
+    "type [sparse_vector] on field [addr] is not supported by Edgewit"
 )]
 #[case::no_type(json!({"properties": {"f": {}}}), "No type specified for field [f]")]
 #[case::nested_field_error(

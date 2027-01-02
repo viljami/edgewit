@@ -1,0 +1,271 @@
+---
+source: crates/edgewit-e2e/tests/compat/semantic_fields.rs
+expression: shown
+---
+[
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id is required for the semantic field at f"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_id": null,
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id is required for the semantic field at f"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_id": "",
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id should be a non-empty string for the semantic field at f"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_id": 5,
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id should be a non-empty string for the semantic field at f"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "semantic_info_field_name": "a.b",
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id is required for the semantic field at f; semantic_info_field_name should not contain '.' for the semantic field at f"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_id": "m",
+            "semantic_info_field_name": "",
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: semantic_info_field_name cannot be an empty string for the semantic field at f"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "a": {
+            "type": "semantic"
+          },
+          "o": {
+            "properties": {
+              "b": {
+                "type": "semantic"
+              }
+            }
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id is required for the semantic field at a; model_id is required for the semantic field at o.b"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_selection": {},
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: No model_id is configured for the model_selection [language_option=ENGLISH, model_type=SPARSE]. Deploy a SPARSE model and set the cluster setting [plugins.neural_search.model_selection.model_id.sparse.english] to its model_id, then retry."
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_selection": {
+              "language_option": "multilingual",
+              "model_type": "dense"
+            },
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request illegal_argument_exception: No model_id is configured for the model_selection [language_option=MULTILINGUAL, model_type=DENSE]. Deploy a DENSE model and set the cluster setting [plugins.neural_search.model_selection.model_id.dense.multilingual] to its model_id, then retry."
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_selection": {
+              "a": 1
+            },
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request mapper_parsing_exception: Unsupported parameter [a] in [model_selection]"
+  ],
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "f": {
+            "model_selection": 3,
+            "type": "semantic"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    "400 Bad Request mapper_parsing_exception: [model_selection] must be a Map"
+  ],
+  [
+    "PUT /P-b",
+    {
+      "mappings": {
+        "properties": {
+          "k": {
+            "type": "keyword"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true,
+        "index": "P-b",
+        "shards_acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-b/_mapping",
+    {
+      "properties": {
+        "f": {
+          "type": "semantic"
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id is required for the semantic field at f"
+  ],
+  [
+    "PUT /_index_template/P-t",
+    {
+      "index_patterns": [
+        "P-x*"
+      ],
+      "template": {
+        "mappings": {
+          "properties": {
+            "f": {
+              "type": "semantic"
+            }
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id is required for the semantic field at f"
+  ],
+  [
+    "PUT /_component_template/P-t",
+    {
+      "template": {
+        "mappings": {
+          "properties": {
+            "f": {
+              "type": "semantic"
+            }
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: model_id is required for the semantic field at f"
+  ]
+]

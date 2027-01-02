@@ -171,7 +171,8 @@ pub fn serve_with(data: &TempDir, config: &config::ml::Ml) -> TestServer {
     retention::job::start(source.clone());
     // It also lets the node ask itself.
     job::start(source, app.clone());
-    TestServer::new(edgewit::neural_queries::layer(app, engine, counter))
+    let app = edgewit::neural_queries::layer(app, engine, counter);
+    TestServer::new(edgewit::search_templates::layer(app))
 }
 
 /// A node that trusts the model server.

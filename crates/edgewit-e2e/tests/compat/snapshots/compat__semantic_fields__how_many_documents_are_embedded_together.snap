@@ -1,0 +1,69 @@
+---
+source: crates/edgewit-e2e/tests/compat/semantic_fields.rs
+expression: shown
+---
+[
+  [
+    "PUT /P-a",
+    {
+      "settings": {
+        "index.neural_search.semantic_ingest_batch_size": 5
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true,
+        "index": "P-a",
+        "shards_acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-a/_settings",
+    {
+      "index.neural_search.semantic_ingest_batch_size": 100
+    },
+    [
+      200,
+      {
+        "acknowledged": true
+      }
+    ]
+  ],
+  [
+    "PUT /P-a/_settings",
+    {
+      "index.neural_search.semantic_ingest_batch_size": 0
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse value [0] for setting [index.neural_search.semantic_ingest_batch_size] must be >= 1"
+  ],
+  [
+    "PUT /P-a/_settings",
+    {
+      "index.neural_search.semantic_ingest_batch_size": 101
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse value [101] for setting [index.neural_search.semantic_ingest_batch_size] must be <= 100"
+  ],
+  [
+    "PUT /P-a/_settings",
+    {
+      "index.neural_search.semantic_ingest_batch_size": "x"
+    },
+    "400 Bad Request illegal_argument_exception: Failed to parse value [x] for setting [index.neural_search.semantic_ingest_batch_size] <- number_format_exception: For input string: \\x\\"
+  ],
+  [
+    "GET /P-a/_settings/index.neural*?flat_settings=true",
+    null,
+    [
+      200,
+      {
+        "P-a": {
+          "settings": {
+            "index.neural_search.semantic_ingest_batch_size": "100"
+          }
+        }
+      }
+    ]
+  ]
+]

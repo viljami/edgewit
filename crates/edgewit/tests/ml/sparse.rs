@@ -136,9 +136,8 @@ async fn weigh(Json(body): Json<Value>) -> Json<Value> {
     Json(words.collect())
 }
 
-/// A node with the model `m`, which asks a server for words.
-#[fixture]
-async fn remote(#[future(awt)] app: App) -> App {
+/// Makes the connector `id` to a server that finds words.
+pub async fn weighing(app: &App, id: &str) {
     let server = Router::new().route("/words", post(weigh));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -149,12 +148,18 @@ async fn remote(#[future(awt)] app: App) -> App {
     );
     tokio::spawn(async move { axum::serve(listener, server).await });
     let mut connector = app.connector();
-    connector["connector_id"] = json!("c");
+    connector["connector_id"] = json!(id);
     connector["actions"][0]["url"] = json!(url);
     let action = connector["actions"][0].as_object_mut().expect("an action");
     action.remove("post_process_function");
     app.done(&format!("POST {CONNECTORS}/_create"), connector)
         .await;
+}
+
+/// A node with the model `m`, which asks a server for words.
+#[fixture]
+async fn remote(#[future(awt)] app: App) -> App {
+    weighing(&app, "c").await;
     let model =
         json!({"name": "m", "model_id": "m", "function_name": "remote", "connector_id": "c"});
     app.done(&format!("POST {MODELS}/_register"), model).await;

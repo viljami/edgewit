@@ -40,11 +40,16 @@ pub(super) struct Teams(Fixture);
 impl Teams {
     /// A node with an index and monitors, where the settings say nothing yet.
     pub(super) async fn start() -> Self {
-        let extra = [
+        Self::start_with(Vec::new()).await
+    }
+
+    /// [`Teams::start`] with more files of the security configuration.
+    pub(super) async fn start_with(mut extra: Vec<(&str, String)>) -> Self {
+        extra.extend([
             ("internal_users.yml", file("internalusers", USERS)),
             ("roles.yml", file("roles", ROLES)),
             ("roles_mapping.yml", file("rolesmapping", MAPPING)),
-        ];
+        ]);
         let teams = Self(fixture_with(&extra, |_| None).with_monitors());
         let document = Some(json!({"level": "error"}));
         teams
