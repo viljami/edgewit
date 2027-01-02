@@ -13,7 +13,8 @@ that gives new passwords a shape. Each was compared with OpenSearch 3.10.1.
 - **`plugins.security.dfm_empty_overrides_all`** and **`plugins.security.dls.write_blocked`** are cluster settings, `false` by default. The first lifts each kind of restriction by itself: a role without `dls` on an index lifts the `dls` of the others, and
   leaves their `fls`. The second refuses every write of a user who does not see all of an index.
 - **Only those who may use the security REST API change these two**, as in OpenSearch: a role with `cluster:admin/settings/update` would otherwise lift its own limits. That is checked where the request arrives, before it goes to the manager of a
-  cluster, and it covers a `*` with `null`. A node without security does not know them, as OpenSearch without the plugin does not.
+  cluster, and it covers a `*` with `null`. The first must be persistent, as in OpenSearch. A node
+  with security off knows both, as OpenSearch with its plugin disabled does; they then change nothing.
 - **`security.compliance.immutable_indices`** is kept by the core, not by the security layer. So it holds for index policies, `data.retention`, jobs and the nodes of a cluster too, and not only for requests. An index request becomes a `create`.
 - **`security.protected_indices.*`** is a rule of the security layer: it adds to what the roles of a user forbid. The documents disappear as if the user had a `dls` that matches nothing, so every request that honors `dls` honors it, and the others refuse
   the index.
