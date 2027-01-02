@@ -28,6 +28,7 @@ mod medians;
 mod quickwit;
 mod readings;
 mod report;
+mod sensors;
 mod target;
 mod workload;
 
@@ -96,7 +97,7 @@ fn main() -> ExitCode {
                 Ok(())
             }),
         _ => Err("usage: edgewit-bench run [--image IMAGE] [--docs N] [--step N] [--csv PATH] | chart PATH | \
-                  compare --data PATH [--docs N] [--grow-to N] [--shards N] [--replicas N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
+                  compare (--data PATH | --readings N) [--docs N] [--grow-to N] [--shards N] [--replicas N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
                   [--edgewit URL,URL|none] [--opensearch URL,URL|none] [--quickwit URL|none] [--edgewit-container NAME] \
                   [--opensearch-container NAME] [--quickwit-container NAME] [--elasticsearch URL,URL|none] [--elasticsearch-container NAME] [--skip-ingest true] [--load 1,4,16] \
                   [--load-seconds N] [--out PATH] | medians CSV... | layout [--url URL] [--sensors N] [--days N] \

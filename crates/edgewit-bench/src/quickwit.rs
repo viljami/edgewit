@@ -5,7 +5,10 @@
 
 use serde_json::{Value, json};
 
-use crate::workload;
+use crate::{
+    sensors,
+    workload::{self, Kind},
+};
 
 /// Where Quickwit serves the Elasticsearch-compatible API.
 pub const ELASTIC: &str = "/api/v1/_elastic";
@@ -22,7 +25,27 @@ const STANDARD: &str = r"(?:\p{L}(?:['.:]\p{L})+|\p{N}(?:[.,;]\p{N})+|[\p{L}\p{N
 /// tokenizer, and every field a search sorts or aggregates on is fast.
 /// A five-second commit timeout makes documents searchable about as soon as OpenSearch's one-second refresh does.
 #[must_use]
-pub fn index_body() -> String {
+pub fn index_body(kind: Kind) -> String {
+    let mut fields = vec![json!({
+        "name": "@timestamp", "type": "datetime", "input_formats": ["rfc3339", "unix_timestamp"],
+        "output_format": "unix_timestamp_secs", "fast_precision": "seconds", "fast": true
+    })];
+    let searched = match kind {
+        Kind::Logs => {
+            fields.extend([
+                json!({"name": "clientip", "type": "ip", "fast": true}),
+                json!({"name": "request", "type": "text", "tokenizer": "standard", "record": "position"}),
+                json!({"name": "request_raw", "type": "text", "tokenizer": "raw", "fast": true}),
+                json!({"name": "status", "type": "i64", "fast": true}),
+                json!({"name": "size", "type": "i64", "fast": true}),
+            ]);
+            "request"
+        }
+        Kind::Readings => {
+            fields.extend(sensors::field_mappings());
+            "room"
+        }
+    };
     json!({
         "version": "0.9",
         "index_id": workload::INDEX,
@@ -30,18 +53,10 @@ pub fn index_body() -> String {
             "mode": "strict",
             "timestamp_field": "@timestamp",
             "tokenizers": [{"name": "standard", "type": "regex", "pattern": STANDARD, "filters": ["lower_caser"]}],
-            "field_mappings": [
-                {"name": "@timestamp", "type": "datetime", "input_formats": ["rfc3339", "unix_timestamp"],
-                 "output_format": "unix_timestamp_secs", "fast_precision": "seconds", "fast": true},
-                {"name": "clientip", "type": "ip", "fast": true},
-                {"name": "request", "type": "text", "tokenizer": "standard", "record": "position"},
-                {"name": "request_raw", "type": "text", "tokenizer": "raw", "fast": true},
-                {"name": "status", "type": "i64", "fast": true},
-                {"name": "size", "type": "i64", "fast": true}
-            ]
+            "field_mappings": fields
         },
         "indexing_settings": {"commit_timeout_secs": 5},
-        "search_settings": {"default_search_fields": ["request"]}
+        "search_settings": {"default_search_fields": [searched]}
     })
     .to_string()
 }

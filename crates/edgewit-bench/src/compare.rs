@@ -29,6 +29,8 @@ pub struct Options {
     pub targets: Vec<Target>,
     /// The corpus: one JSON document per line, as OpenSearch Benchmark's decompressed `documents-*.json`.
     pub data: String,
+    /// Load this many generated sensor readings (`sensors`) in place of a corpus.
+    pub readings: Option<u64>,
     /// Load at most this many documents.
     pub docs: Option<u64>,
     /// Grow the corpus to this many documents (`corpus`), instead of loading it as it is.
@@ -54,6 +56,7 @@ impl Default for Options {
         Self {
             targets: Target::defaults(),
             data: String::new(),
+            readings: None,
             docs: None,
             grow_to: None,
             layout: workload::Layout::default(),
@@ -83,6 +86,10 @@ pub fn options(args: &[String]) -> Result<Options, Box<dyn Error>> {
         let target = |name: &str| format!("--{name}");
         match flag.as_str() {
             "--data" => options.data.clone_from(value),
+            "--readings" => {
+                options.readings = Some(value.parse()?);
+                options.layout.kind = workload::Kind::Readings;
+            }
             "--docs" => options.docs = Some(value.parse()?),
             "--grow-to" => options.grow_to = Some(value.parse()?),
             "--shards" => options.layout.shards = value.parse()?,
@@ -113,8 +120,10 @@ pub fn options(args: &[String]) -> Result<Options, Box<dyn Error>> {
         }
     }
     options.targets.retain(|target| target.url() != "none");
-    if options.data.is_empty() && !options.skip_ingest {
-        return Err("--data PATH is required unless --skip-ingest true".into());
+    if options.data.is_empty() == options.readings.is_none() && !options.skip_ingest {
+        return Err(
+            "one of --data PATH and --readings N is required unless --skip-ingest true".into(),
+        );
     }
     if options.load.contains(&0) {
         return Err("--load client counts must be positive".into());
@@ -157,7 +166,7 @@ pub async fn run(options: &Options) -> Result<Vec<Run>, Box<dyn Error>> {
         }
         run.rss_after_ingest = rss(target)?;
         run.disk_bytes = disk(&client, target).await?;
-        for search in workload::searches() {
+        for search in workload::searches(options.layout.kind) {
             run.timings
                 .push(measure(&client, target, &search, options).await?);
         }
@@ -167,7 +176,7 @@ pub async fn run(options: &Options) -> Result<Vec<Run>, Box<dyn Error>> {
                 .iter()
                 .map(|node| target.search_url(node))
                 .collect(),
-            bodies: workload::searches()
+            bodies: workload::searches(options.layout.kind)
                 .iter()
                 .map(|search| target.search_body(&search.body.to_string()))
                 .collect(),

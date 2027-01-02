@@ -4,12 +4,25 @@
 
 use serde_json::{Value, json};
 
-/// The index both servers load.
+use crate::sensors;
+
+/// The index every server loads.
 pub const INDEX: &str = "logs";
 
-/// How the index is spread over the nodes of a cluster.
+/// What is loaded and searched.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Kind {
+    /// `http_logs`, this module.
+    #[default]
+    Logs,
+    /// Generated sensor readings ([`sensors`]).
+    Readings,
+}
+
+/// What the index holds, and how it is spread over the nodes of a cluster.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
+    pub kind: Kind,
     pub shards: u32,
     pub replicas: u32,
 }
@@ -17,26 +30,31 @@ pub struct Layout {
 impl Default for Layout {
     fn default() -> Self {
         Self {
+            kind: Kind::Logs,
             shards: 1,
             replicas: 0,
         }
     }
 }
 
-/// The `PUT /logs` body: `http_logs`' own mapping of the fields the corpus holds, `clientip` as `ip` and
-/// `request.raw` with `ignore_above`.
+/// The `PUT /logs` body. For the logs it has `http_logs`' own mapping of the fields the corpus holds, `clientip` as `ip`
+/// and `request.raw` with `ignore_above`.
 pub fn index_body(layout: Layout) -> String {
+    let properties = match layout.kind {
+        Kind::Logs => json!({
+            "@timestamp": {"type": "date", "format": "strict_date_optional_time||epoch_second"},
+            "clientip": {"type": "ip"},
+            "request": {"type": "text", "fields": {"raw": {"type": "keyword", "ignore_above": 256}}},
+            "status": {"type": "integer"},
+            "size": {"type": "integer"}
+        }),
+        Kind::Readings => sensors::properties(),
+    };
     json!({
         "settings": {"number_of_shards": layout.shards, "number_of_replicas": layout.replicas},
         "mappings": {
             "dynamic": "strict",
-            "properties": {
-                "@timestamp": {"type": "date", "format": "strict_date_optional_time||epoch_second"},
-                "clientip": {"type": "ip"},
-                "request": {"type": "text", "fields": {"raw": {"type": "keyword", "ignore_above": 256}}},
-                "status": {"type": "integer"},
-                "size": {"type": "integer"}
-            }
+            "properties": properties
         }
     })
     .to_string()
@@ -59,15 +77,23 @@ pub struct Search {
     pub body: Value,
 }
 
-fn search(name: &'static str, body: Value) -> Search {
+pub(crate) fn search(name: &'static str, body: Value) -> Search {
     Search { name, body }
 }
 
-/// The searches, in the order they run: `http_logs`' operations first (with `multi_terms` replaced by a `terms`
+/// The searches of `kind`, in the order they run.
+#[must_use]
+pub fn searches(kind: Kind) -> Vec<Search> {
+    match kind {
+        Kind::Logs => of_logs(),
+        Kind::Readings => sensors::searches(),
+    }
+}
+
+/// `http_logs`' operations first (with `multi_terms` replaced by a `terms`
 /// aggregation, which Quickwit has), then full text. Hourly histograms use `fixed_interval: 1h` and `match` its
 /// operator in capitals: the same for OpenSearch and Edgewit, and the only spellings Quickwit takes.
-#[must_use]
-pub fn searches() -> Vec<Search> {
+fn of_logs() -> Vec<Search> {
     let day = json!({"gte": "1998-05-01T00:00:00Z", "lt": "1998-05-02T00:00:00Z"});
     let get_root = json!({"term": {"request.raw": {"value": "GET / HTTP/1.0"}}});
     let hourly = json!({"date_histogram": {"field": "@timestamp", "fixed_interval": "1h"}});

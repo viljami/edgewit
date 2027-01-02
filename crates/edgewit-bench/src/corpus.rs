@@ -1,4 +1,5 @@
-//! Where `compare`'s documents come from: the lines of the corpus file as they are, or that corpus grown to any size.
+//! Where `compare`'s documents come from: the lines of the corpus file as they are, that corpus grown to any size, or
+//! generated sensor readings.
 //!
 //! A grown corpus repeats the file's requests, statuses and sizes in their order, so words, lengths and frequencies stay
 //! those of real logs. Two things change: timestamps rise evenly over the 88 days that the whole of `http_logs` covers,
@@ -15,7 +16,7 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{compare::Options, target::Target};
+use crate::{compare::Options, sensors, target::Target};
 
 /// 1998-04-30T00:00:00Z, the first day of `http_logs`, in seconds since the epoch.
 const START: u64 = 893_894_400;
@@ -109,6 +110,9 @@ pub enum Source {
         sample: Arc<Sample>,
         left: Range<u64>,
     },
+    Readings {
+        left: Range<u64>,
+    },
 }
 
 impl Source {
@@ -116,6 +120,9 @@ impl Source {
     ///
     /// A corpus file that cannot be read or grown.
     pub fn open(options: &Options) -> Result<Self, Box<dyn Error>> {
+        if let Some(readings) = options.readings {
+            return Ok(Self::Readings { left: 0..readings });
+        }
         let lines = BufReader::new(File::open(&options.data)?).lines();
         let limit = options.docs.unwrap_or(u64::MAX);
         Ok(match options.grow_to {
@@ -146,21 +153,26 @@ impl Source {
                 }
                 Batch::Lines(batch)
             }
-            Self::Grown { sample, left } => {
-                let end = left.end.min(left.start + size as u64);
-                let batch = Batch::Grown(Arc::clone(sample), left.start..end);
-                left.start = end;
-                batch
-            }
+            Self::Grown { sample, left } => Batch::Grown(Arc::clone(sample), first(left, size)),
+            Self::Readings { left } => Batch::Readings(first(left, size)),
         };
         Ok((batch.len() > 0).then_some(batch))
     }
+}
+
+/// Takes the first `size` numbers out of `left`.
+fn first(left: &mut Range<u64>, size: usize) -> Range<u64> {
+    let end = left.end.min(left.start + size as u64);
+    let taken = left.start..end;
+    left.start = end;
+    taken
 }
 
 /// The documents of one `_bulk` request. Grown ones are written by the task that sends them, so many are at once.
 pub enum Batch {
     Lines(Vec<String>),
     Grown(Arc<Sample>, Range<u64>),
+    Readings(Range<u64>),
 }
 
 impl Batch {
@@ -168,7 +180,7 @@ impl Batch {
     pub fn len(&self) -> u64 {
         match self {
             Self::Lines(lines) => lines.len() as u64,
-            Self::Grown(_, range) => range.end - range.start,
+            Self::Grown(_, range) | Self::Readings(range) => range.end - range.start,
         }
     }
 
@@ -186,6 +198,9 @@ impl Batch {
             Self::Grown(sample, range) => {
                 range.map(|n| target.document(sample.document(n))).collect()
             }
+            Self::Readings(range) => range
+                .map(|n| target.document(sensors::document(n)))
+                .collect(),
         }
     }
 }

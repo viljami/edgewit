@@ -102,7 +102,7 @@ impl Target {
             Api::Quickwit => (
                 format!("{}/api/v1/indexes/{}", self.url(), workload::INDEX),
                 format!("{}/api/v1/indexes", self.url()),
-                quickwit::index_body(),
+                quickwit::index_body(layout.kind),
             ),
         }
     }
