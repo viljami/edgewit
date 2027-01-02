@@ -165,6 +165,10 @@ const OPENSEARCH_VARS: &[(&str, &str)] = &[
         "security.protected_indices.roles",
     ),
     (
+        "plugins.security.restapi.roles_enabled",
+        "security.restapi_roles_enabled",
+    ),
+    (
         "plugins.security.restapi.password_validation_regex",
         "security.password_validation_regex",
     ),
@@ -207,15 +211,9 @@ const SECURITY_DISABLED: &str = "plugins.security.disabled";
 /// The prefix of the OpenSearch Docker image's node attribute variables (`node.attr.zone=a`).
 const NODE_ATTR: &str = "node.attr.";
 
-/// The prefix of OpenSearch's variables that say whom a user may act as, and of Edgewit's own; the rest is the user's
-/// name, in lower case in Edgewit's.
-const IMPERSONATION: [&str; 2] = [
-    "plugins.security.authcz.rest_impersonation_user.",
-    "EDGEWIT_SECURITY__AUTHCZ__REST_IMPERSONATION_USER__",
-];
-
 /// The numeric and boolean keys; every other key in `KEYS` is a string or a path.
 const TOML_TYPED_KEYS: &[&str] = &[
+    "tls.client_crl_whole_chain",
     "security.nodes_dn_dynamic_config_enabled",
     "security.protected_indices.enabled",
     "ml.model_memory_mb",
@@ -257,7 +255,7 @@ pub(super) fn apply(
 ) -> Result<HashMap<String, String>, ConfigError> {
     let mut sources = HashMap::new();
     apply_opensearch(env, table, &mut sources);
-    apply_impersonation(env, table);
+    named::apply(env, table);
     if let Some((name, _)) = env
         .iter()
         .find(|(name, _)| name == AUTH_TOKEN || name.starts_with(AUTH_KEYS))
@@ -269,7 +267,7 @@ pub(super) fn apply(
         .filter(|(name, _)| {
             name.starts_with(PREFIX)
                 && ![CONFIG, INITIAL_ADMIN_PASSWORD].contains(&name.as_str())
-                && !name.starts_with(IMPERSONATION[1])
+                && !named::is_one(name)
         })
         .collect();
     vars.sort();
@@ -310,30 +308,6 @@ fn apply_opensearch(
             set(table, "security.enabled", enabled);
             sources.insert("security.enabled".to_owned(), name.clone());
         }
-    }
-}
-
-/// Sets whom users may act as. Their names may hold dots, which part the names of keys.
-fn apply_impersonation(env: &[(String, String)], table: &mut Table) {
-    const KEY: &str = "security.authcz.rest_impersonation_user";
-    let [theirs, own] = IMPERSONATION;
-    let own = env.iter().filter_map(|(name, others)| {
-        let name = name.strip_prefix(own)?;
-        Some((name.to_lowercase(), others))
-    });
-    let theirs = env.iter().filter_map(|(name, others)| {
-        let name = name.strip_prefix(theirs)?;
-        Some((name.to_owned(), others))
-    });
-    // A user of the file keeps its list unless a variable names it.
-    let mut parts = KEY.split('.');
-    let given = parts.try_fold(&*table, |at, part| at.get(part)?.as_table());
-    let mut users = given.cloned().unwrap_or_default();
-    for (name, others) in theirs.chain(own) {
-        users.insert(name, list(others, ','));
-    }
-    if !users.is_empty() {
-        set(table, KEY, Value::Table(users));
     }
 }
 
@@ -398,6 +372,8 @@ fn set(table: &mut Table, key: &str, value: Value) {
         }
     }
 }
+
+mod named;
 
 #[cfg(test)]
 mod tests;

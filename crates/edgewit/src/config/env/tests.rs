@@ -64,3 +64,38 @@ fn without_a_variable_nobody_acts_as_another() {
 
     assert!(table.is_empty());
 }
+
+/// The names of roles may hold dots, and endpoints are named in any case.
+#[test]
+fn what_a_role_may_not_ask_of_the_security_api() {
+    let mut table: Table = toml::from_str(
+        "[security.restapi_endpoints_disabled]\nhalf = {roles = [\"GET\"], AUDIT = [\"*\"]}\nkept = {CACHE = [\"*\"]}\n",
+    )
+    .unwrap();
+    let vars = [
+        (
+            "plugins.security.restapi.endpoints_disabled.a.b.ROLES",
+            "PUT, DELETE",
+        ),
+        ("plugins.security.restapi.endpoints_disabled.nothing", "PUT"),
+        (
+            "EDGEWIT_SECURITY__RESTAPI_ENDPOINTS_DISABLED__HALF__ROLES",
+            "PUT",
+        ),
+    ];
+
+    apply(
+        &vars.map(|(name, raw)| (name.to_owned(), raw.to_owned())),
+        &mut table,
+    )
+    .unwrap();
+
+    let expected: Table = toml::from_str(
+        "half = {ROLES = [\"PUT\"], AUDIT = [\"*\"]}\nkept = {CACHE = [\"*\"]}\n\"a.b\" = {ROLES = [\"PUT\", \"DELETE\"]}\n",
+    )
+    .unwrap();
+    assert_eq!(
+        table["security"]["restapi_endpoints_disabled"],
+        Value::Table(expected)
+    );
+}

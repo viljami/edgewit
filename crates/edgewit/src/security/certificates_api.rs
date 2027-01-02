@@ -10,10 +10,7 @@ use axum::{
 use edgewit_security::{Subject, certificate::Details, rest::Reply};
 use serde_json::{Value, json};
 
-use super::{
-    Layer,
-    api::{refuse_own, reply},
-};
+use super::{Layer, access::refuse_own, api::reply};
 use crate::{error, tls::renew::Identity};
 
 const INFO: &str = "ssl/certs/info";
@@ -34,7 +31,7 @@ pub(super) async fn handle(
     if *request.method() != allowed {
         return error::method_not_allowed(&[allowed], request.method(), request.uri());
     }
-    if let Some(refused) = refuse_own(layer, subject, permission) {
+    if let Some(refused) = refuse_own(layer, subject, (permission, request.method())) {
         return refused;
     }
     match rest {

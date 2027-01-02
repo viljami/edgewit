@@ -13,7 +13,8 @@ use edgewit_security::{Subject, rest, rest::Reply};
 
 use super::{
     Layer,
-    api::{json_body, refuse_api, reply},
+    access::refuse_api,
+    api::{json_body, reply},
 };
 use crate::error;
 
@@ -35,7 +36,7 @@ pub async fn handle(
     if !known {
         return error::no_handler_sync(&method, request.uri()).into_response();
     }
-    if let Some(refused) = refuse_api(layer, subject, "audit") {
+    if let Some(refused) = refuse_api(layer, subject, ("audit", &method)) {
         return refused;
     }
     let current = layer.auditor.rules().config().clone();

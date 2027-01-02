@@ -192,6 +192,36 @@ The legacy `/_opendistro/_security/` paths work too. Only users with a role in `
 (`all_access` and `security_rest_api_access` by default) may use the `api/` endpoints other than `account`. Password
 hashes are never returned.
 
+### Switch off single requests
+
+An auditor looks at users and roles, and changes none. Give the role the API, and take the rest away (vNEXT):
+
+```toml
+[security]
+restapi_roles_enabled = ["all_access", "auditor"]
+
+[security.restapi_endpoints_disabled.auditor]
+INTERNALUSERS = ["POST", "PUT", "PATCH", "DELETE"]
+ROLES = ["PUT", "PATCH", "DELETE"]
+ROLESMAPPING = ["PUT", "PATCH", "DELETE"]
+ACTIONGROUPS = ["PUT", "PATCH", "DELETE"]
+TENANTS = ["PUT", "PATCH", "DELETE"]
+AUDIT = ["PUT", "PATCH"]
+CACHE = ["*"]
+
+# Nobody deletes a tenant.
+[security.restapi_endpoints_disabled.global]
+TENANTS = ["DELETE"]
+```
+
+- **The endpoints** have OpenSearch's names: `ACTIONGROUPS`, `ALLOWLIST`, `APITOKENS`, `AUDIT`, `CACHE`, `CONFIG`, `INTERNALUSERS`,
+  `NODESDN`, `ROLES`, `ROLESMAPPING`, `SSL`, `TENANTS`. A name that does not exist stops the start, so a typo leaves nothing open.
+- **`global`** holds for everybody, `all_access` included.
+- **With several such roles** a user loses what all their lists have in common. A role without a list gives nothing back.
+- **`GET …/api/permissionsinfo`** shows each user what is switched off, under `disabled_endpoints`.
+
+Look twice at `INTERNALUSERS`, `ROLES` and `ROLESMAPPING`: whoever may change one of the three can give themselves any right.
+
 Only `GET /_plugins/_security/health` answers without credentials, so load balancers can probe Edgewit before they
 sign in. `GET /` and `GET /_cluster/health` need `cluster:monitor/main` and `cluster:monitor/health`, as in
 OpenSearch: give a monitoring user the action group `cluster_monitor` or the role `readall_and_monitor`.
@@ -311,7 +341,8 @@ checked with bcrypt. Edgewit then remembers a successful sign-in for an hour.
 | `security.password_strength` | `EDGEWIT_SECURITY__PASSWORD_STRENGTH` | `strong` | The minimum strength of a new password |
 | `security.password_min_length` | `EDGEWIT_SECURITY__PASSWORD_MIN_LENGTH` | none | The minimum length of a new password |
 | `security.password_validation_regex`, `security.password_validation_error_message` | `EDGEWIT_SECURITY__PASSWORD_VALIDATION_REGEX`, `EDGEWIT_SECURITY__PASSWORD_VALIDATION_ERROR_MESSAGE`, or OpenSearch's `plugins.security.restapi.*` | none | What a new password must look like, and what one is told whose password does not (39.1.0) |
-| `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` | `all_access,security_rest_api_access` | The roles that may manage users and roles |
+| `security.restapi_roles_enabled` | `EDGEWIT_SECURITY__RESTAPI_ROLES_ENABLED` or `plugins.security.restapi.roles_enabled` (vNEXT) | `all_access,security_rest_api_access` | The roles that may manage users and roles |
+| `security.restapi_endpoints_disabled.<role>.<ENDPOINT>` | `EDGEWIT_SECURITY__RESTAPI_ENDPOINTS_DISABLED__<ROLE>__<ENDPOINT>` or `plugins.security.restapi.endpoints_disabled.<role>.<ENDPOINT>` | unset | The methods of that endpoint [switched off](#switch-off-single-requests) for the role (vNEXT) |
 | `security.audit.*` | | off | See [Audit logs](../audit-logs/#settings) |
 | `security.compliance.salt` | `EDGEWIT_SECURITY__COMPLIANCE__SALT` or OpenSearch's `plugins.security.compliance.salt` | OpenSearch's public default | What [field masking](#field-masking) hashes with; at least 16 bytes. Keep it out of the config file |
 | `security.compliance.immutable_indices` | `EDGEWIT_SECURITY__COMPLIANCE__IMMUTABLE_INDICES` or OpenSearch's `plugins.security.compliance.immutable_indices` | none | Indices [that only grow](../locked-indices/#an-index-that-only-grows), by name or pattern (39.1.0) |
@@ -536,7 +567,6 @@ wins over `security.dashboards.*` from then on, on every node of a cluster.
 
 ## Not supported yet
 
-- Revocation lists of [client certificates](../more-ways-to-sign-in/#client-certificates).
 - `api/migrate` and `api/validate`, which are not in OpenSearch 3.10 either.
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">

@@ -91,3 +91,10 @@ fn the_configuration_of_the_node_is_recorded_when_asked(
 
     assert_eq!(rules.external_config(), recorded);
 }
+
+#[rstest]
+#[case::as_it_comes(json!({}), false)]
+#[case::on(json!({"resolve_bulk_requests": true}), true)]
+fn items_of_a_bulk_have_events_when_asked(#[case] audit: serde_json::Value, #[case] on: bool) {
+    assert_eq!(rules(&audit).resolves_bulk(), on);
+}

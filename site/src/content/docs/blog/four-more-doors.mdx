@@ -69,7 +69,7 @@ an MIT Kerberos server, with all four AES ciphers. The names were the same, with
 ## What is left out
 
 - **RC4 and DES** in Kerberos. Accounts in old directories may need a new password to get AES keys.
-- **Revocation lists** of certificates. To lock a certificate out before it expires, name it in `skip_users`.
+- **Revocation lists** of certificates. They [came later](../../guides/more-ways-to-sign-in/#revoked-certificates), in vNEXT.
 - **Active Directory** gives out Kerberos tickets that should work the same, but we have tried MIT Kerberos only. Tell us how it goes.
 
 [Certificates, Kerberos and proxies](../../guides/more-ways-to-sign-in/) has the settings of each.

@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 
 use super::{
     Layer,
-    api::{json_body, refuse_own, reply},
+    access::refuse_own,
+    api::{json_body, reply},
     audit::compliance::internal_config_written,
     store::NODES_DN_FILE,
 };
@@ -42,7 +43,7 @@ pub(super) async fn handle(
     if !allowed.contains(&method) {
         return error::method_not_allowed(allowed, &method, request.uri());
     }
-    if let Some(refused) = refuse_own(layer, subject, PERMISSION) {
+    if let Some(refused) = refuse_own(layer, subject, (PERMISSION, &method)) {
         return refused;
     }
     if method == Method::GET {

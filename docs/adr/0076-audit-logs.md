@@ -20,8 +20,8 @@ The rest of the security plugin, in milestones, each usable alone:
 2. **Compliance audit**, in three parts. First, reads and writes of watched indices and fields (`COMPLIANCE_DOC_*`,
    below, in 3.44.0). Second, changes to the security configuration (`COMPLIANCE_INTERNAL_CONFIG_WRITE`) and to
    cluster and index settings (`CLUSTER_SETTINGS_CHANGED`, `INDEX_SETTINGS_CHANGED`), below. Third, the `webhook` and
-   `external_opensearch` sinks (below, in 3.45.0), and `COMPLIANCE_EXTERNAL_CONFIG` (below, in 10.0.0); `resolve_bulk_requests` is left for
-   later.
+   `external_opensearch` sinks (below, in 3.45.0), and `COMPLIANCE_EXTERNAL_CONFIG` (below, in 10.0.0); `resolve_bulk_requests` came with
+   ADR 0515.
 3. **Field masking**: `masked_fields`, hashed or replaced by regular expression (3.45.0, ADR 0040).
 4. **API keys**: `_plugins/_security/api/apitokens` and `Authorization: ApiKey` (OpenSearch 3.7; 3.45.0, ADR 0089).
 5. **Document- and field-level security in a cluster**: the coordinating node sends the user and its mapped roles with
@@ -171,7 +171,6 @@ the same: it recorded the event after the change and after a restart, and none w
 - `SSL_EXCEPTION`, `BAD_HEADERS` and `OPENDISTRO_SECURITY_INDEX_ATTEMPT` are never recorded: Edgewit has no internal
   headers to spoof and no security index, and a failed TLS handshake ends before HTTP.
 - A client blocked after failed logins (ADR 0033) is refused without an event, as the plugin refuses it.
-- `resolve_bulk_requests: true` is kept but records one event per refused item only, as with `false` (milestone 2).
 - In a cluster, a write whose primary is on another node is not recorded as `COMPLIANCE_DOC_WRITE` yet: the forwarded
   write does not carry the user (milestone 5 carries it).
 - A read event is built from the response: documents of `inner_hits` and `top_hits`, and `docvalue_fields`, are not

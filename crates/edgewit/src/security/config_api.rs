@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 
 use super::{
     Layer,
-    api::{json_body, may, refuse_api, reply},
+    access::{may, refuse_api},
+    api::{json_body, reply},
     audit::compliance::internal_config_written,
     methods::Methods,
     store::SIGN_IN_FILE,
@@ -41,17 +42,13 @@ pub(super) async fn handle(
         (&Method::PUT, true) => Some(rest::securityconfig::put as fn(Current<'_>, &Value) -> _),
         _ => return error::no_handler_sync(method, request.uri()).into_response(),
     };
-    let may_update = may(subject, UPDATE);
-    if let Some(refused) = (!may_update)
-        .then(|| refuse_api(layer, subject, "config"))
-        .flatten()
-    {
+    if let Some(refused) = refuse_api(layer, subject, (UPDATE, method)) {
         return refused;
     }
     let Some(operation) = operation else {
         return reply(&rest::securityconfig::get(&shown(layer, &layer.methods())));
     };
-    if !may_update {
+    if !may(subject, UPDATE) {
         return reply(&Reply::forbidden("Access denied"));
     }
     let body = match json_body(request).await {

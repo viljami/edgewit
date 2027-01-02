@@ -105,6 +105,12 @@ impl Rules {
         self.config.audit.detail.log_request_body
     }
 
+    /// Whether each operation of a `_bulk` has events of its own (`resolve_bulk_requests`).
+    #[must_use]
+    pub fn resolves_bulk(&self) -> bool {
+        self.config.audit.detail.resolve_bulk_requests
+    }
+
     /// Whether events name the indices of a request (`resolve_indices`). The plugin stops only when bodies are off
     /// too.
     #[must_use]
