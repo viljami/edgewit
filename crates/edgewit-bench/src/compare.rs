@@ -1,8 +1,10 @@
-//! `edgewit-bench compare`: loads the same corpus into Edgewit, OpenSearch and Quickwit, one after the other, and runs the same
-//! searches on each (`workload`), measuring ingest time, search latency, memory and disk (`report`).
+//! `edgewit-bench compare`: loads the same corpus into Edgewit, OpenSearch, Quickwit and Elasticsearch, one after the
+//! other, and runs the same searches on each (`workload`), measuring ingest time, search latency, memory, disk and how
+//! long a start takes (`report`).
 //!
 //! The servers run elsewhere (see `bench/compare/`); this only talks HTTP to them and, given their container names,
-//! reads memory and disk with `docker exec`. Without a container name, disk comes from `_stats` and memory is left out.
+//! reads memory and disk with `docker exec` and starts them again. Without a container name, disk comes from `_stats`, and
+//! memory and starts are left out.
 
 use std::{
     error::Error,
@@ -18,6 +20,9 @@ use crate::{
     target::{Api, Target},
     workload,
 };
+
+/// How long a server may take to start.
+const LONGEST_START: Duration = Duration::from_mins(5);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
@@ -123,12 +128,12 @@ pub fn options(args: &[String]) -> Result<Options, Box<dyn Error>> {
     Ok(options)
 }
 
-/// Runs the comparison and returns the Markdown report.
+/// Runs the comparison and returns what it measured on each server.
 ///
 /// # Errors
 ///
 /// A server that does not answer, a failed request or `_bulk` item, or a `docker exec` that fails.
-pub async fn run(options: &Options) -> Result<String, Box<dyn Error>> {
+pub async fn run(options: &Options) -> Result<Vec<Run>, Box<dyn Error>> {
     let client = reqwest::Client::new();
     let mut runs = Vec::new();
     for target in &options.targets {
@@ -140,6 +145,7 @@ pub async fn run(options: &Options) -> Result<String, Box<dyn Error>> {
         if options.skip_ingest {
             run.docs = ingest::count(&client, target).await?;
         } else {
+            run.rss_idle = rss(target)?;
             let started = Instant::now();
             run.docs = ingest::run(&client, target, options).await?;
             run.ingest = started.elapsed();
@@ -179,9 +185,10 @@ pub async fn run(options: &Options) -> Result<String, Box<dyn Error>> {
             run.loads.push(measured);
         }
         run.rss_after_searches = rss(target)?;
+        run.start = start(&client, target).await?;
         runs.push(run);
     }
-    Ok(crate::report::markdown(&runs))
+    Ok(runs)
 }
 
 /// Runs `search` `options.warmup` times unmeasured, then `options.iterations` times measured.
@@ -252,6 +259,30 @@ fn rss(target: &Target) -> Result<Option<u64>, Box<dyn Error>> {
     };
     let stat = container::docker(&["exec", name, "sh", "-c", cgroup::READ_STAT])?;
     Ok(Some(cgroup::rss(&stat)?))
+}
+
+/// How long after its container starts again `target` finds as many documents as before.
+async fn start(
+    client: &reqwest::Client,
+    target: &Target,
+) -> Result<Option<Duration>, Box<dyn Error>> {
+    let Some(name) = &target.container else {
+        return Ok(None);
+    };
+    let before = ingest::count(client, target).await?;
+    container::docker(&["stop", name])?;
+    container::docker(&["start", name])?;
+    let started = Instant::now();
+    while started.elapsed() < LONGEST_START {
+        if ingest::count(client, target)
+            .await
+            .is_ok_and(|found| found == before)
+        {
+            return Ok(Some(started.elapsed()));
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    Err(format!("{name} did not find {before} documents after its start").into())
 }
 
 /// The size of the data directory of a container, or what `_stats` counts for all copies of the index on a cluster.

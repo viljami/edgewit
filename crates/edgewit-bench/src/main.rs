@@ -5,9 +5,9 @@
 //! its cgroup) and the data directory's size. It replaces this architecture's rows in the CSV and prints the idle RSS
 //! after the last commit.
 //!
-//! `edgewit-bench compare --data PATH ...` loads OpenSearch Benchmark's `http_logs` corpus into Edgewit, OpenSearch
-//! and Quickwit
-//! and compares ingest, search latency, memory and disk (`compare`, `docs/benchmarks.md`).
+//! `edgewit-bench compare --data PATH ...` loads OpenSearch Benchmark's `http_logs` corpus into Edgewit, OpenSearch,
+//! Quickwit and Elasticsearch and compares ingest, search latency, memory, disk and starts (`compare`,
+//! `docs/benchmarks.md`). `edgewit-bench medians CSV...` puts the medians of several runs in one report.
 //!
 //! `edgewit-bench layout [--url URL] ...` compares range searches on one large index against one index per month
 //! (`layout`, #141).
@@ -24,6 +24,7 @@ mod dataset;
 mod ingest;
 mod layout;
 mod load;
+mod medians;
 mod quickwit;
 mod readings;
 mod report;
@@ -55,17 +56,27 @@ fn main() -> ExitCode {
                 .block_on(run(&options))
         }),
         Some("compare") => compare::options(&args[1..]).and_then(|options| {
-            let report = tokio::runtime::Builder::new_multi_thread()
+            let runs = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()?
                 .block_on(compare::run(&options))?;
+            let report = report::markdown(&runs);
             if let Some(dir) = std::path::Path::new(&options.out).parent() {
                 fs::create_dir_all(dir)?;
             }
             fs::write(&options.out, &report)?;
+            let csv = std::path::Path::new(&options.out).with_extension("csv");
+            fs::write(csv, medians::csv(&runs))?;
             print!("{report}");
             Ok(())
         }),
+        Some("medians") => args[1..]
+            .iter()
+            .map(fs::read_to_string)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(Into::into)
+            .and_then(|files| medians::markdown(&files).map_err(Into::into))
+            .map(|report| print!("{report}")),
         Some("layout") => layout::options(&args[1..]).and_then(|options| {
             let report = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -87,8 +98,8 @@ fn main() -> ExitCode {
         _ => Err("usage: edgewit-bench run [--image IMAGE] [--docs N] [--step N] [--csv PATH] | chart PATH | \
                   compare --data PATH [--docs N] [--grow-to N] [--shards N] [--replicas N] [--bulk N] [--clients N] [--warmup N] [--iterations N] \
                   [--edgewit URL,URL|none] [--opensearch URL,URL|none] [--quickwit URL|none] [--edgewit-container NAME] \
-                  [--opensearch-container NAME] [--quickwit-container NAME] [--skip-ingest true] [--load 1,4,16] \
-                  [--load-seconds N] [--out PATH] | layout [--url URL] [--sensors N] [--days N] \
+                  [--opensearch-container NAME] [--quickwit-container NAME] [--elasticsearch URL,URL|none] [--elasticsearch-container NAME] [--skip-ingest true] [--load 1,4,16] \
+                  [--load-seconds N] [--out PATH] | medians CSV... | layout [--url URL] [--sensors N] [--days N] \
                   [--interval-secs N] [--bulk N] [--warmup N] [--iterations N] [--skip-ingest true] [--out PATH]"
             .into()),
     };

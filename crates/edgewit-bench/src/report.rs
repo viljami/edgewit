@@ -67,10 +67,14 @@ pub struct Run {
     pub server: String,
     pub docs: u64,
     pub ingest: Duration,
-    /// Resident memory (from the container's cgroup) and data size on disk after loading, when known.
+    /// Resident memory (from the container's cgroup) before and after loading and after the searches, and data size on
+    /// disk, when known.
+    pub rss_idle: Option<u64>,
     pub rss_after_ingest: Option<u64>,
     pub rss_after_searches: Option<u64>,
     pub disk_bytes: Option<u64>,
+    /// How long after its container starts again a search finds the documents.
+    pub start: Option<Duration>,
     pub timings: Vec<Timing>,
     /// The load runs, one per client count, when `--load` asked for them.
     pub loads: Vec<Load>,
@@ -107,19 +111,24 @@ fn ratio(a: Duration, b: Duration) -> String {
 #[must_use]
 pub fn markdown(runs: &[Run]) -> String {
     let mut out = String::from(
-        "## Ingest and resources\n\n| server | docs | ingest s | docs/s | RSS after ingest MiB | RSS after searches MiB | disk MiB |\n|---|---:|---:|---:|---:|---:|---:|\n",
+        "## Ingest and resources\n\n| server | docs | ingest s | docs/s | RSS idle MiB | RSS after ingest MiB | RSS after searches MiB | disk MiB | start s |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n",
     );
     for run in runs {
         let _ = writeln!(
             out,
-            "| {} | {} | {:.1} | {} | {} | {} | {} |",
+            "| {} | {} | {:.1} | {} | {} | {} | {} | {} | {} |",
             run.server,
             run.docs,
             run.ingest.as_secs_f64(),
             docs_per_second(run),
+            mib(run.rss_idle),
             mib(run.rss_after_ingest),
             mib(run.rss_after_searches),
-            mib(run.disk_bytes)
+            mib(run.disk_bytes),
+            run.start.map_or_else(
+                || "–".to_owned(),
+                |start| format!("{:.2}", start.as_secs_f64())
+            ),
         );
     }
     let [first, rest @ ..] = runs else {

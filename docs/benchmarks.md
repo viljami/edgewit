@@ -45,12 +45,13 @@ xychart-beta
 | 1000000 | 335 | 57 |
 
 
-## Edgewit against OpenSearch and Quickwit
+## Edgewit against OpenSearch, Elasticsearch and Quickwit
 
-`edgewit-bench compare` loads the same corpus into Edgewit, OpenSearch and Quickwit, one after the other, with the
-same mapping, and runs the same searches on each. It measures `_bulk` ingest time (until every document is
+`edgewit-bench compare` loads the same corpus into Edgewit, OpenSearch, Quickwit and Elasticsearch, one after the
+other, with the same mapping, and runs the same searches on each. It measures `_bulk` ingest time (until every document is
 searchable), search latency as one client sees it (p50 and p90 after warm-up), resident memory from each container's
-cgroup and the data directory's size, and checks that the servers report the same `hits.total` for every search.
+cgroup (idle, after the ingest and after the searches), the data directory's size and how long after its container
+starts a server finds the documents again, and checks that the servers report the same `hits.total` for every search.
 
 - **Corpus:** OpenSearch Benchmark's [`http_logs`](https://github.com/opensearch-project/opensearch-benchmark-workloads/tree/main/http_logs)
   web server logs. `documents-181998` has 2.7M documents (364 MB); larger files work the same way.
@@ -70,10 +71,11 @@ cgroup and the data directory's size, and checks that the servers report the sam
   `match` searches find the same documents. Its 429 answers while it opens shards are retried per document. Its
   totals are its own: it ignores `track_total_hits`, and for some searches reports fewer hits than match, with
   relation `eq`.
-- **Servers:** [`bench/compare/docker-compose.yaml`](../bench/compare/docker-compose.yaml) gives all three the same
-  limits (2 CPUs and 2 GiB by default; OpenSearch's heap is 1 GiB). Change them with `BENCH_CPUS`,
-  `BENCH_MEMORY` and `BENCH_HEAP`; pin the versions with `OPENSEARCH_VERSION` and `QUICKWIT_VERSION`.
-- **Caches:** OpenSearch's searches carry `request_cache=false`, and Quickwit's partial request cache is off
+- **Servers:** [`bench/compare/docker-compose.yaml`](../bench/compare/docker-compose.yaml) gives all four the same
+  limits (2 CPUs and 2 GiB by default; the heaps of OpenSearch and Elasticsearch are 1 GiB). Change them with
+  `BENCH_CPUS`, `BENCH_MEMORY` and `BENCH_HEAP`; pin the versions with `OPENSEARCH_VERSION`, `ELASTICSEARCH_VERSION` and
+  `QUICKWIT_VERSION`.
+- **Caches:** the searches of OpenSearch and Elasticsearch carry `request_cache=false`, and Quickwit's partial request cache is off
   ([`quickwit.yaml`](../bench/compare/quickwit.yaml)), because one search repeated 50 times would otherwise measure
   a cache lookup. OpenSearch's node query cache and Quickwit's split caches stay on, as in production.
 - **Baseline:** [`bench/compare/results/2026-12-13-baseline.md`](../bench/compare/results/2026-12-13-baseline.md),
@@ -90,22 +92,29 @@ cgroup and the data directory's size, and checks that the servers report the sam
   than in its first and served over half more requests under load, on the same machine, so the numbers are medians of
   three rounds. Do the same before publishing a comparison.
 
-To run it (needs Docker, and about 4 GB of disk; Quickwit's ingest takes most of the run):
+To run all of it (needs Docker, Rust, and about 8 GB of disk):
 
 ```sh
-docker build -t edgewit:local .
-docker compose -f bench/compare/docker-compose.yaml up -d
-data=$(bench/compare/fetch.sh)          # documents-181998; or: bench/compare/fetch.sh documents-211998
-cargo run --release -p edgewit-bench -- compare --data "$data" --load 1,4,16 \
+docker build -t edgewit:local .         # or: export EDGEWIT_IMAGE=ghcr.io/viljami/edgewit:latest
+bench/compare/run.sh
+```
+
+[`run.sh`](../bench/compare/run.sh) gives each server the machine to itself, in three rounds, and ends with a table of the
+medians in `bench/compare/out/medians.md`. Each round's numbers are beside it, as Markdown and as CSV
+(`server,measure,value`). `SERVERS="edgewit opensearch" ROUNDS=1 ARGS="--docs 100000"` makes a shorter run. To
+measure servers that run already:
+
+```sh
+cargo run --release -p edgewit-bench -- compare --data "$(bench/compare/fetch.sh)" --load 1,4,16 \
   --edgewit-container compare-edgewit --opensearch-container compare-opensearch \
-  --quickwit-container compare-quickwit --out bench/compare.md
-docker compose -f bench/compare/docker-compose.yaml down -v
+  --quickwit-container compare-quickwit --elasticsearch-container compare-elasticsearch --out bench/compare.md
+cargo run --release -p edgewit-bench -- medians first.csv second.csv third.csv
 ```
 
 Other flags: `--docs N` loads only the first N documents, `--clients N` sets how many `_bulk` requests are in
 flight (4), `--bulk N` the documents per request (5000), `--warmup N` and `--iterations N` the runs per search
-(10 and 50), `--skip-ingest true` searches the indices already loaded, and `--edgewit none`, `--opensearch none` or
-`--quickwit none` leaves a server out. `--load 1,4,16` adds a mixed-load table: for each client count, that many
+(10 and 50), `--skip-ingest true` searches the indices already loaded, and `--edgewit none`, `--opensearch none`,
+`--elasticsearch none` or `--quickwit none` leaves a server out. `--load 1,4,16` adds a mixed-load table: for each client count, that many
 clients send every search round-robin for `--load-seconds N` (20), and the table gives requests per second, p50 and
 p99 latency and errors per server.
 

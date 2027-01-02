@@ -8,7 +8,7 @@ use crate::{
 /// Which API a server speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Api {
-    /// OpenSearch's own, which Edgewit implements too.
+    /// OpenSearch's own, which Edgewit implements too, and Elasticsearch for what `compare` sends.
     OpenSearch,
     /// Quickwit's index API plus its Elasticsearch-compatible `_bulk`, `_search` and `_count`.
     Quickwit,
@@ -31,7 +31,7 @@ pub struct Target {
 }
 
 impl Target {
-    /// The three servers `compare` knows, at the ports `bench/compare/docker-compose.yaml` publishes.
+    /// The four servers `compare` knows, at the ports `bench/compare/docker-compose.yaml` publishes.
     #[must_use]
     pub fn defaults() -> Vec<Self> {
         vec![
@@ -58,6 +58,14 @@ impl Target {
                 container: None,
                 data_dir: "/quickwit/qwdata".to_owned(),
                 search_params: String::new(),
+            },
+            Self {
+                name: "elasticsearch".to_owned(),
+                nodes: vec!["http://localhost:9203".to_owned()],
+                api: Api::OpenSearch,
+                container: None,
+                data_dir: "/usr/share/elasticsearch/data".to_owned(),
+                search_params: "?request_cache=false".to_owned(),
             },
         ]
     }
