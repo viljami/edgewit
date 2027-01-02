@@ -12,7 +12,9 @@
 //! event without the request being passed down to it.
 
 pub mod compliance;
+pub mod items;
 pub mod sink;
+mod start;
 
 use std::{
     sync::{Arc, Mutex, OnceLock, PoisonError, RwLock},
@@ -29,6 +31,7 @@ use edgewit_security::{
     Subject,
     audit::{AuditConfig, Category, Event, Node, Origin, Rules, event, request_type},
 };
+pub use start::start;
 use tokio::sync::mpsc;
 
 /// The effective user of a request without credentials.
@@ -188,50 +191,6 @@ impl Auditor {
     }
 }
 
-/// The auditor of `node` with the audit configuration `audit`, writing to the sink that `config` names; `internal_opensearch` writes through
-/// `api`, this node's API without the security layer.
-///
-/// # Errors
-///
-/// The sink's TLS files cannot be read, or its webhook URL is not one.
-pub fn start(
-    config: &crate::config::Config,
-    audit: AuditConfig,
-    node: &crate::node::Node,
-    api: &axum::Router,
-) -> Result<Auditor, String> {
-    use crate::config::security::AuditType;
-    let settings = &config.security.audit;
-    let address = node.publish_address().ip().to_string();
-    let node = Node {
-        id: node.id.clone(),
-        name: node.name.clone(),
-        host_address: address.clone(),
-        host_name: address,
-        cluster_name: node.cluster_name.clone(),
-    };
-    let index = (settings.kind == AuditType::InternalOpensearch).then(|| settings.index.clone());
-    let target = match settings.kind {
-        AuditType::None => None,
-        AuditType::Debug => Some(sink::Target::Debug),
-        AuditType::Log4j => Some(sink::Target::Log4j),
-        AuditType::InternalOpensearch => Some(sink::Target::Index {
-            pattern: settings.index.clone(),
-            api: api.clone(),
-        }),
-        AuditType::ExternalOpensearch => Some(sink::Target::External {
-            pattern: settings.index.clone(),
-            external: sink::external::External::new(settings)?,
-        }),
-        AuditType::Webhook => Some(sink::Target::Webhook(sink::webhook::Webhook::new(
-            settings,
-        )?)),
-    };
-    Ok(Auditor::new(audit, node, target.map(sink::spawn))
-        .with_index(index)
-        .with_external_config(config.audited.clone()))
-}
-
 /// What one request's events show.
 pub struct Scope {
     auditor: Arc<Auditor>,
@@ -335,9 +294,20 @@ impl Scope {
 
     /// The transport-layer event of `category` for `action` on the index `expressions`.
     pub fn privilege(&self, category: Category, action: &str, expressions: &[&str]) {
+        if let Some(event) = self.transport_event(category, action, expressions) {
+            self.auditor.record(event);
+        }
+    }
+
+    fn transport_event(
+        &self,
+        category: Category,
+        action: &str,
+        expressions: &[&str],
+    ) -> Option<(Event, i64)> {
         let kind = request_type::of(action);
         if !self.rules.transport(category, self.user(), action, kind) {
-            return;
+            return None;
         }
         let (mut event, millis) =
             self.auditor
@@ -362,7 +332,7 @@ impl Scope {
         resolved.sort();
         resolved.dedup();
         event.add_indices(&named, &resolved, &self.rules);
-        self.auditor.record((event, millis));
+        Some((event, millis))
     }
 
     /// `GRANTED_PRIVILEGES` for `action`, and `INDEX_EVENT` too when it is an `indices:admin/*` action.

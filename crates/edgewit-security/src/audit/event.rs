@@ -189,6 +189,14 @@ impl Event {
         }
     }
 
+    /// Shows `body` in place of the body of the whole request.
+    pub fn set_body(&mut self, body: Option<String>) {
+        self.0.remove("audit_request_body");
+        if let Some(body) = body {
+            self.set("audit_request_body", body);
+        }
+    }
+
     /// The event as a JSON object.
     #[must_use]
     pub fn into_value(self) -> Value {

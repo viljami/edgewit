@@ -14,12 +14,16 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use edgewit_security::{
-    Kind, SecurityConfig, Subject, apitoken, certificate::Certificate, onbehalf,
-    privileges::REST_ADMIN, rest, rest::Reply, validate,
+    Kind, SecurityConfig, Subject, apitoken, certificate::Certificate, onbehalf, rest, rest::Reply,
+    validate,
 };
 use serde_json::{Value, json};
 
-use super::{Layer, audit, audit_api, certificates_api, connection_api, store, tokens};
+use super::{
+    Layer,
+    access::{may, refuse_api},
+    audit, audit_api, certificates_api, connection_api, store, tokens,
+};
 use crate::{error, params, render};
 
 /// `GET|POST /_plugins/_security/health`: open to everyone, as OpenSearch's.
@@ -139,8 +143,8 @@ pub async fn handle(
             body: json!({
                 "user": subject.user.to_string(),
                 "user_name": subject.user.name,
-                "has_api_access": has_api_access(layer, subject, None),
-                "disabled_endpoints": {},
+                "has_api_access": layer.access.has_role(subject),
+                "disabled_endpoints": layer.access.shown(subject),
             }),
         }),
         _ => manage(layer, subject, &parts, request).await,
@@ -156,8 +160,8 @@ async fn manage(
 ) -> Response {
     let method = request.method().clone();
     match (parts, &method) {
-        (["api", "_upgrade_check"], &Method::GET) => upgrade(layer, subject, true),
-        (["api", "_upgrade_perform"], &Method::POST) => upgrade(layer, subject, false),
+        (["api", "_upgrade_check"], &Method::GET) => upgrade(layer, subject, &method, true),
+        (["api", "_upgrade_perform"], &Method::POST) => upgrade(layer, subject, &method, false),
         (["api", "internalusers", name, "authtoken"], &Method::POST) => {
             service_token(layer, subject, name).await
         }
@@ -217,7 +221,7 @@ async fn resource(
     name: Option<String>,
     request: Request,
 ) -> Response {
-    if let Some(refused) = refuse_api(layer, subject, kind.meta_type()) {
+    if let Some(refused) = refuse_api(layer, subject, (kind.meta_type(), request.method())) {
         return refused;
     }
     let caller = caller(subject, kind.meta_type());
@@ -263,7 +267,7 @@ async fn resource(
 /// `POST /api/internalusers/<name>/authtoken`: a new password for a service account.
 async fn service_token(layer: &Arc<Layer>, subject: &Subject, name: &str) -> Response {
     let kind = Kind::InternalUsers.meta_type();
-    if let Some(refused) = refuse_api(layer, subject, kind) {
+    if let Some(refused) = refuse_api(layer, subject, (kind, &Method::POST)) {
         return refused;
     }
     let caller = caller(subject, kind);
@@ -283,8 +287,8 @@ fn caller(subject: &Subject, kind: &str) -> rest::Caller {
 
 /// `_upgrade_check` and `_upgrade_perform`: whether the built-in roles changed since they were stored. They come with each
 /// version here, so there is never anything to upgrade.
-fn upgrade(layer: &Layer, subject: &Subject, is_check: bool) -> Response {
-    if let Some(refused) = refuse_api(layer, subject, "rolesmapping") {
+fn upgrade(layer: &Layer, subject: &Subject, method: &Method, is_check: bool) -> Response {
+    if let Some(refused) = refuse_api(layer, subject, ("config/update", method)) {
         return refused;
     }
     reply(&if is_check {
@@ -295,46 +299,6 @@ fn upgrade(layer: &Layer, subject: &Subject, is_check: bool) -> Response {
     } else {
         Reply::bad_request("Unable to upgrade, no differences found in 'roles' config")
     })
-}
-
-/// Whether `subject` may use the REST API: a role in `security.restapi_roles_enabled`, or the `endpoint`'s
-/// `restapi:admin/…` permission.
-pub(super) fn has_api_access(layer: &Layer, subject: &Subject, endpoint: Option<&str>) -> bool {
-    subject
-        .roles()
-        .iter()
-        .any(|role| layer.restapi_roles.contains(role))
-        || endpoint.is_some_and(|endpoint| may(subject, endpoint))
-}
-
-/// Whether `subject` has the `restapi:admin/…` permission of `endpoint`, which `*` does not include.
-pub(super) fn may(subject: &Subject, endpoint: &str) -> bool {
-    let action = format!("{REST_ADMIN}{endpoint}");
-    subject.privileges.allows_cluster(&action)
-}
-
-/// The 403 when `subject` may not use an `endpoint` that needs a permission of its own: access to the REST API is not
-/// enough.
-pub(super) fn refuse_own(layer: &Layer, subject: &Subject, endpoint: &str) -> Option<Response> {
-    refuse_api(layer, subject, endpoint)
-        .or_else(|| (!may(subject, endpoint)).then(|| reply(&Reply::forbidden("Access denied"))))
-}
-
-/// The 403 when `subject` may not use the REST API's `endpoint`, recorded with the audit events of the REST layer
-/// (ADR 0076) as the plugin records its access check.
-pub(super) fn refuse_api(layer: &Layer, subject: &Subject, endpoint: &str) -> Option<Response> {
-    if has_api_access(layer, subject, Some(endpoint)) {
-        audit::rest_privilege(None);
-        return None;
-    }
-    let roles: Vec<&str> = subject.roles().iter().map(String::as_str).collect();
-    let message = format!(
-        "No permission to access REST API: User {} with Security roles [{}] does not have any role privileged for admin access",
-        subject.user.name,
-        roles.join(", ")
-    );
-    audit::rest_privilege(Some(&message));
-    Some(reply(&Reply::forbidden(&message)))
 }
 
 /// The JSON body of a change, or the plugin's 400. An empty body is `null` for a DELETE.

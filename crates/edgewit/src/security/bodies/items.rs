@@ -18,6 +18,7 @@ use crate::{
     render,
     search::pit,
     security::{
+        audit::items::Told,
         permitted,
         restrictions::{UPDATE_REFUSED, refuse_write, restricted},
     },
@@ -47,6 +48,7 @@ pub async fn bulk(
     let mut operations = Vec::new();
     let mut start = 0;
     let mut position = 0;
+    let mut told = Told::begin();
     while let Some(end) = bytes[position..].iter().position(|&byte| byte == b'\n') {
         let line_end = position + end;
         let Ok(parsed) = parser.line(&String::from_utf8_lossy(&bytes[position..line_end])) else {
@@ -54,7 +56,11 @@ pub async fn bulk(
         };
         position = line_end + 1;
         if let Some(operation) = parsed {
-            let lacking = missing(layer, subject, BULK_ITEM, &operation.index, true);
+            let catalog = layer.engine.catalog();
+            let index = &operation.index;
+            let lacking = indices::missing(catalog, &subject.privileges, BULK_ITEM, index, true);
+            let text = &bytes[start..position];
+            told.tell(catalog, &operation, text, lacking.is_empty());
             let error = if !lacking.is_empty() {
                 Some(denied(subject, &lacking)["error"].clone())
             } else if operation.action.as_str() == "update"
@@ -86,6 +92,7 @@ pub async fn bulk(
             start = position;
         }
     }
+    told.record();
     if operations
         .iter()
         .all(|operation| operation.denied.is_none())

@@ -17,7 +17,8 @@ use serde_json::{Value, json};
 
 use super::{
     Layer,
-    api::{json_body, may, refuse_own, reply},
+    access::{may, refuse_own},
+    api::{json_body, reply},
     audit::compliance::internal_config_written,
     store::ALLOWLIST_FILE,
 };
@@ -80,7 +81,7 @@ pub(super) async fn handle(layer: &Layer, subject: &Subject, request: Request) -
             return error::method_not_allowed(&allowed, &method, request.uri());
         }
     };
-    if let Some(refused) = refuse_own(layer, subject, PERMISSION) {
+    if let Some(refused) = refuse_own(layer, subject, (PERMISSION, &method)) {
         return refused;
     }
     match operation {

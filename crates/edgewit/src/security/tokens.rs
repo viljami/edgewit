@@ -22,7 +22,7 @@ use edgewit_security::{
 };
 use serde_json::{Value, json};
 
-use super::{Layer, api, audit, store};
+use super::{Layer, access::allows, api, audit, store};
 use crate::{error, render};
 
 const FILE: &str = "api_tokens.json";
@@ -123,7 +123,7 @@ pub async fn handle(
     id: Option<&str>,
     request: Request,
 ) -> Response {
-    if !api::has_api_access(layer, subject, Some("apitokens")) {
+    if !allows(layer, subject, ("apitokens", request.method())) {
         let message =
             "No permission to access REST API: User does not have required security API access";
         audit::rest_privilege(Some(message));

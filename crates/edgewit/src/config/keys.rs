@@ -26,6 +26,8 @@ pub(super) const KEYS: &[&str] = &[
     "tls.key_file",
     "tls.client_ca_file",
     "tls.client_auth",
+    "tls.client_crl_file",
+    "tls.client_crl_whole_chain",
     "retention.check_interval_secs",
     "ism.job_interval_secs",
     "cluster.name",

@@ -14,7 +14,8 @@ use edgewit_security::{
 use serde_json::{Value, json};
 
 use super::{
-    Layer, api, audit::compliance::internal_config_written, in_force::InForce, store::TENANCY_FILE,
+    Layer, access::refuse_api, api, audit::compliance::internal_config_written, in_force::InForce,
+    store::TENANCY_FILE,
 };
 use crate::error;
 
@@ -93,7 +94,7 @@ pub(super) async fn config(layer: &Layer, subject: &Subject, request: Request) -
     if !matches!(*method, Method::GET | Method::PUT) {
         return error::method_not_allowed(&[Method::PUT, Method::GET], method, request.uri());
     }
-    if let Some(refused) = api::refuse_api(layer, subject, "tenancy") {
+    if let Some(refused) = refuse_api(layer, subject, ("tenancy", method)) {
         return refused;
     }
     if *method == Method::GET {

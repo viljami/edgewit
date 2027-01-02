@@ -17,7 +17,7 @@ use tokio_rustls::TlsAcceptor;
 
 pub use edgewit_crypto::provider;
 
-use self::renew::Identity;
+use self::{renew::Identity, revoked::Listed};
 use crate::config::{ClientAuth, Tls};
 
 /// What serves the API over HTTPS.
@@ -38,12 +38,26 @@ pub fn from_config(tls: &Tls) -> Result<Option<Https>, String> {
     let setting = "tls.client_ca_file";
     let (clients, authorities) = match &tls.client_ca_file {
         Some(file) => (
-            client_verifier(file, setting, tls.client_auth)?,
+            listed(tls, file, client_verifier(file, setting, tls.client_auth)?)?,
             renew::details(&certificates(file, setting)?),
         ),
         None => (WebPkiClientVerifier::no_client_auth(), Vec::new()),
     };
     with_clients(cert_file, key_file, clients, authorities).map(Some)
+}
+
+/// `clients`, which takes the certificates of the authorities in `file`, but for those that `tls.client_crl_file` lists.
+fn listed(
+    tls: &Tls,
+    file: &Path,
+    clients: Arc<dyn ClientCertVerifier>,
+) -> Result<Arc<dyn ClientCertVerifier>, String> {
+    let Some(lists) = &tls.client_crl_file else {
+        return Ok(clients);
+    };
+    let roots = Arc::new(authorities(file, "tls.client_ca_file")?);
+    let listed = Listed::new(clients, roots, lists, tls.client_crl_whole_chain)?;
+    Ok(Arc::new(listed))
 }
 
 /// Refuses to sign users in by client certificates that nothing would check.
@@ -164,6 +178,7 @@ pub fn private_key(file: &Path, setting: &str) -> Result<PrivateKeyDer<'static>,
 
 pub mod nodes;
 pub mod renew;
+mod revoked;
 pub mod session;
 pub mod transport;
 

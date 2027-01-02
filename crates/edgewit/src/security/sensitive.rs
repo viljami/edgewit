@@ -10,7 +10,7 @@ use edgewit_core::setting::flatten;
 use edgewit_security::Subject;
 use serde_json::{Map, Value};
 
-use super::{Layer, api, switches::SENSITIVE};
+use super::{Layer, switches::SENSITIVE};
 use crate::error::OpenSearchError;
 
 /// The action that changes cluster settings.
@@ -27,7 +27,7 @@ pub(super) async fn check(
     action: &str,
     request: Request,
 ) -> Result<Request, Response> {
-    if action != ACTION || api::has_api_access(layer, subject, None) {
+    if action != ACTION || layer.access.has_role(subject) {
         return Ok(request);
     }
     let (parts, body) = request.into_parts();
