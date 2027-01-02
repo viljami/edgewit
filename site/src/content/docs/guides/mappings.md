@@ -934,7 +934,7 @@ GET /orders/_search
 
 This finds orders with one red item under 20, not those with a red item for 50 and a blue one for 10. `inner_hits` shows
 which items they were, and `score_mode` how their scores make the order's (`avg`, `sum`, `min`, `max` or `none`). With `"explain": true` in it, `inner_hits` also shows how each item got its score, and with
-`"version": true` the version of its order (vNEXT).
+`"version": true` the version of its order (37.5.0).
 
 On 200,000 orders of five items each, a query for red items under 20 finds 23,483 orders in 44 ms. To be that fast, a query
 
