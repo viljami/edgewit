@@ -4,9 +4,13 @@
 //! - `tests/compat.rs`: OpenSearch-compatible behavior. CI runs it against Edgewit AND real OpenSearch.
 //! - `tests/edgewit.rs`: Edgewit-only behavior (durability, security, config). Runs against Edgewit only.
 
+mod previous;
+
 use std::{process::Command, thread::sleep, time::Duration};
 
 use reqwest::Client;
+
+pub use previous::previous_image;
 
 /// Base URL of the server under test, from `EDGEWIT_URL` (default `http://localhost:9200`).
 #[must_use]
@@ -53,28 +57,23 @@ pub fn edgewit_image() -> String {
     std::env::var("EDGEWIT_IMAGE").expect("EDGEWIT_IMAGE must be set (CI and make set it)")
 }
 
-/// The image of the release before this one, which the upgrade test starts from: `EDGEWIT_PREVIOUS_IMAGE`, or the
-/// newest published release. A release is published only after its own CI passed, so `latest` is still the one before.
-#[must_use]
-pub fn previous_image() -> String {
-    std::env::var("EDGEWIT_PREVIOUS_IMAGE")
-        .unwrap_or_else(|_| "ghcr.io/viljami/edgewit:latest".to_owned())
-}
-
 /// Pulls `image` unless Docker has it, and tries again when the registry fails: Docker Hub answers a 502 now and then,
 /// and one of those would fail the whole run. When every try fails, the `docker run` that follows says why.
 pub fn pull(image: &str) {
-    let docker = |args: &[&str]| {
-        let output = Command::new("docker").args(args).output();
-        output.is_ok_and(|output| output.status.success())
-    };
-    if docker(&["image", "inspect", image]) {
+    if docker(&["image", "inspect", image]).is_some() {
         return;
     }
     for wait in [5, 15, 30, 60] {
-        if docker(&["pull", "--quiet", image]) {
+        if docker(&["pull", "--quiet", image]).is_some() {
             return;
         }
         sleep(Duration::from_secs(wait));
     }
+}
+
+/// What `docker <args…>` wrote to stdout, if it succeeded.
+fn docker(args: &[&str]) -> Option<String> {
+    let output = Command::new("docker").args(args).output().ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    output.status.success().then_some(text)
 }
