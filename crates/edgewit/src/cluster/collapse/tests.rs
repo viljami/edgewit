@@ -18,12 +18,12 @@ fn a_group_is_the_query_filtered_to_its_value() {
     let body: Value = serde_json::from_slice(&group(
         &options,
         &json!({"match_all": {}}),
-        "tag",
-        &json!("t1"),
+        ("tag", &json!("t1")),
+        &[],
     ))
     .expect("JSON");
     assert_eq!(
         body,
-        json!({"size": 2, "query": {"bool": {"must": [{"match_all": {}}], "filter": [{"term": {"tag": "t1"}}]}}})
+        json!({"size": 2, "query": {"bool": {"must": [{"match_all": {}}], "filter": [{"term": {"tag": {"value": "t1"}}}]}}})
     );
 }

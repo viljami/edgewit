@@ -136,13 +136,6 @@ async fn get_and_mget_show_masked_values() {
 }
 
 #[rstest]
-#[case::significant_terms(json!({"aggs": {"x": {"significant_terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
-#[case::inside_a_matrix(
-    json!({"aggs": {"x": {"adjacency_matrix": {"filters": {"every": {"match_all": {}}}}, "aggs": {"y": {"significant_terms": {"field": "ssn"}}}}}}),
-    "an aggregation on masked field [ssn]"
-)]
-#[case::significant_words(json!({"aggs": {"x": {"significant_text": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
-#[case::hits_of_a_mask(json!({"aggs": {"x": {"terms": {"field": "ssn"}, "aggs": {"y": {"top_hits": {}}}}}}), "[top_hits] in the buckets of masked field [ssn]")]
 #[case::masked_number_sort(json!({"sort": [{"age": "asc"}]}), "a sort on masked field [age]")]
 #[case::masked_number(json!({"aggs": {"x": {"max": {"field": "age"}}}}), "an aggregation on masked field [age]")]
 #[tokio::test]
@@ -172,6 +165,36 @@ async fn reading_indexed_values_of_a_masked_field_is_refused(
 #[case::terms(
     "/patients/_search", json!({"aggs": {"x": {"terms": {"field": "ssn"}}}}),
     "/aggregations/x/buckets", json!([{"key": SSN, "doc_count": 1}])
+)]
+#[case::hits_of_a_mask(
+    "/patients/_search", json!({"aggs": {"x": {"terms": {"field": "ssn"}, "aggs": {"y": {"top_hits": {}}}}}}),
+    "/aggregations/x/buckets/0/y/hits/hits/0/_source", masked()
+)]
+#[case::groups(
+    "/patients/_search", json!({"collapse": {"field": "ssn", "inner_hits": {"name": "y"}}}),
+    "/hits/hits/0/inner_hits/y/hits/hits/0/_source", masked()
+)]
+#[case::script(
+    "/patients/_search", json!({"script_fields": {"x": {"script": "doc['phone'].value + params._source.ssn"}}}),
+    "/hits/hits/0/fields/x/0", json!(format!("555-XXXX{SSN}"))
+)]
+#[case::script_of_a_query(
+    "/patients/_count", json!({"query": {"script": {"script": "doc['ssn'].value == '123-45-6789'"}}}),
+    "/count", json!(0)
+)]
+#[case::no_suggestion(
+    "/patients/_search", json!({"suggest": {"x": {"text": "555-0198", "term": {"field": "phone"}}}}),
+    "/suggest/x/0/options", json!([])
+)]
+#[case::words(
+    "/patients/_termvectors/1?fields=phone,ssn&term_statistics=true", json!({}),
+    "/term_vectors/phone/terms", json!({"555-XXXX": {
+        "doc_freq": 0, "ttf": 0, "term_freq": 1, "tokens": [{"position": 0, "start_offset": 0, "end_offset": 8}]
+    }})
+)]
+#[case::explained(
+    "/patients/_explain/1", json!({"query": {"term": {"phone": "555-0199"}}}),
+    "/matched", json!(false)
 )]
 #[case::replaced(
     "/patients/_search", json!({"aggs": {"x": {"terms": {"field": "phone", "include": "555-X*"}}}}),
@@ -204,12 +227,12 @@ async fn masked_values_are_counted_and_sorted_by(
     assert_eq!(answer.pointer(at), Some(&expected), "{answer}");
 }
 
-/// `explain` would name the word that a query with a guess found.
+/// A query with a guess finds nothing that `explain` could name.
 #[rstest]
 #[case::in_the_body("/patients/_search", json!({"explain": true}))]
 #[case::in_the_url("/patients/_search?explain=true", json!({}))]
 #[tokio::test]
-async fn explain_is_refused(#[case] path: &str, #[case] mut body: Value) {
+async fn explain_names_no_real_value(#[case] path: &str, #[case] mut body: Value) {
     let (fixture, (name, value)) = patients().await;
     body["query"] = json!({"fuzzy": {"ssn": "123-45-6780"}});
 
@@ -220,8 +243,8 @@ async fn explain_is_refused(#[case] path: &str, #[case] mut body: Value) {
         .json(&body)
         .await;
 
-    assert_eq!(response.status_code(), StatusCode::FORBIDDEN);
-    assert!(!response.text().contains("123-45-6789"));
+    let answer: Value = response.json();
+    assert_eq!(answer["hits"]["total"]["value"], 0, "{answer}");
 }
 
 #[tokio::test]
@@ -308,7 +331,7 @@ async fn a_masked_fields_entry_that_cannot_be_read_is_refused() {
     );
 }
 
-/// A completion shows its document as a search does, and one from a masked field is refused.
+/// A completion shows its document as a search does, and a masked field that is none is not one for its user either.
 #[tokio::test]
 async fn a_completion_shows_masked_values() {
     let (fixture, (name, value)) = patients().await;
@@ -337,7 +360,7 @@ async fn a_completion_shows_masked_values() {
         .add_header(name, value)
         .json(&body)
         .await;
-    refused.assert_status(StatusCode::FORBIDDEN);
+    refused.assert_status(StatusCode::BAD_REQUEST);
 }
 
 /// The contexts of a text would show the values of the field that they come from.

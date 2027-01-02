@@ -15,7 +15,7 @@ struct Initials;
 
 impl Mask for Initials {
     fn masks(&self, path: &str) -> bool {
-        ["k", "t", "flat.k", "date", "o.m", "in.k"].contains(&path)
+        ["k", "t", "w", "flat.k", "date", "o.m", "in.k"].contains(&path)
     }
 
     fn masks_in(&self, path: &str) -> bool {
@@ -29,13 +29,13 @@ impl Mask for Initials {
 }
 
 /// Documents "0" to "5" in two segments, "3" with two names of one mask and "4" with none, and the restriction.
-fn named() -> (People, Restriction) {
+pub(super) fn named() -> (People, Restriction) {
     let people = people();
     let mut meta = IndexMeta::new("named").unwrap();
     let text = json!({"type": "text", "fields": {"raw": {"type": "keyword"}}});
     let properties = json!({
         "k": {"type": "keyword"}, "n": {"type": "long"}, "t": text, "flat": {"type": "flat_object"},
-        "date": {"type": "date"}, "o": {"properties": {"m": {"type": "long"}}},
+        "date": {"type": "date"}, "w": {"type": "text", "fielddata": true}, "o": {"properties": {"m": {"type": "long"}}},
         "in": {"type": "nested", "properties": {"k": {"type": "keyword"}, "n": {"type": "long"}}},
     });
     meta.mappings = Mappings::parse(&json!({"properties": properties})).unwrap();
@@ -71,7 +71,7 @@ fn named() -> (People, Restriction) {
 }
 
 /// The buckets as `[key, count]`.
-fn buckets(found: &Value) -> Value {
+pub(super) fn buckets(found: &Value) -> Value {
     let buckets = found["buckets"].as_array().unwrap().iter();
     buckets
         .map(|bucket| json!([bucket["key"], bucket["doc_count"]]))

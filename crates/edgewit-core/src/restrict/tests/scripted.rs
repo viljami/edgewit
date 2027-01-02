@@ -139,22 +139,3 @@ fn a_derived_field_tells_nothing_of_a_hidden_one(people: People) {
     let shown = hidden.fields.unwrap().mappings(&mapped).derived;
     assert_eq!(shown.into_keys().collect::<Vec<_>>(), ["b"]);
 }
-
-#[rstest]
-#[case::derived(json!({"derived": {"a": {"type": "long", "script": "emit(1)"}}, "query": {"term": {"a": 1}}}))]
-#[case::filter(json!({"query": {"script": {"script": "true"}}}))]
-#[case::sort(json!({"sort": {"_script": {"type": "number", "script": "1"}}}))]
-#[case::field(json!({"script_fields": {"a": {"script": "1"}}}))]
-fn nobody_with_masked_fields_runs_a_script(people: People, #[case] body: Value) {
-    let masked = Restriction {
-        masks: Some(Masked(Arc::new(Stars))),
-        ..Restriction::default()
-    };
-
-    let error = people.try_search_in("people", &body, masked).unwrap_err();
-
-    assert_eq!(
-        root(&error),
-        "a script is not supported by Edgewit yet for a user whose roles mask fields (masked_fields) on [people]"
-    );
-}

@@ -97,14 +97,25 @@ fn mappings() -> Mappings {
 #[case::sort(json!({"sort": [{"ssn": "asc"}, "card.number"]}))]
 #[case::top_hits(json!({"aggs": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"top_hits": {"sort": ["ssn"]}}}}}}))]
 #[case::another_index_has_it(json!({"aggs": {"a": {"terms": {"field": "ssn.keyword"}}}, "sort": ["ssn.keyword"]}))]
+#[case::significant(json!({"aggs": {"by": {"significant_terms": {"field": "ssn"}}}}))]
+#[case::significant_words(json!({"aggs": {"by": {"significant_text": {"field": "card.note"}}}}))]
+#[case::hits_of_a_bucket(json!({"aggs": {"a": {"terms": {"field": "ssn"}, "aggs": {"b": {"top_hits": {"explain": true}}}}}}))]
+#[case::groups(json!({"collapse": {"field": "ssn", "inner_hits": {"name": "a", "sort": ["ssn"]}}}))]
+#[case::objects(json!({"query": {"nested": {"path": "card", "inner_hits": {"sort": "card.number"}}}}))]
+#[case::suggestion(json!({"suggest": {"s": {"text": "x", "term": {"field": "ssn"}}}}))]
+#[case::explained(json!({"query": {"term": {"ssn": "1"}}, "explain": true}))]
+#[case::a_script(json!({"sort": {"_script": {"type": "string", "script": "doc['ssn'].value"}}, "script_fields": {"s": {"script": "1"}}}))]
 #[case::a_note(json!({"aggs": {"a": {"terms": {"field": "name"}, "meta": {"field": "ssn"}}}}))]
-fn masked_keywords_are_counted_and_sorted_by(#[case] body: Value) {
+fn masked_keywords_are_read_as_their_masks(#[case] body: Value) {
     assert_eq!(in_use(&Hashes, Some(&mappings()), &body), None);
 }
 
 #[rstest]
 #[case::aggregation(json!({"aggs": {"a": {"terms": {"field": "ssn"}}}}), "an aggregation on masked field [ssn]")]
 #[case::sort(json!({"sort": ["ssn"]}), "a sort on masked field [ssn]")]
+#[case::words(json!({"aggs": {"a": {"significant_text": {"field": "card.note"}}}}), "an aggregation on masked field [card.note]")]
+#[case::groups(json!({"collapse": {"field": "ssn"}}), "collapsing on masked field [ssn]")]
+#[case::suggestion(json!({"suggest": {"s": {"text": "x", "term": {"field": "ssn"}}}}), "a suggestion on masked field [ssn]")]
 fn where_a_node_masks_no_indexed_values_nothing_reads_them(
     #[case] body: Value,
     #[case] found: &str,
@@ -132,10 +143,6 @@ fn a_search_that_reads_only_unmasked_fields_is_allowed() {
 fn what_reads_the_real_values_is_found() {
     let cases = [
         (
-            json!({"aggs": {"by": {"significant_terms": {"field": "ssn"}}}}),
-            "an aggregation on masked field [ssn]",
-        ),
-        (
             json!({"aggregations": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"cardinality": {"field": "card.expiry"}}}}}}),
             "an aggregation on masked field [card.expiry]",
         ),
@@ -148,12 +155,12 @@ fn what_reads_the_real_values_is_found() {
             "an aggregation on masked field [card.more.deep]",
         ),
         (
-            json!({"aggs": {"a": {"terms": {"field": "ssn"}, "aggs": {"b": {"filter": {"match_all": {}}, "aggs": {"c": {"top_hits": {}}}}}}}}),
-            "[top_hits] in the buckets of masked field [ssn]",
+            json!({"collapse": {"field": "card.expiry"}}),
+            "collapsing on masked field [card.expiry]",
         ),
         (
-            json!({"aggs": {"a": {"terms": {"script": {"source": "doc['ssn']"}}}}}),
-            "an aggregation on a script",
+            json!({"collapse": {"field": "name", "inner_hits": [{"name": "a"}, {"name": "b", "sort": ["card.expiry"]}]}}),
+            "a sort of [inner_hits] on masked field [card.expiry]",
         ),
         (
             json!({"sort": [{"card.expiry": "asc"}]}),
@@ -172,40 +179,12 @@ fn what_reads_the_real_values_is_found() {
             "a sort on masked field [card.place]",
         ),
         (
-            json!({"sort": {"_script": {"type": "string"}}}),
-            "a sort on a script",
-        ),
-        (
             json!({"aggs": {"a": {"terms": {"field": "name"}, "aggs": {"b": {"top_hits": {"sort": [{"card.expiry": "asc"}]}}}}}}),
             "a sort of [top_hits] on masked field [card.expiry]",
         ),
         (
-            json!({"query": {"bool": {"must": [{"nested": {"path": "card", "inner_hits": {"sort": "card.number"}}}]}}}),
-            "a sort of [inner_hits] on masked field [card.number]",
-        ),
-        (
-            json!({"query": {"fuzzy": {"ssn": "123-45-6780"}}, "explain": true}),
-            "[explain]",
-        ),
-        (
-            json!({"aggs": {"a": {"top_hits": {"explain": "true"}}}}),
-            "[explain]",
-        ),
-        (
-            json!({"collapse": {"field": "name", "inner_hits": [{"name": "a"}, {"name": "b", "sort": ["ssn"]}]}}),
-            "a sort of [inner_hits] on masked field [ssn]",
-        ),
-        (
-            json!({"collapse": {"field": "name", "inner_hits": [{"name": "a", "explain": true}]}}),
-            "[explain]",
-        ),
-        (
-            json!({"collapse": {"field": "ssn"}}),
-            "collapsing on masked field [ssn]",
-        ),
-        (
-            json!({"suggest": {"s": {"text": "x", "term": {"field": "ssn"}}}}),
-            "a suggestion on masked field [ssn]",
+            json!({"query": {"bool": {"must": [{"nested": {"path": "card", "inner_hits": {"sort": "card.expiry"}}}]}}}),
+            "a sort of [inner_hits] on masked field [card.expiry]",
         ),
         (
             json!({"query": {"bool": {"must": [{"function_score": {"random_score": {"seed": 1, "field": "ssn"}}}]}}}),
@@ -214,10 +193,6 @@ fn what_reads_the_real_values_is_found() {
         (
             json!({"query": {"function_score": {"functions": [{"gauss": {"card.place": {"origin": "1,1"}}}]}}}),
             "a score by masked field [card.place]",
-        ),
-        (
-            json!({"script_fields": {"s": {"script": "1"}}}),
-            "[script_fields]",
         ),
     ];
     for (body, found) in cases {
@@ -255,43 +230,4 @@ fn every_field_of_a_list_is_looked_at() {
     let found = in_use(&Hashes, Some(&mappings()), &body);
     let expected = "an aggregation on masked field [card.expiry]";
     assert_eq!(found.as_deref(), Some(expected));
-}
-
-#[test]
-fn a_script_may_read_anything() {
-    let cases = [
-        (
-            json!({"query": {"bool": {"filter": {"script": {"script": "true"}}}}}),
-            "a script",
-        ),
-        (
-            json!({"query": {"script_score": {"query": {}, "script": {"source": "1"}}}}),
-            "a script",
-        ),
-        (
-            json!({"query": {"function_score": {"script_score": {"script": {"source": "1", "lang": "painless"}}}}}),
-            "a script",
-        ),
-        (
-            json!({"query": {"terms_set": {"name": {"terms": ["a"], "minimum_should_match_script": {"source": "1"}}}}}),
-            "a script",
-        ),
-        (
-            json!({"aggs": {"a": {"filter": {"script": {"script": {"id": "s"}}}}}}),
-            "an aggregation on a script",
-        ),
-    ];
-    for (body, found) in cases {
-        let used = in_use(&Hashes, Some(&mappings()), &body);
-        assert_eq!(used.as_deref(), Some(found), "{body}");
-    }
-}
-
-/// The scripts of k-NN read a vector, which has no mask.
-#[test]
-fn a_score_by_vectors_is_no_script() {
-    let script = json!({"source": "knn_score", "lang": "knn", "params": {"field": "v"}});
-    let body = json!({"query": {"script_score": {"query": {}, "script": script}}});
-
-    assert_eq!(in_use(&Hashes, Some(&mappings()), &body), None);
 }

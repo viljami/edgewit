@@ -305,8 +305,9 @@ async fn searches_that_ended_are_kept_once_somebody_asked() {
     let first = ok("GET", &path, None).await;
     assert!(first["live_queries"].is_array() && first["finished_queries"].is_array());
     let size = json!({"size": 3, "query": {"term": {"ended_and_kept": 1}}});
-    ok("POST", "/_search", Some(&size.to_string())).await;
     for _ in 0..60 {
+        // Only the newest 50 are shown: the searches of other tests soon hide one that is sent once.
+        ok("POST", "/_search", Some(&size.to_string())).await;
         let shown = ok("GET", &path, None).await;
         let ended = shown["finished_queries"].as_array().expect("a list");
         let source = |one: &&Value| one["source"].to_string().contains("ended_and_kept");
