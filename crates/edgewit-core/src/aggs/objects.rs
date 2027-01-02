@@ -34,6 +34,9 @@ use crate::{
 };
 
 pub mod kept;
+pub mod places;
+
+pub use places::Chosen;
 
 /// The shard whose documents hold the objects.
 pub struct Source {
@@ -318,6 +321,10 @@ pub fn prepare(
                 reader.steps.push(step);
                 at = Arc::clone(&inside.outer);
             }
+            if at.inside.is_some() {
+                // What is read from there has the same place among the objects of its document on every way.
+                docs = at.all();
+            }
         }
         if let Some(segment) = &at.segment {
             let lasting = at.inside.is_none();
@@ -383,7 +390,10 @@ pub fn collect(
         return false;
     }
     if let (Some(bucket), Some(_)) = (buckets.first_mut(), &plan.target) {
-        let docs = reader.lead(docs);
+        let docs = match &reader.chosen {
+            Some(chosen) => chosen.of(docs, |doc| reader.lead(&[doc])),
+            None => reader.lead(docs),
+        };
         bucket.count += u64::try_from(docs.len()).unwrap_or(u64::MAX);
         if !docs.is_empty() {
             block::collect(

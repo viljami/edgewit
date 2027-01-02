@@ -9,8 +9,9 @@ use super::{Significant, heuristic::Counts, text};
 use crate::{
     aggs::{
         empty_terms::{matching, rows, values},
+        finish::Shard,
         keyed::Keyed,
-        nested::is_apart,
+        nested::waits,
         plan::Plan,
         request::{Agg, AggKind},
         state::{Bucket, State},
@@ -29,7 +30,9 @@ use crate::{
 /// About what the count of one value takes.
 const COUNT: usize = 96;
 
-/// Finishes the `states` of `aggs`, those of the shard `ctx` is on, where only what `visible` matches may count.
+mod objects;
+
+/// Finishes the `states` of `aggs`, those of `shard`, where only the documents that may show count.
 ///
 /// # Errors
 ///
@@ -38,11 +41,10 @@ pub fn settle(
     aggs: &[Agg],
     plans: &[Plan],
     states: &mut [State],
-    ctx: &Context<'_>,
-    visible: Option<&Query>,
+    shard: &Shard<'_>,
 ) -> Result<(), IndexError> {
     if is_in(aggs) {
-        level(aggs, plans, vec![states], (ctx, visible))?;
+        level(aggs, plans, vec![states], shard)?;
     }
     Ok(())
 }
@@ -52,20 +54,18 @@ fn is_in(aggs: &[Agg]) -> bool {
     aggs.iter().any(is)
 }
 
-type Shard<'a> = (&'a Context<'a>, Option<&'a Query>);
-
 /// Finishes one level of aggregations, `places` being the states each bucket above holds for it.
 fn level(
     aggs: &[Agg],
     plans: &[Plan],
     places: Vec<&mut [State]>,
-    shard: Shard<'_>,
+    shard: &Shard<'_>,
 ) -> Result<(), IndexError> {
     for ((agg, plan), mut row) in aggs.iter().zip(plans).zip(rows(aggs, places)) {
         if let AggKind::Significant(asked) = &agg.kind {
             choose((agg, asked), plan, &mut row, shard)?;
         }
-        if is_in(&agg.subs) && !is_apart(&agg.kind) {
+        if is_in(&agg.subs) && !waits(&agg.kind) {
             for state in &mut row {
                 // Buckets joined later would count the background of each.
                 if let (AggKind::Varied(asked), State::Varied(found)) = (&agg.kind, &mut **state) {
@@ -85,8 +85,9 @@ fn choose(
     (agg, asked): (&Agg, &Significant),
     plan: &Plan,
     states: &mut [&mut State],
-    (ctx, visible): Shard<'_>,
+    shard: &Shard<'_>,
 ) -> Result<(), IndexError> {
+    let ctx = shard.ctx;
     let mut founds: Vec<_> = states
         .iter_mut()
         .filter_map(|state| match &mut **state {
@@ -114,12 +115,19 @@ fn choose(
     }
     if fills {
         // The values that no document of a bucket has are sent on too, so that the background counts of all shards add up.
-        let visible = visible.map(|query| matching(query, ctx)).transpose()?;
+        let visible = shard
+            .visible
+            .map(|query| matching(query, ctx))
+            .transpose()?;
         wanted.extend(values((agg, plan), (ctx, visible.as_deref()))?);
     }
     breaker::grew(wanted.len() * COUNT);
     let by = asked.heuristic.scorer(&plan.scripts)?;
-    let (background, counts) = counted(asked, plan, wanted, ctx, visible)?;
+    let (background, counts) = if ctx.mappings.all_fields().has_nested() {
+        objects::counted(asked, plan, wanted, shard)?
+    } else {
+        counted(asked, plan, wanted, shard)?
+    };
     for found in founds {
         found.background = Some(background);
         if stop::shown() {
@@ -162,8 +170,7 @@ fn counted(
     asked: &Significant,
     plan: &Plan,
     wanted: BTreeSet<Key>,
-    ctx: &Context<'_>,
-    visible: Option<&Query>,
+    &Shard { ctx, visible, .. }: &Shard<'_>,
 ) -> Result<(u64, BTreeMap<Key, u64>), IndexError> {
     let filters: Vec<Query> = [asked.background.as_ref(), visible]
         .into_iter()

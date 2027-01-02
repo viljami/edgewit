@@ -42,7 +42,7 @@ pub fn finish(
     joined::settle(aggs, plans, vec![&mut *states], shard)?;
     leaves::settle(aggs, plans, vec![&mut *states], shard)?;
     empty_terms::fill(aggs, plans, states, shard.ctx, shard.visible)?;
-    background::settle(aggs, plans, states, shard.ctx, shard.visible)?;
+    background::settle(aggs, plans, states, shard)?;
     sample::settle(aggs, plans, states, shard)?;
     scripted::settle(aggs, plans, states)
 }

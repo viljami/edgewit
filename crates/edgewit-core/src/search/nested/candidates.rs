@@ -11,6 +11,7 @@ use crate::{
     fields::{self, ID},
     mapping::{FieldType, Mappings},
     search::{
+        common_terms,
         compile::{self, Context},
         covering::{Needed, TermsSet},
         more_like_this,
@@ -96,6 +97,7 @@ pub fn relaxed(ctx: &Context<'_>, query: &Query) -> Result<Query, IndexError> {
         Query::AllFields(query) => Query::AllFields(Box::new(relaxed(&ctx.all_fields(), query)?)),
         Query::Nested(nested) => relaxed(ctx, &nested.query)?,
         Query::QueryString(query) => relaxed(ctx, &query_string::expand_inside(ctx, query)?)?,
+        Query::CommonTerms(query) => common_terms::relaxed(ctx.mappings, query),
         Query::MoreLikeThis(query) => Query::MoreLikeThis(Box::new(more_like_this::relaxed(query))),
         Query::Percolate(query) => Query::Exists {
             field: query.field.clone(),
@@ -147,7 +149,7 @@ pub(super) fn has_nested(query: &Query) -> bool {
 /// Whether what `query` finds depends on how many objects have its words.
 pub(super) fn counts_words(query: &Query) -> bool {
     has(query, &|query| match query {
-        Query::MoreLikeThis(_) => true,
+        Query::CommonTerms(_) | Query::MoreLikeThis(_) => true,
         Query::Nested(nested) => counts_words(&nested.query),
         _ => false,
     })
@@ -227,6 +229,7 @@ pub fn is_weighed(mappings: &Mappings, query: &Query) -> bool {
         Query::MatchPhrase(_)
         | Query::MultiMatch(_)
         | Query::CombinedFields(_)
+        | Query::CommonTerms(_)
         | Query::MoreLikeThis(_)
         | Query::CombinedWord(_)
         | Query::Blended(_)
@@ -298,6 +301,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
             fields
         }
         Query::Match(query) => vec![&query.field],
+        Query::CommonTerms(query) => vec![&query.field],
         Query::MatchPhrase(query) => vec![&query.field],
         Query::PhrasePrefix(query) => vec![&query.field],
         Query::Places(query) => vec![&query.field],

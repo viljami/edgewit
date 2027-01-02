@@ -12,6 +12,7 @@ use crate::{
     mapping::FieldType,
     search::{
         self, SearchResult, Target,
+        annotate::Explain,
         nested::{inner_hits::InnerHits, is_under},
         query::{Bool, Query},
         request::{Among, HitMeta, SearchRequest, SortSpec, is_default},
@@ -120,6 +121,13 @@ fn shown(base: &SearchRequest, scope: &Scope<Query>, request: &SearchRequest) ->
         from: 0,
         size: request.from.saturating_add(request.size),
         sort: of_objects(&request.sort),
+        // An object shows these of its document.
+        explain: Explain::No,
+        hit_meta: HitMeta {
+            version: false,
+            seq_no_primary_term: false,
+            ..request.hit_meta
+        },
         ..request.clone()
     };
     if let (Some(highlight), Some(level)) = (&mut request.highlight, scope.levels().last()) {

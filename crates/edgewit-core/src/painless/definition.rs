@@ -241,6 +241,12 @@ impl Definition {
         }
     }
 
+    /// The language that the request gives it, which a stored script has of its own.
+    #[must_use]
+    pub fn lang(&self) -> &str {
+        &self.lang
+    }
+
     /// The JSON object of the values of the script.
     #[must_use]
     pub fn params(&self) -> &str {

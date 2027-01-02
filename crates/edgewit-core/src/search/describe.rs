@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::{
     boosting::Boosting,
     by_word::{self, by_word},
-    combined_fields,
+    combined_fields, common_terms,
     compile::Context,
     covering::{Needed, TermsSet},
     fuzzy::Fuzzy,
@@ -116,6 +116,7 @@ pub fn describe(query: &Query, mappings: &Mappings) -> String {
         Query::FunctionScore(query) => boosted(ranked(mappings, query), query.boost),
         Query::CombinedFields(query) => combined_fields::shown(mappings, query),
         Query::CombinedWord(query) => combined_fields::shown_word(query),
+        Query::CommonTerms(query) => common_terms::shown(mappings, query),
         Query::MoreLikeThis(query) => boosted(more_like_this::shown(query), query.boost),
         Query::Blended(query) => multi::blended(query),
         Query::Places(query) => boosted(

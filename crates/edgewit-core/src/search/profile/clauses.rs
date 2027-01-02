@@ -72,7 +72,7 @@ impl Clauses {
     fn open(&self, query: &Query, ctx: &Context<'_>) -> Option<(usize, Spent)> {
         if matches!(
             query,
-            Query::QueryString(_) | Query::AllFields(_) | Query::Outside(_)
+            Query::QueryString(_) | Query::AllFields(_) | Query::Outside(_) | Query::CommonTerms(_)
         ) {
             return None;
         }
@@ -165,6 +165,7 @@ fn kind(query: &Query, description: &str) -> &'static str {
         | Query::Match(_)
         | Query::ParentId(_)
         | Query::CombinedFields(_)
+        | Query::CommonTerms(_)
         | Query::MoreLikeThis(_) => "BooleanQuery",
         Query::MatchPhrase(_) => "PhraseQuery",
         Query::PhrasePrefix(_) => "MultiPhrasePrefixQuery",
