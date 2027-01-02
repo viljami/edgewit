@@ -145,6 +145,7 @@ fn check_field(meta: &IndexMeta, field: &str) -> Result<(), IndexError> {
             | FieldType::Hll(_)
             | FieldType::RankFeature
             | FieldType::RankFeatures
+            | FieldType::SparseVector
             | FieldType::Percolator
             | FieldType::Knn(_)
             | FieldType::DateNanos(_)

@@ -245,6 +245,7 @@ fn given(
         | FieldType::Hll(_)
         | FieldType::Knn(_)
         | FieldType::RankFeatures
+        | FieldType::SparseVector
         | FieldType::Percolator
             if !docvalues =>
         {

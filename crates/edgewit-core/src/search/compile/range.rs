@@ -105,6 +105,7 @@ pub(super) fn range(ctx: &Context<'_>, range: &Range) -> Result<Compiled, IndexE
         | FieldType::Hll(_)
         | FieldType::RankFeature
         | FieldType::RankFeatures
+        | FieldType::SparseVector
         | FieldType::Percolator
         | FieldType::Knn(_) => {
             let kind = field.name();

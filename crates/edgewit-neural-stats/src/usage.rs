@@ -26,11 +26,15 @@ const fn query(event: &'static str) -> Usage {
 pub const NEURAL: Usage = query("query.neural.neural_query_requests");
 pub const NEURAL_VECTOR: Usage = query("query.neural.neural_query_against_knn_requests");
 pub const NEURAL_SPARSE: Usage = query("query.neural_sparse.neural_sparse_query_requests");
+/// A `neural_sparse` query on a `sparse_vector` field.
+pub const SEISMIC: Usage = query("query.neural_sparse.seismic_query_requests");
 pub const HYBRID: Usage = query("query.hybrid.hybrid_query_requests");
 pub const SEMANTIC_DENSE: Usage =
     query("query.neural.neural_query_against_semantic_dense_requests");
 pub const SEMANTIC_SPARSE: Usage =
     query("query.neural.neural_query_against_semantic_sparse_requests");
+/// Documents whose `sparse_encoding` fills a `sparse_vector` field.
+pub const SEISMIC_ENCODING: Usage = query("processors.ingest.sparse_encoding_seismic_executions");
 /// Documents with `semantic` fields, and those of them whose texts were cut. No pipeline names what embeds them.
 pub const SEMANTIC: Usage = query("processors.ingest.semantic_field_executions");
 pub const SEMANTIC_CHUNKS: Usage = query("processors.ingest.semantic_field_chunking_executions");

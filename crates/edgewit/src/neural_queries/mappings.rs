@@ -28,8 +28,8 @@ use crate::{error::OpenSearchError, ml::asked, security::Caller};
 /// What a body has that this module changes.
 const KEY: &[u8] = b"\"semantic\"";
 
-/// The first version whose nodes know these fields, or the one before it.
-const SINCE: (u64, u64) = (37, 6);
+/// The first version whose nodes know these fields.
+const SINCE: (u64, u64) = (37, 7);
 
 /// `router` behind this module. Users and roles, who say which models may be read, go outside it.
 pub fn layer(router: Router, context: Arc<Context>) -> Router {

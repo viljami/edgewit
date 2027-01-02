@@ -368,6 +368,7 @@ pub fn field_cell(kind: &FieldType, value: &Value) -> Value {
         | FieldType::FlatObject
         | FieldType::RankFeature
         | FieldType::RankFeatures
+        | FieldType::SparseVector
         | FieldType::Percolator
         | FieldType::GeoShape(_)
         | FieldType::XyPoint

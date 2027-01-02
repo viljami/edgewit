@@ -250,6 +250,8 @@ pub enum FieldType {
     RankFeature,
     /// Such numbers by name.
     RankFeatures,
+    /// Such numbers by the numbers of tokens ([`sparse`]).
+    SparseVector,
     /// A saved query, that a `percolate` query matches a document against ([`crate::search::percolate`]).
     Percolator,
     /// One of the others but `text` and objects, with multi-fields ([`multi`]).
@@ -411,6 +413,7 @@ mod scaled;
 pub mod semantic;
 mod shape;
 pub mod source;
+mod sparse;
 mod templates;
 #[cfg(test)]
 mod tests;

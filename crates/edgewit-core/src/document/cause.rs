@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::preview;
+use super::{Walk, preview};
 use crate::{
     aggs::render::java_double,
     date_format,
@@ -11,6 +11,27 @@ use crate::{
     fields, geo, java_number,
     mapping::FieldType,
 };
+
+impl Walk<'_> {
+    /// The error for a `value` that the field at `full`, of the type `kind`, refuses.
+    pub(super) fn refusal(&self, full: &str, kind: &str, value: &Value) -> IndexError {
+        let shown = match value.as_f64() {
+            // Java has made it a `float` by then.
+            Some(number)
+                if ["float", "half_float", "rank_feature", "sparse_vector"].contains(&kind)
+                    && number.abs() > f64::from(f32::MAX) =>
+            {
+                let sign = if number < 0.0 { "-" } else { "" };
+                format!("{sign}Infinity")
+            }
+            _ => preview(value),
+        };
+        IndexError::mapper_parsing(format!(
+            "failed to parse field [{full}] of type [{kind}] in document with id '{}'. Preview of field's value: '{shown}'",
+            self.id,
+        ))
+    }
+}
 
 /// The error for a `value`, one item of a list, that `field` does not take; `None` where Edgewit has no words for it.
 pub(super) fn of(field: &FieldType, value: &Value) -> Option<IndexError> {

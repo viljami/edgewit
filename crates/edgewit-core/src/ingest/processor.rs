@@ -33,6 +33,7 @@ mod split_document;
 pub(crate) mod text;
 mod text_chunking;
 pub(super) mod text_embedding;
+mod text_image_embedding;
 mod texts;
 mod user_agent;
 
@@ -154,6 +155,9 @@ pub struct Env<'a> {
 pub trait Target {
     /// The source of the document `id` of `index`, as it is now.
     fn stored(&self, index: &str, id: &str, routing: Option<&str>) -> Option<Map<String, Value>>;
+
+    /// The fields of `index` that take numbers of tokens, not words: the `sparse_vector` ones.
+    fn by_number(&self, index: &str) -> Vec<String>;
 
     /// The most words that `index` lets a text be cut into.
     fn max_tokens(&self, index: &str) -> usize;

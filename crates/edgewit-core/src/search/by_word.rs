@@ -133,7 +133,8 @@ fn refuses_starts(field: &FieldType, text: &str) -> bool {
         FieldType::Binary(_)
         | FieldType::Hll(_)
         | FieldType::RankFeature
-        | FieldType::RankFeatures => Analyzer::standard().ends_with_word(text),
+        | FieldType::RankFeatures
+        | FieldType::SparseVector => Analyzer::standard().ends_with_word(text),
         _ => false,
     }
 }
@@ -365,6 +366,7 @@ fn holds_values(field: &FieldType) -> bool {
             | FieldType::Hll(_)
             | FieldType::RankFeature
             | FieldType::RankFeatures
+            | FieldType::SparseVector
             | FieldType::Percolator
             | FieldType::GeoPoint
             | FieldType::GeoShape(_)

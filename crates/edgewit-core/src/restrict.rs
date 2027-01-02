@@ -310,9 +310,10 @@ impl FieldRule {
                     let kept = self.properties(inner, &path);
                     (!kept.is_empty()).then_some(FieldType::Object(kept))
                 }
-                FieldType::FlatObject | FieldType::RankFeatures | FieldType::Percolator => {
-                    self.shows_all_of(&path).then(|| field.clone())
-                }
+                FieldType::FlatObject
+                | FieldType::RankFeatures
+                | FieldType::SparseVector
+                | FieldType::Percolator => self.shows_all_of(&path).then(|| field.clone()),
                 field => self.shows(&path).then(|| {
                     let fields = self.properties(field.fields(), &path);
                     field.clone().with_fields(fields)

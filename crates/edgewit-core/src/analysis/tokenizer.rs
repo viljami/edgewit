@@ -12,7 +12,7 @@ use super::{
 use crate::error::IndexError;
 pub use boundaries::{HANGUL, HIRAGANA, IDEOGRAPHIC, KATAKANA};
 use classes::CharGroup;
-use edgewit_wordpiece::bert;
+use edgewit_wordpiece::bert::Vocabulary;
 use grams::{Grams, Paths};
 use pattern::{Pattern, Simple};
 use tables::UAX_URL_EMAIL;
@@ -36,6 +36,8 @@ const SPACES: &str = "   ";
 
 /// The name of the tokenizer and of the analyzer that cut texts as BERT does.
 pub const BERT: &str = "bert-uncased";
+/// That for texts in many languages (ADR 0512).
+pub const MULTILINGUAL: &str = "mbert-uncased";
 
 const WORD: &str = "word";
 const ALPHANUM: &str = "<ALPHANUM>";
@@ -67,8 +69,8 @@ pub enum Tokenizer {
     Classic(usize),
     /// `standard` with whole URLs and mail addresses.
     UrlEmail(usize),
-    /// The pieces that BERT knows, each with its weight (ADR 0344).
-    Bert,
+    /// The pieces that a model knows, each with its weight (ADR 0344).
+    Bert(Vocabulary),
 }
 
 impl Tokenizer {
@@ -111,7 +113,8 @@ impl Tokenizer {
             "thai" => Self::Thai,
             "classic" => Self::Classic(classic::length(params)?),
             "uax_url_email" => Self::UrlEmail(standard_length(params)?),
-            BERT => Self::Bert,
+            BERT => Self::Bert(Vocabulary::English),
+            MULTILINGUAL => Self::Bert(Vocabulary::Multilingual),
             "nGram" => return Err(renamed(kind, "ngram")),
             "edgeNGram" => return Err(renamed(kind, "edge_ngram")),
             _ => return Ok(None),
@@ -122,7 +125,7 @@ impl Tokenizer {
     #[must_use]
     pub fn reads(&self) -> Reads {
         match self {
-            Self::Keyword | Self::Pattern(_) | Self::Grams(_) | Self::Thai | Self::Bert => {
+            Self::Keyword | Self::Pattern(_) | Self::Grams(_) | Self::Thai | Self::Bert(_) => {
                 Reads::All
             }
             Self::Paths(paths) if paths.reverse() => Reads::All,
@@ -148,7 +151,7 @@ impl Tokenizer {
             | Self::SimplePattern(_)
             | Self::Paths(_)
             | Self::Thai
-            | Self::Bert => bytes,
+            | Self::Bert(_) => bytes,
         };
         units.saturating_mul(4).min(bytes)
     }
@@ -191,7 +194,16 @@ impl Tokenizer {
     /// Whether it sets payloads, which `_analyze` then shows.
     #[must_use]
     pub fn has_payloads(&self) -> bool {
-        matches!(self, Self::Bert)
+        self.vocabulary().is_some()
+    }
+
+    /// The model whose pieces the tokens are.
+    #[must_use]
+    pub const fn vocabulary(&self) -> Option<Vocabulary> {
+        match self {
+            Self::Bert(vocabulary) => Some(*vocabulary),
+            _ => None,
+        }
     }
 
     /// The tokens of `text`, at positions 0, 1, 2, ..., until `budget` is spent.
@@ -213,7 +225,7 @@ impl Tokenizer {
             Self::UrlEmail(max) => boundaries::spans(&UAX_URL_EMAIL, text, *max),
             Self::Classic(max) => return classic::tokens(text, *max),
             Self::Paths(paths) => return paths.tokens(text, budget),
-            Self::Bert => return pieces(text),
+            Self::Bert(vocabulary) => return pieces(*vocabulary, text),
         };
         (0_u32..)
             .zip(spans)
@@ -236,9 +248,9 @@ impl Tokenizer {
     }
 }
 
-/// The pieces of `text` that BERT knows. The payload of each is its weight.
-fn pieces(text: &str) -> Vec<Token> {
-    let pieces = (0_u32..).zip(bert::pieces(text));
+/// The pieces of `text` in `vocabulary`. The payload of each is its weight.
+fn pieces(vocabulary: Vocabulary, text: &str) -> Vec<Token> {
+    let pieces = (0_u32..).zip(vocabulary.pieces(text));
     pieces
         .map(|(position, piece)| Token {
             text: piece.text.to_owned(),

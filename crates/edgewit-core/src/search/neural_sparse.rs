@@ -1,4 +1,4 @@
-//! `neural_sparse` (ADR 0344): the documents whose `rank_features` field has some of the query's words, scored by the sum
+//! `neural_sparse` (ADR 0344): the documents whose `rank_features` or `sparse_vector` field has some of the query's words, scored by the sum
 //! of what each word weighs in the query times what it weighs in the document. The words come with the query, from an
 //! analyzer, or from a model, which the server asks before it parses the search.
 //! <https://docs.opensearch.org/3.10/query-dsl/specialized/neural-sparse/>
@@ -8,7 +8,9 @@ use serde_json::{Map, Value};
 use super::{
     compile::{Compiled, Context},
     describe::{boosted, java_float},
-    limits, uncreated,
+    limits,
+    query::Query,
+    uncreated,
 };
 use crate::{
     analysis::{registry::Analyzers, tokenizer::BERT},
@@ -41,7 +43,11 @@ pub struct NeuralSparse {
     pub text: Option<String>,
     pub model: Option<String>,
     pub analyzer: Option<String>,
+    /// Whether its model is asked for the numbers of tokens instead of words, as its field is a `sparse_vector`.
+    pub is_by_number: bool,
     has_filter: bool,
+    /// The query of the filter, until [`parse`] puts it beside this one.
+    filter: Option<Box<Query>>,
     /// Which of the words count, when not all do.
     part: Option<(Part, Prune)>,
     pub boost: f32,
@@ -64,12 +70,12 @@ impl NeuralSparse {
         }
     }
 
-    /// The words and their weights.
+    /// The words and their weights; `by_number` as the numbers of their tokens.
     ///
     /// # Errors
     ///
     /// The analyzer is not there, or gives words something else than a weight.
-    fn words(&self, analyzers: &Analyzers) -> Result<Words, IndexError> {
+    fn words(&self, analyzers: &Analyzers, by_number: bool) -> Result<Words, IndexError> {
         if let Some(words) = &self.words {
             return Ok(words.clone());
         }
@@ -78,6 +84,7 @@ impl NeuralSparse {
             let why = format!("Analyzer [{name}] not found in shard context. ");
             IndexError::illegal_argument(why)
         })?;
+        let vocabulary = analyzer.vocabulary().filter(|_| by_number);
         let mut words = Words::new();
         for token in analyzer.analyze(self.text.as_deref().unwrap_or_default()) {
             let weight = match token.payload.as_deref() {
@@ -93,9 +100,11 @@ impl NeuralSparse {
             if weight <= 0.0 {
                 continue;
             }
-            match words.iter_mut().find(|(word, _)| *word == token.text) {
+            let number = vocabulary.and_then(|vocabulary| vocabulary.number(&token.text));
+            let text = number.map_or(token.text, |number| number.to_string());
+            match words.iter_mut().find(|(word, _)| *word == text) {
                 Some((_, before)) => *before = weight,
-                None => words.push((token.text, weight)),
+                None => words.push((text, weight)),
             }
         }
         java_hash::in_map_order(&mut words, |(word, _)| word);
@@ -106,17 +115,21 @@ impl NeuralSparse {
     fn read(&self, mappings: &Mappings) -> Result<Words, IndexError> {
         let refused = |why: String| Err(IndexError::illegal_argument(why));
         let mapped = fields::lookup(mappings, &self.field);
-        if !matches!(mapped, Some(FieldType::RankFeatures)) {
+        if !matches!(
+            mapped,
+            Some(FieldType::RankFeatures | FieldType::SparseVector)
+        ) {
             return refused(format!(
                 "[{NAME}] query only works on [rank_features] fields"
             ));
         }
-        if self.has_filter {
+        let is_sparse = matches!(mapped, Some(FieldType::SparseVector));
+        if self.has_filter && !is_sparse {
             return refused(format!(
                 "[{NAME}] [method_parameters.filter] only works on [sparse_vector] fields"
             ));
         }
-        let mut words = self.words(&mappings.analyzers)?;
+        let mut words = self.words(&mappings.analyzers, is_sparse)?;
         if let Some((part, prune)) = self.part {
             words = part.of(prune, words)?;
         }
@@ -132,8 +145,21 @@ impl NeuralSparse {
                 ));
             }
         }
+        if is_sparse {
+            words.iter().try_for_each(|(word, _)| is_token(word))?;
+        }
         Ok(words)
     }
+}
+
+/// Checks that `word` is the number of a token.
+fn is_token(word: &str) -> Result<(), IndexError> {
+    let why = match word.parse::<i32>() {
+        Ok(0..) => return Ok(()),
+        Ok(_) => "Query tokens should be non-negative integer!",
+        Err(_) => "Query tokens should be valid integer",
+    };
+    Err(IndexError::illegal_argument(why))
 }
 
 /// `query` on this shard.

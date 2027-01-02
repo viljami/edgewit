@@ -329,6 +329,9 @@ impl Context {
         // What the queries are is known only when that has run: see [`resolved`].
         let is_later = matches!(pipeline, Ok(Some(pipeline)) if pipeline.asks_first());
         search.place(&metas(&self.engine, &index), None);
+        let numbered = search.askings().filter(|asking| asking.is_by_number());
+        self.counter
+            .add(&numbered.map(|_| usage::SEISMIC).collect::<Vec<_>>());
         if is_later || !search.complete(&pipeline) || search.stays() {
             return Ok(None);
         }

@@ -140,6 +140,7 @@ fn check_format(
         FieldType::Binary(_)
         | FieldType::Hll(_)
         | FieldType::RankFeatures
+        | FieldType::SparseVector
         | FieldType::Percolator
             if !docvalues =>
         {

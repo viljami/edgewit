@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{
     FieldType, MappingUpdate, Mappings, constant, feature, given as shared, malformed, normalizer,
-    plane, shape, token_count, wildcard, words,
+    plane, shape, sparse, token_count, wildcard, words,
 };
 use crate::{error::IndexError, fields};
 
@@ -139,13 +139,14 @@ impl Mappings {
                 let name = |options| normalizer::name_of(options, &path).to_owned();
                 fixed.push(("normalizer", name(&self.options), name(&update.options)));
             }
-            let changed: Vec<String> = fixed
+            let mut changed: Vec<String> = fixed
                 .into_iter()
                 .filter(|(_, from, to)| from != to)
                 .map(|(param, from, to)| {
                     format!("\n\tCannot update parameter [{param}] from [{from}] to [{to}]")
                 })
                 .collect();
+            changed.extend(sparse::changed(&self.options, &update.options, &path));
             if !changed.is_empty() {
                 return Err(IndexError::illegal_argument(format!(
                     "Mapper for [{path}] conflicts with existing mapper:{}",

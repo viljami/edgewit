@@ -60,6 +60,7 @@ fn has(field: &FieldType) -> bool {
             | FieldType::FlatObject
             | FieldType::RankFeature
             | FieldType::RankFeatures
+            | FieldType::SparseVector
             | FieldType::Percolator
     )
 }

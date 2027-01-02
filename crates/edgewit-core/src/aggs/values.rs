@@ -84,6 +84,7 @@ impl Typed {
                 | FieldType::FlatObject
                 | FieldType::RankFeature
                 | FieldType::RankFeatures
+                | FieldType::SparseVector
                 | FieldType::Percolator
                 | FieldType::XyPoint
                 | FieldType::XyShape(_)

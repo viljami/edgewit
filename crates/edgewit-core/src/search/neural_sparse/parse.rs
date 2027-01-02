@@ -11,7 +11,7 @@ use crate::{
     prune::Words,
     search::{
         neural, params,
-        query::{self, Query, not_negative, object},
+        query::{self, Bool, Query, not_negative, object},
         shape_query::indexed,
     },
 };
@@ -27,11 +27,20 @@ pub fn parse(body: &Node) -> Result<Query, IndexError> {
     if let Some(refused) = neural::refused(body) {
         return Err(refused);
     }
-    let query = given(body)?;
+    let mut query = given(body)?;
     if query.asks().is_some() {
         return Err(indexed::unread(NAME));
     }
-    Ok(Query::NeuralSparse(query))
+    let Some(filter) = query.filter.take() else {
+        return Ok(Query::NeuralSparse(query));
+    };
+    let boost = std::mem::replace(&mut query.boost, 1.0);
+    Ok(Query::Bool(Bool {
+        should: vec![Query::NeuralSparse(query)],
+        filter: vec![*filter],
+        boost,
+        ..Bool::default()
+    }))
 }
 
 /// The query `body` as it is given, which may need a model.
@@ -133,7 +142,10 @@ impl NeuralSparse {
             ("method_parameters", Kind::Object(params)) => {
                 for (at, param) in params.iter().enumerate() {
                     let after = params.get(at + 1).map_or(value.end, |next| next.pos);
-                    self.has_filter |= method(param, after)?;
+                    if let Some(filter) = method(param, after)? {
+                        self.has_filter = true;
+                        self.filter = Some(Box::new(filter));
+                    }
                 }
             }
             ("method_parameters", Kind::Null | Kind::Array(_)) => {
@@ -179,20 +191,20 @@ fn without_words(items: &[Node]) -> Result<(), IndexError> {
     })
 }
 
-/// Checks a setting of a search in a `sparse_vector` field, which does nothing in others; whether it is a filter. OpenSearch
-/// looks for the query of a filter that is `null` in the token `after` it.
-fn method(param: &Field, after: Pos) -> Result<bool, IndexError> {
+/// Checks a setting of a search in a `sparse_vector` field, and gives the query of a filter. The others say how much of an
+/// index is looked at, and Edgewit looks at all of it. OpenSearch looks for the query of a filter that is `null` in the token `after` it.
+fn method(param: &Field, after: Pos) -> Result<Option<Query>, IndexError> {
     let Field { name, value, .. } = param;
     let positive = |is_positive: bool, kind: &str| {
         if is_positive {
-            return Ok(false);
+            return Ok(None);
         }
         let why = format!("[{NAME}] {name} must be a positive {kind}");
         Err(IndexError::parsing(why, value.pos))
     };
     match (name.as_str(), &value.kind) {
         ("filter", Kind::Null) => Err(query::malformed(after)),
-        ("filter", Kind::Array(_) | Kind::Object(_)) => query::parse(value).map(|_| true),
+        ("filter", Kind::Array(_) | Kind::Object(_)) => query::parse(value).map(Some),
         (_, Kind::Null | Kind::Array(_) | Kind::Object(_)) => {
             Err(unknown_token(value.token(), name, value.pos))
         }

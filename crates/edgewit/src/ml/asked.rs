@@ -147,10 +147,10 @@ async fn answer(
     let texts = request.texts.clone();
     let (question, read): (_, fn(&[Output]) -> _) = match &request.wish {
         Wish::Vector => (Question::Vectors(Call::new(texts, Kind::Passage)), vectors),
-        Wish::Words => (
+        Wish::Words | Wish::Tokens => (
             Question::Words(words::Call {
                 texts,
-                is_by_id: false,
+                is_by_id: request.wish == Wish::Tokens,
             }),
             found,
         ),
