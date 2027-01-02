@@ -1,6 +1,6 @@
 # 0346. Anomaly detection: OpenSearch's `_plugins/_anomaly_detection`
 
-Status: accepted. Spec §4.
+Status: accepted, extended by [ADR 0511](0511-forecasting.md): `_suggest` and a better interval in `_validate/model` are there, and an interval without documents has a sum of 0. Spec §4.
 
 ## Context
 
