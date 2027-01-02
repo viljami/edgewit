@@ -1,0 +1,81 @@
+---
+source: crates/edgewit-e2e/tests/compat/explained_clauses.rs
+expression: "explained(&index, &queries, &[\"0\"]).await"
+---
+{
+  "also scored, 0": [
+    "0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "  0.29767057 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "boosted inside, 0": [
+    "0.8930117 sum of:",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.59534115 sum of:",
+    "    0.59534115 weight(t:b) [PerFieldSimilarity], result of:",
+    "      0.59534115 score(freq=1.0), computed as boost * idf * tf from:",
+    "    0.0 match on required clause, product of:",
+    "      0.0 # clause",
+    "      1.0 k:x"
+  ],
+  "boosted, 0": [
+    "0.59534115 sum of:",
+    "  0.59534115 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.59534115 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "no condition, 0": [
+    "0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "  0.29767057 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "nothing else, 0": [
+    "3.0 ConstantScore(k:x)^3.0"
+  ],
+  "one filter, 0": [
+    "0.0 ConstantScore(k:x)^0.0"
+  ],
+  "only refused, 0": [
+    "0.0 sum of:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 *:*"
+  ],
+  "optional, 0": [
+    "0.0 sum of:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "refused inside, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "twice, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "two filters, 0": [
+    "0.0 sum of:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 IndexOrDocValuesQuery(indexQuery=n:[0 TO 0], dvQuery=n:[0 TO 0])"
+  ],
+  "two of three, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 (k:x IndexOrDocValuesQuery(indexQuery=n:[0 TO 0], dvQuery=n:[0 TO 0]) t:b)~2"
+  ]
+}

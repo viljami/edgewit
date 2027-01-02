@@ -1,0 +1,142 @@
+---
+source: crates/edgewit-e2e/tests/compat/explained_clauses.rs
+expression: "explained(&index, &queries, &[\"0\", \"1\"]).await"
+---
+{
+  "a bool, 0": [
+    "0.1393184 Score based on 2 child docs, using score mode Avg",
+    "  0.15317328 sum of:",
+    "    0.15317328 weight(o.t:a) [PerFieldSimilarity], result of:",
+    "      0.15317328 score(freq=1.0), computed as boost * idf * tf from:",
+    "    0.0 match on required clause, product of:",
+    "      0.0 # clause",
+    "      1.0 o.k:x"
+  ],
+  "a bool, 1": [
+    "0.0 Not a match"
+  ],
+  "a clause, 0": [
+    "0.45608035 sum of:",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.15840977 Score based on 3 child docs, using score mode Avg",
+    "    0.19659248 weight(o.t:a) [PerFieldSimilarity], result of:",
+    "      0.19659248 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "a clause, 1": [
+    "0.0 Failure to meet condition(s) of required/prohibited clause(s)",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 no match on required clause (ToParentBlockJoinQuery (o.t:a))",
+    "    0.0 Not a match"
+  ],
+  "a filter, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 ToParentBlockJoinQuery (o.t:a)"
+  ],
+  "a filter, 1": [
+    "0.0 Failure to meet condition(s) of required/prohibited clause(s)",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 no match on required clause (ToParentBlockJoinQuery (o.t:a))",
+    "    0.0 ToParentBlockJoinQuery (o.t:a) doesn't match id"
+  ],
+  "avg, 0": [
+    "0.27865836 Score based on 3 child docs, using score mode Avg",
+    "  0.4862093 sum of:",
+    "    0.12546355 weight(o.t:a) [PerFieldSimilarity], result of:",
+    "      0.12546355 score(freq=1.0), computed as boost * idf * tf from:",
+    "    0.36074576 weight(o.t:c) [PerFieldSimilarity], result of:",
+    "      0.36074576 score(freq=2.0), computed as boost * idf * tf from:"
+  ],
+  "avg, 1": [
+    "0.38204962 Score based on 1 child docs, using score mode Avg",
+    "  0.38204962 sum of:",
+    "    0.38204962 weight(o.t:c) [PerFieldSimilarity], result of:",
+    "      0.38204962 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "boosted, 0": [
+    "0.31681955 Score based on 3 child docs, using score mode Avg",
+    "  0.39318496 weight(o.t:a) [PerFieldSimilarity], result of:",
+    "    0.39318496 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "boosted, 1": [
+    "0.0 Not a match"
+  ],
+  "constant, 0": [
+    "3.0 Score based on 2 child docs, using score mode Avg",
+    "  3.0 ConstantScore(o.k:x)^3.0"
+  ],
+  "constant, 1": [
+    "3.0 Score based on 1 child docs, using score mode Avg",
+    "  3.0 ConstantScore(o.k:x)^3.0"
+  ],
+  "deep, 0": [
+    "0.0984122 Score based on 2 child docs, using score mode Avg",
+    "  0.113950975 weight(o.p.t:z) [PerFieldSimilarity], result of:",
+    "    0.113950975 score(freq=2.0), computed as boost * idf * tf from:"
+  ],
+  "deep, 1": [
+    "0.0 Not a match"
+  ],
+  "every object, 0": [
+    "1.0 Score based on 3 child docs, using score mode Avg",
+    "  1.0 ConstantScore(_nested_path:o)"
+  ],
+  "every object, 1": [
+    "1.0 Score based on 1 child docs, using score mode Avg",
+    "  1.0 ConstantScore(_nested_path:o)"
+  ],
+  "max, 0": [
+    "0.4862093 Score based on 3 child docs, using score mode Max",
+    "  0.4862093 sum of:",
+    "    0.12546355 weight(o.t:a) [PerFieldSimilarity], result of:",
+    "      0.12546355 score(freq=1.0), computed as boost * idf * tf from:",
+    "    0.36074576 weight(o.t:c) [PerFieldSimilarity], result of:",
+    "      0.36074576 score(freq=2.0), computed as boost * idf * tf from:"
+  ],
+  "max, 1": [
+    "0.38204962 Score based on 1 child docs, using score mode Max",
+    "  0.38204962 sum of:",
+    "    0.38204962 weight(o.t:c) [PerFieldSimilarity], result of:",
+    "      0.38204962 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "min, 0": [
+    "0.15317328 Score based on 3 child docs, using score mode Min",
+    "  0.15317328 sum of:",
+    "    0.15317328 weight(o.t:a) [PerFieldSimilarity], result of:",
+    "      0.15317328 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "min, 1": [
+    "0.38204962 Score based on 1 child docs, using score mode Min",
+    "  0.38204962 sum of:",
+    "    0.38204962 weight(o.t:c) [PerFieldSimilarity], result of:",
+    "      0.38204962 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "none, 0": [
+    "0.0 Score based on 3 child docs, using score mode None",
+    "  0.0 ConstantScore(o.t:a o.t:c)^0.0"
+  ],
+  "none, 1": [
+    "0.0 Score based on 1 child docs, using score mode None",
+    "  0.0 ConstantScore(o.t:a o.t:c)^0.0"
+  ],
+  "sum, 0": [
+    "0.83597505 Score based on 3 child docs, using score mode Total",
+    "  0.4862093 sum of:",
+    "    0.12546355 weight(o.t:a) [PerFieldSimilarity], result of:",
+    "      0.12546355 score(freq=1.0), computed as boost * idf * tf from:",
+    "    0.36074576 weight(o.t:c) [PerFieldSimilarity], result of:",
+    "      0.36074576 score(freq=2.0), computed as boost * idf * tf from:"
+  ],
+  "sum, 1": [
+    "0.38204962 Score based on 1 child docs, using score mode Total",
+    "  0.38204962 sum of:",
+    "    0.38204962 weight(o.t:c) [PerFieldSimilarity], result of:",
+    "      0.38204962 score(freq=1.0), computed as boost * idf * tf from:"
+  ]
+}

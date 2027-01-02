@@ -1,0 +1,312 @@
+---
+source: crates/edgewit-e2e/tests/compat/explained_clauses.rs
+expression: "explained(&index, &queries, &[\"0\"]).await"
+---
+{
+  "boosted filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "boosted is constant, 0": [
+    "1.0 ConstantScore(k:x)"
+  ],
+  "boosted scores, 0": [
+    "2.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  2.0 ConstantScore(k:x)^2.0"
+  ],
+  "constant filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 t:a"
+  ],
+  "constant is constant, 0": [
+    "1.0 ConstantScore(t:a)"
+  ],
+  "constant scores, 0": [
+    "2.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  2.0 ConstantScore(t:a)^2.0"
+  ],
+  "exists filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 FieldExistsQuery [field=n]"
+  ],
+  "exists is constant, 0": [
+    "1.0 ConstantScore(FieldExistsQuery [field=n])"
+  ],
+  "exists scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 ConstantScore(FieldExistsQuery [field=n])"
+  ],
+  "feature filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 _feature:f"
+  ],
+  "feature scores, 0": [
+    "0.7976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.5 Saturation function on the _feature field for the f feature, computed as w * S / (S + k) from:",
+    "    1.0 w, weight of this function",
+    "    2.0 k, pivot feature value that would give a score contribution equal to w/2",
+    "    2.0 S, feature value"
+  ],
+  "filter filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "filter is constant, 0": [
+    "1.0 ConstantScore(k:x)"
+  ],
+  "filter scores, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 ConstantScore(k:x)^0.0"
+  ],
+  "function filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "function scores, 0": [
+    "2.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  2.0 function score, product of:",
+    "    1.0 ConstantScore(k:x)",
+    "    2.0 min of:",
+    "      2.0 product of:",
+    "        1.0 constant score 1.0 - no function provided",
+    "        2.0 weight",
+    "      3.4028235e+38 maxBoost"
+  ],
+  "keyword filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "keyword is constant, 0": [
+    "1.0 ConstantScore(k:x)"
+  ],
+  "keyword range filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 IndexOrDocValuesQuery(indexQuery=k:[x TO *], dvQuery=ConstantScore(k:[x TO *]))"
+  ],
+  "keyword range is constant, 0": [
+    "1.0 ConstantScore(IndexOrDocValuesQuery(indexQuery=k:[x TO *], dvQuery=ConstantScore(k:[x TO *])))"
+  ],
+  "keyword range scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 ConstantScore(k:[x TO *])"
+  ],
+  "keyword scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 ConstantScore(k:x)"
+  ],
+  "keywords filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:(x y)"
+  ],
+  "keywords is constant, 0": [
+    "1.0 ConstantScore(k:(x y))"
+  ],
+  "keywords scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 k:(x y)"
+  ],
+  "number filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 IndexOrDocValuesQuery(indexQuery=n:[0 TO 0], dvQuery=n:[0 TO 0])"
+  ],
+  "number is constant, 0": [
+    "1.0 ConstantScore(IndexOrDocValuesQuery(indexQuery=n:[0 TO 0], dvQuery=n:[0 TO 0]))"
+  ],
+  "number scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 n:[0 TO 0]"
+  ],
+  "numbers filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 IndexOrDocValuesQuery(indexQuery=n:{0 1}, dvQuery=n: [0, 1])"
+  ],
+  "numbers is constant, 0": [
+    "1.0 ConstantScore(IndexOrDocValuesQuery(indexQuery=n:{0 1}, dvQuery=n: [0, 1]))"
+  ],
+  "numbers scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 n: [0, 1]"
+  ],
+  "phrase filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 t:\"a b\""
+  ],
+  "phrase is constant, 0": [
+    "1.0 ConstantScore(t:\"a b\")"
+  ],
+  "phrase scores, 0": [
+    "0.8930117 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.59534115 weight(t:\"a b\") [PerFieldSimilarity], result of:",
+    "    0.59534115 score(freq=1.0), computed as boost * idf * tf from:"
+  ],
+  "prefix filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x*"
+  ],
+  "prefix is constant, 0": [
+    "1.0 ConstantScore(k:x*)"
+  ],
+  "prefix scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 k:x*"
+  ],
+  "range filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 IndexOrDocValuesQuery(indexQuery=n:[0 TO 4], dvQuery=n:[0 TO 4])"
+  ],
+  "range is constant, 0": [
+    "1.0 ConstantScore(IndexOrDocValuesQuery(indexQuery=n:[0 TO 4], dvQuery=n:[0 TO 4]))"
+  ],
+  "range scores, 0": [
+    "1.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 n:[0 TO 4]"
+  ],
+  "several filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 IndexOrDocValuesQuery(indexQuery=n:[0 TO 0], dvQuery=n:[0 TO 0])"
+  ],
+  "several is constant, 0": [
+    "1.0 ConstantScore(#k:x #IndexOrDocValuesQuery(indexQuery=n:[0 TO 0], dvQuery=n:[0 TO 0]))"
+  ],
+  "several scores, 0": [
+    "2.2976706 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 ConstantScore(k:x)",
+    "  1.0 n:[0 TO 0]"
+  ],
+  "string filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 t:a",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 k:x"
+  ],
+  "string is constant, 0": [
+    "1.0 ConstantScore(#t:a #k:x)"
+  ],
+  "string scores, 0": [
+    "1.5953412 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  1.0 ConstantScore(k:x)"
+  ],
+  "words filters, 0": [
+    "0.29767057 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.0 match on required clause, product of:",
+    "    0.0 # clause",
+    "    1.0 t:a t:b"
+  ],
+  "words is constant, 0": [
+    "1.0 ConstantScore(t:a t:b)"
+  ],
+  "words scores, 0": [
+    "0.8930117 sum of:",
+    "  0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "    0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "  0.59534115 sum of:",
+    "    0.29767057 weight(t:a) [PerFieldSimilarity], result of:",
+    "      0.29767057 score(freq=1.0), computed as boost * idf * tf from:",
+    "    0.29767057 weight(t:b) [PerFieldSimilarity], result of:",
+    "      0.29767057 score(freq=1.0), computed as boost * idf * tf from:"
+  ]
+}

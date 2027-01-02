@@ -22,7 +22,7 @@ fn the_whole_keeps_its_value() {
         sum.add_detail(Explanation::new("*:*", 2.0));
         sum
     };
-    let boosted = node(6.0, "sum of:", &[node(6.0, "*:*", &[])]);
+    let boosted = node(6.0, "sum of:", &[node(6.0, "*:*^6.0", &[])]);
     assert_eq!(tree(&explained(sum(), 3.0)), boosted);
     let plain = node(6.0, "sum of:", &[node(2.0, "*:*", &[])]);
     assert_eq!(tree(&explained(sum(), 1.0)), plain);
