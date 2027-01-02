@@ -26,6 +26,7 @@ fn empty() -> SumBool {
         minimum: 0,
         boost: 1.0,
         is_lone_filter: false,
+        is_explained: false,
     }
 }
 

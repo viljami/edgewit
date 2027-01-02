@@ -426,7 +426,11 @@ fn a_boost_around_one_word_is_its_own() {
 #[test]
 fn a_bool_of_one_clause_is_that_clause_with_the_boost_around_it() {
     let of = |must, filter, should, minimum, boost| {
-        built(clauses(must, filter, should, minimum), boost, false)
+        built(
+            clauses(must, filter, should, minimum),
+            boost,
+            (false, false),
+        )
     };
     let one = |query| items(vec![query]);
     let none = Vec::new;

@@ -110,6 +110,7 @@ mod encoded_names;
 mod error_trace;
 mod exclusions;
 mod expand_wildcards;
+mod explained_clauses;
 mod expressions;
 mod feature_processor;
 mod field_aliases;

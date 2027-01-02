@@ -87,3 +87,5 @@ fn the_reason_is_the_one_of_opensearch(
 fn a_boost_stands_behind_a_whole_query_only(#[case] query: &str, #[case] shown: &str) {
     assert_eq!(executed(query), shown);
 }
+
+mod recorded;
