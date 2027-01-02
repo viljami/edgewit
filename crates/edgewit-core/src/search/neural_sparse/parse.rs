@@ -160,7 +160,7 @@ impl NeuralSparse {
 }
 
 /// The words and weights in `given`, in the order of the map that OpenSearch reads them into.
-fn words(given: &[Field]) -> Result<Words, IndexError> {
+pub(in crate::search) fn words(given: &[Field]) -> Result<Words, IndexError> {
     let read = given
         .iter()
         .map(|word| Ok((word.name.clone(), number(&word.value)?)));

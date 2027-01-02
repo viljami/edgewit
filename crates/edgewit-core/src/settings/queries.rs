@@ -14,12 +14,16 @@ const UNMAPPED_AS_TEXT: &str = "index.percolator.map_unmapped_fields_as_text";
 const DERIVED: &str = "index.query.derived_field.enabled";
 const NESTED_DEPTH: &str = "index.query.max_nested_depth";
 const TOKENS: &str = "index.analyze.max_token_count";
+/// How many documents with `semantic` fields go to a model in one request, and the most that this may be (ADR 0510).
+const EMBEDDED: &str = "index.neural_search.semantic_ingest_batch_size";
+const MOST_EMBEDDED: u32 = 100;
 const ACTIVE_SHARDS: &str = "index.write.wait_for_active_shards";
 /// OpenSearch keeps it from older versions, and ignores it.
 const MAPPER_DYNAMIC: &str = "index.mapper.dynamic";
 
 /// The settings and OpenSearch's defaults.
-pub(super) const DEFAULTS: [(&str, &str); 8] = [
+pub(super) const DEFAULTS: [(&str, &str); 9] = [
+    (EMBEDDED, "10"),
     (TOKENS, "10000"),
     (MAPPER_DYNAMIC, "true"),
     (NESTED_DEPTH, "20"),
@@ -74,6 +78,12 @@ impl IndexSettings {
     #[must_use]
     pub fn max_tokens(&self) -> usize {
         self.number(TOKENS, run::MAX_TOKENS)
+    }
+
+    /// How many documents with `semantic` fields go to a model in one request.
+    #[must_use]
+    pub fn embedded_at_once(&self) -> usize {
+        self.number(EMBEDDED, 10)
     }
 
     /// The copies that a write waits for when it does not say it.
@@ -145,6 +155,12 @@ pub(super) fn check(key: &str, value: &str) -> Result<(), IndexError> {
     match key {
         NESTED_DEPTH | TOKENS => at_least(key, value, 1).map(drop),
         ACTIVE_SHARDS => copies(value).map(drop),
+        EMBEDDED if at_least(key, value, 1)? > MOST_EMBEDDED => {
+            Err(IndexError::illegal_argument(format!(
+                "Failed to parse value [{value}] for setting [{key}] must be <= {MOST_EMBEDDED}"
+            )))
+        }
+        EMBEDDED => Ok(()),
         _ => boolean(value).map(drop),
     }
 }

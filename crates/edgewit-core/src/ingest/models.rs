@@ -34,6 +34,9 @@ pub enum Wish {
     Place,
     /// The id of the message that the text is the JSON of, once a conversation instead of a model has it.
     Remembered,
+    /// What is known of the model itself: an object with its `name`, its `algorithm` and its `model_config`. There is one text,
+    /// which is empty (ADR 0510).
+    Facts,
     /// The query that an agent instead of a model writes for the question that the text is the JSON of (ADR 0506).
     Query,
 }

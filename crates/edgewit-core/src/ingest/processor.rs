@@ -4,7 +4,7 @@
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/index-processors/>
 
 mod case;
-mod chunker;
+pub mod chunker;
 mod community;
 mod convert;
 mod csv;
@@ -32,7 +32,7 @@ mod sparse_encoding;
 mod split_document;
 pub(crate) mod text;
 mod text_chunking;
-mod text_embedding;
+pub(super) mod text_embedding;
 mod texts;
 mod user_agent;
 
@@ -197,7 +197,7 @@ impl<'a> Env<'a> {
     /// # Errors
     ///
     /// Nobody asks them for whoever runs the processor.
-    fn models(&mut self) -> Result<&mut Models, IndexError> {
+    pub(super) fn models(&mut self) -> Result<&mut Models, IndexError> {
         self.models.as_deref_mut().ok_or_else(|| {
             let why = "no model can be asked here";
             IndexError::of(ErrorKind::IllegalStateException, why)

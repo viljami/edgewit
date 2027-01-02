@@ -47,7 +47,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   with the API of OpenSearch's ML Commons plugin (22.0.0), how often they are called and how long that takes, limits for each
   user, and answers that come bit by bit (25.12.0).
 - **[Search by meaning](https://viljami.github.io/edgewit/guides/semantic-search/):** Edgewit has a model make the vectors of documents and questions, with
-  `text_embedding`, `text_chunking` and the `neural` query (22.7.0).
+  `text_embedding`, `text_chunking` and the `neural` query (22.7.0), or a field of the type `semantic` does all of it (vNEXT).
 - **[Rank with a model](https://viljami.github.io/edgewit/guides/reranking/):** the `rerank` processor has a model put the best hits first (22.7.0).
 - **[Learning to rank](https://viljami.github.io/edgewit/guides/learning-to-rank/):** a small model that you train with XGBoost or RankLib orders
   the hits, with the `_ltr` API and the `sltr` query of OpenSearch's plugin (23.2.0).

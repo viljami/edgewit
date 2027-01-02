@@ -87,6 +87,7 @@ impl IndexError {
         let is_plain = matches!(
             self.kind,
             ErrorKind::ArithmeticException
+                | ErrorKind::ClassCastException
                 | ErrorKind::IllegalArgumentException
                 | ErrorKind::IllegalStateException
                 | ErrorKind::NullPointerException

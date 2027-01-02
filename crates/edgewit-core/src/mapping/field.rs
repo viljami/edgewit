@@ -4,8 +4,8 @@ use serde_json::{Map, Value};
 
 use super::{
     FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, hll, join,
-    malformed, multi, nesting, normalizer, options, parse_properties, plane, scaled, text,
-    token_count, types, typing, version, wildcard,
+    malformed, multi, nesting, normalizer, options, parse_properties, plane, scaled, semantic,
+    text, token_count, types, typing, version, wildcard,
 };
 use crate::{analysis::params, error::IndexError, geo::shape::Surface};
 
@@ -60,6 +60,9 @@ pub(super) fn parse_field(
         && params::text(kind) == alias::ALIAS
     {
         return alias::parse(name, params);
+    }
+    if params.get("type").and_then(Value::as_str) == Some(semantic::SEMANTIC) {
+        return semantic::parse(name, path, params, options);
     }
     let mut field = field_type(name, path, params, options)?;
     if let FieldType::FlatObject = field {

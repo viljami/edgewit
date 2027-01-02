@@ -5,13 +5,14 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{query::Query, query::object, shape_query::indexed};
+use super::{neural_sparse::parse::words, query::Query, query::object, shape_query::indexed};
 use crate::{
     error::{ErrorKind, IndexError},
     json_tree::{Field, Kind, Node},
 };
 
 mod places;
+pub mod semantic;
 
 pub use places::each;
 
@@ -19,6 +20,12 @@ pub const NAME: &str = "neural";
 
 /// How many documents a query finds that does not say.
 const DEFAULT_K: u32 = 10;
+
+/// What an error starts with that says all that is wrong with a query.
+pub(super) const INVALID: &str = "Invalid neural query: ";
+
+const TOKENS: &str = "query_tokens";
+const ANALYZER: &str = "semantic_field_search_analyzer";
 
 /// What a query may have besides its text and its model: these go to the `knn` query.
 const PASSED_ON: [&str; 9] = [
@@ -94,8 +101,11 @@ impl Neural {
             ("query_text", false) => self.text = text(),
             ("query_image", false) => self.image = text(),
             ("model_id", false) => self.model = text(),
-            ("semantic_field_search_analyzer", false) => self.has_analyzer = true,
-            ("query_tokens", true) => self.has_tokens = true,
+            (ANALYZER, false) => self.has_analyzer = true,
+            (TOKENS, true) => {
+                words(param.value.fields().unwrap_or_default())?;
+                self.has_tokens = true;
+            }
             ("filter" | "method_parameters" | "rescore", true)
             | ("boost" | "_name" | "expand_nested_docs", false) => {}
             (limit, false) if LIMITS.contains(&limit) => self.limits += 1,
@@ -113,13 +123,26 @@ impl Neural {
     ///
     /// OpenSearch's `illegal_argument_exception` with all that is wrong.
     pub fn check(&self) -> Result<(), IndexError> {
+        invalid(&self.wrong_for("KNN"))
+    }
+
+    /// Everything that is wrong with the query on a field of this `kind` with vectors. A `semantic` field has a model itself.
+    fn wrong_for(&self, kind: &str) -> Vec<String> {
         let is_blank =
             |text: &Option<String>| text.as_ref().is_none_or(|text| text.trim().is_empty());
         let dense = |name: &str| {
             format!(
-                "Target field is a KNN field using a dense model. {name} is not supported since it is for the sparse model."
+                "Target field is a {kind} field using a dense model. {name} is not supported since it is for the sparse model."
             )
         };
+        let mut sparse = [
+            (self.has_analyzer, dense(ANALYZER)),
+            (self.has_tokens, dense(TOKENS)),
+        ];
+        let is_semantic = kind == "semantic";
+        if is_semantic {
+            sparse.reverse();
+        }
         let wrong = [
             (
                 is_blank(&self.text) && is_blank(&self.image),
@@ -130,27 +153,18 @@ impl Neural {
                 "Only one of k, max_distance, or min_score can be provided".to_owned(),
             ),
             (
-                self.model.is_none(),
+                self.model.is_none() && !is_semantic,
                 "model_id must be provided.".to_owned(),
             ),
             (
                 self.model.as_ref().is_some_and(String::is_empty),
                 "model_id field can not be empty".to_owned(),
             ),
-            (self.has_analyzer, dense("semantic_field_search_analyzer")),
-            (self.has_tokens, dense("query_tokens")),
         ];
-        let wrong: Vec<String> = wrong
-            .into_iter()
+        let wrong = wrong.into_iter().chain(sparse);
+        wrong
             .filter_map(|(is_wrong, why)| is_wrong.then_some(why))
-            .collect();
-        if wrong.is_empty() {
-            return Ok(());
-        }
-        Err(IndexError::illegal_argument(format!(
-            "Invalid neural query: {}",
-            wrong.join("; ")
-        )))
+            .collect()
     }
 
     /// Turns `query`, an object with this `neural` query, into a `knn` query for `vector`.
@@ -167,6 +181,15 @@ impl Neural {
     }
 }
 
+/// OpenSearch's error for a query with all that is `wrong`, if anything is.
+fn invalid(wrong: &[String]) -> Result<(), IndexError> {
+    if wrong.is_empty() {
+        return Ok(());
+    }
+    let wrong = wrong.join("; ");
+    Err(IndexError::illegal_argument(format!("{INVALID}{wrong}")))
+}
+
 /// Has the search that `query`, an object with a `neural` or `neural_sparse` query, is part of fail: an error of the type `kind`, or one with
 /// `status` when Edgewit has no such type.
 pub fn refuse(query: &mut Map<String, Value>, (kind, reason, status): (&str, &str, u16)) {
@@ -174,6 +197,14 @@ pub fn refuse(query: &mut Map<String, Value>, (kind, reason, status): (&str, &st
     for query in query.values_mut() {
         *query = refused.clone();
     }
+}
+
+/// Whether [`refuse`] changed the query in `clause`.
+#[must_use]
+pub fn is_refused(clause: &Map<String, Value>) -> bool {
+    clause
+        .values()
+        .any(|query| query.get(indexed::REFUSED).is_some())
 }
 
 /// The error of a model that was not asked, or that did not answer.
@@ -197,6 +228,9 @@ pub fn refusal(kind: &str, reason: &str, status: u16) -> IndexError {
 pub(super) fn parse(body: &Node) -> Result<Query, IndexError> {
     if let Some(refused) = refused(body) {
         return Err(refused);
+    }
+    if let Some(each) = semantic::read(body) {
+        return each;
     }
     Neural::read(body)?.check()?;
     Err(indexed::unread(NAME))

@@ -325,9 +325,24 @@ pub fn fill(request: &str, found: &[(Place, Result<Value, IndexError>)]) -> Stri
     out
 }
 
+const NOT_HERE: &str = " is not supported here by Edgewit";
+
 /// The error of a query that names a document which nobody read, as it is not part of a search.
 pub(in crate::search) fn unread(what: &str) -> IndexError {
-    IndexError::illegal_argument(format!("{what} is not supported here by Edgewit")).of_read()
+    IndexError::illegal_argument(format!("{what}{NOT_HERE}")).of_read()
+}
+
+/// Whether `error` says only that a query is still to be read or to be given its model. That is done for a search on its
+/// way to an index, so what makes the search of a template lets it pass.
+#[must_use]
+pub fn is_still_to_come(error: &IndexError) -> bool {
+    // A `bool` says which of its lists it is in, and keeps the error of the query as the cause.
+    let mut causes = std::iter::successors(Some(error), |error| {
+        error.detail.as_ref()?.caused_by.as_ref()
+    });
+    causes.any(|error| {
+        error.reason.ends_with(NOT_HERE) || error.reason.starts_with(crate::search::neural::INVALID)
+    })
 }
 
 /// The type of `error` and its reason, then the index that it names with its uuid and `resource.type`, if any.

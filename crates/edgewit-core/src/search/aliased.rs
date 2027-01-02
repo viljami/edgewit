@@ -10,7 +10,7 @@ use super::{
     function_score::{FunctionScore, Rule},
     metadata::{self, Names},
     nested::candidates,
-    outside,
+    neural, outside,
     query::{Bool, Query},
 };
 use crate::{
@@ -134,6 +134,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         *query = rewritten;
         return;
     }
+    choose(query, names);
     let defaults = || names?.default_fields();
     let all = |queries: Vec<&mut Query>| {
         let queries = queries.into_iter();
@@ -204,8 +205,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         Query::Ltr(ltr) => return all(ltr.queries_mut()),
         Query::AllFields(query) => return rename(query, mappings.all_fields(), names),
         Query::Boosting(query) => {
-            rename(&mut query.positive, mappings, names);
-            return rename(&mut query.negative, mappings, names);
+            return all(vec![&mut query.positive, &mut query.negative]);
         }
         Query::FunctionScore(query) => return rename_function_score(query, mappings, names),
         Query::MultiMatch(query) => {
@@ -231,6 +231,15 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         }
     };
     rename_field(field, mappings);
+}
+
+/// Puts the query of the index with `names` in the place of one that has a query for each index.
+fn choose(query: &mut Query, names: Option<Names<'_>>) {
+    if let Query::Refused(refused) = query
+        && let Some(own) = neural::semantic::of_index(&refused.why, names)
+    {
+        *query = own;
+    }
 }
 
 fn rename_function_score(query: &mut FunctionScore, mappings: &Mappings, names: Option<Names<'_>>) {
