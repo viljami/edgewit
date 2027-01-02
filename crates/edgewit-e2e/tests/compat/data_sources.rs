@@ -2,6 +2,9 @@
 //! key in its configuration, which the OpenSearch of these tests does not have: Edgewit's own tests read metrics.
 //! <https://docs.opensearch.org/3.10/search-plugins/sql/ppl/admin/datasources/>
 
+use std::time::Duration;
+
+use reqwest::StatusCode;
 use rstest::rstest;
 use serde_json::Value;
 
@@ -9,9 +12,24 @@ use crate::{call::call, refused_definitions::told};
 
 const SOURCES: &str = "/_plugins/_query/_datasources";
 
+/// The answer to a request, asked again while OpenSearch says that all shards failed: the first request makes the index
+/// of its sources, and the others find it before it has started.
+async fn answered(method: &str, path: &str, body: Option<&str>) -> (StatusCode, Value) {
+    for _ in 0..100 {
+        let (status, answer) = call(method, path, body).await;
+        if status != StatusCode::SERVICE_UNAVAILABLE
+            || !answer.to_string().contains("all shards failed")
+        {
+            return (status, answer);
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("{method} {path}: the index of the sources does not start");
+}
+
 /// The status and the error of a request: its kind and text, in the shape of the plugin or of the server.
 async fn refused(method: &str, path: &str, body: Option<&str>) -> String {
-    let (status, answer) = call(method, path, body).await;
+    let (status, answer) = answered(method, path, body).await;
     let error = &answer["error"];
     let said = match &error["details"] {
         Value::String(details) => format!(
