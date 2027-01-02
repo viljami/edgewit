@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [37.7.0](https://github.com/viljami/edgewit/compare/v37.6.0...v37.7.0) - 2027-01-02
+
+### Added
+
+- semantic fields embed their own text
+
 ## [37.6.0](https://github.com/viljami/edgewit/compare/v37.5.0...v37.6.0) - 2027-01-02
 
 ### Added
