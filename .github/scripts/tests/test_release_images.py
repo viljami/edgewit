@@ -31,7 +31,7 @@ class ReleaseImagesTest(unittest.TestCase):
                 writes.append(path)
                 return None
             if "runs?branch=" not in path:
-                return list(issues)
+                return [issue for issue in issues if issue["state"] == "open" or "state=all" in path]
             looks.append(path)
             return {"workflow_runs": [run("queued", None, attempt=9)] if len(looks) > 1 + late else list(runs)}
 
@@ -54,8 +54,10 @@ class ReleaseImagesTest(unittest.TestCase):
     def test_a_run_that_keeps_failing_opens_one_issue(self):
         last = run(attempt=release_images.MAX_ATTEMPTS)
         self.assertEqual(self.ensure(last), ("give-up", ["issues"]))
-        known = {"title": "Release v4.0.1 has no image: its CI run keeps failing"}
-        self.assertEqual(self.ensure(last, issues=[known]), ("give-up", []))
+        for state in ("open", "closed"):
+            with self.subTest(state):
+                known = {"title": "Release v4.0.1 has no image: its CI run keeps failing", "state": state}
+                self.assertEqual(self.ensure(last, issues=[known]), ("give-up", []))
 
     def test_a_started_run_that_is_never_listed_is_an_error(self):
         with self.assertRaises(RuntimeError):
