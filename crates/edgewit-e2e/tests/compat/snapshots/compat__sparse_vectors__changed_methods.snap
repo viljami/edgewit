@@ -1,0 +1,52 @@
+---
+source: crates/edgewit-e2e/tests/compat/sparse_vectors.rs
+expression: said
+---
+[
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    },
+    true,
+    [
+      null,
+      null,
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "n_postings": 5
+        }
+      },
+      "type": "sparse_vector"
+    },
+    null,
+    [
+      "illegal_argument_exception",
+      "Mapper for [v] conflicts with existing mapper:\n\tCannot update parameter [method] from [seismic] to [seismic]",
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "type": "rank_features"
+    },
+    null,
+    [
+      "illegal_argument_exception",
+      "mapper [v] cannot be changed from type [sparse_vector] to [rank_features]",
+      null,
+      null
+    ]
+  ]
+]

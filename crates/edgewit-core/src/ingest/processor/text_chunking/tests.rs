@@ -64,6 +64,10 @@ impl super::super::Target for Strict {
         None
     }
 
+    fn by_number(&self, _: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     fn max_tokens(&self, index: &str) -> usize {
         if index == "logs" { 2 } else { 100 }
     }

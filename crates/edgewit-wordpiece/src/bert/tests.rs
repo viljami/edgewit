@@ -26,7 +26,8 @@ fn a_text_is_cut_into_pieces_with_their_places(
     #[case] text: &str,
     #[case] expected: &[(&str, usize, usize)],
 ) {
-    let found: Vec<_> = pieces(text)
+    let found: Vec<_> = Vocabulary::English
+        .pieces(text)
         .iter()
         .map(|piece| (piece.text, piece.place.start, piece.place.end))
         .collect();
@@ -36,11 +37,13 @@ fn a_text_is_cut_into_pieces_with_their_places(
 #[test]
 fn a_word_of_more_than_a_hundred_characters_is_unknown() {
     assert!(
-        pieces(&"a".repeat(100))
+        Vocabulary::English
+            .pieces(&"a".repeat(100))
             .iter()
             .all(|piece| piece.text != UNKNOWN)
     );
-    let long: Vec<_> = pieces(&"a".repeat(101))
+    let long: Vec<_> = Vocabulary::English
+        .pieces(&"a".repeat(101))
         .iter()
         .map(|piece| piece.text)
         .collect();
@@ -49,11 +52,32 @@ fn a_word_of_more_than_a_hundred_characters_is_unknown() {
 
 #[test]
 fn a_rare_piece_weighs_more() {
-    let weights: Vec<_> = pieces("hello running the")
+    let weights: Vec<_> = Vocabulary::English
+        .pieces("hello running the")
         .iter()
         .map(|piece| piece.weight.to_bits())
         .collect();
     assert_eq!(weights[..2], [0x40de_021a, 0x40a4_c4a1]);
     assert!(f32::from_bits(weights[2]) < 1.0);
-    assert_eq!(PIECES.len(), 30_522);
+}
+
+#[rstest]
+#[case::first(Vocabulary::English, "[PAD]", Some(0))]
+#[case::word(Vocabulary::English, "hello", Some(7592))]
+#[case::last(Vocabulary::English, "##～", Some(30_521))]
+#[case::unknown(Vocabulary::English, "übermorgen", None)]
+#[case::other_model(Vocabulary::Multilingual, "hello", Some(29_155))]
+fn a_piece_has_the_number_of_its_model(
+    #[case] vocabulary: Vocabulary,
+    #[case] piece: &str,
+    #[case] number: Option<u32>,
+) {
+    assert_eq!(vocabulary.number(piece), number);
+}
+
+#[rstest]
+#[case(Vocabulary::English, 30_522)]
+#[case(Vocabulary::Multilingual, 105_879)]
+fn each_line_of_a_file_is_a_piece(#[case] vocabulary: Vocabulary, #[case] count: usize) {
+    assert_eq!(vocabulary.known().len(), count);
 }

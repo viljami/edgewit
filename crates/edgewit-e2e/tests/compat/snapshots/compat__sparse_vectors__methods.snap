@@ -1,0 +1,540 @@
+---
+source: crates/edgewit-e2e/tests/compat/sparse_vectors.rs
+expression: said
+---
+[
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "approximate_threshold": 1000,
+          "cluster_ratio": 0.2,
+          "n_postings": 100,
+          "quantization_ceiling_ingest": 2,
+          "quantization_ceiling_search": 8.5,
+          "summary_prune_ratio": 0.5
+        }
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "approximate_threshold": 1000,
+          "cluster_ratio": 0.2,
+          "n_postings": 100,
+          "quantization_ceiling_ingest": 2,
+          "quantization_ceiling_search": 8.5,
+          "summary_prune_ratio": 0.5
+        }
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "approximate_threshold": -1,
+          "cluster_ratio": 1,
+          "n_postings": 0,
+          "quantization_ceiling_ingest": 0,
+          "quantization_ceiling_search": -2,
+          "summary_prune_ratio": 2
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Validation Failed: 1: Parameter [summary_prune_ratio] must be in (0, 1];2: Parameter [n_postings] must be a positive integer;3: Parameter [cluster_ratio] must be in (0, 1);4: Parameter [approximate_threshold] must be a non-negative integer;5: Parameter [quantization_ceiling_ingest] must be a positive float number;6: Parameter [quantization_ceiling_search] must be a positive float number;",
+      "Validation Failed: 1: Parameter [summary_prune_ratio] must be in (0, 1];2: Parameter [n_postings] must be a positive integer;3: Parameter [cluster_ratio] must be in (0, 1);4: Parameter [approximate_threshold] must be a non-negative integer;5: Parameter [quantization_ceiling_ingest] must be a positive float number;6: Parameter [quantization_ceiling_search] must be a positive float number;",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "approximate_threshold": 1.5,
+          "cluster_ratio": "b",
+          "n_postings": "a",
+          "quantization_ceiling_ingest": true
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Validation Failed: 1: Parameter [n_postings] must be of java.lang.Integer type;2: Parameter [cluster_ratio] must be of java.lang.Float type;3: Parameter [approximate_threshold] must be of java.lang.Integer type;4: Parameter [quantization_ceiling_ingest] must be of java.lang.Float type;",
+      "Validation Failed: 1: Parameter [n_postings] must be of java.lang.Integer type;2: Parameter [cluster_ratio] must be of java.lang.Float type;3: Parameter [approximate_threshold] must be of java.lang.Integer type;4: Parameter [quantization_ceiling_ingest] must be of java.lang.Float type;",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "n_postings": "10"
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')",
+      "class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "n_postings": "0x10"
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')",
+      "class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "n_postings": {
+            "a": 1
+          }
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Value should not be map",
+      "Value should not be map",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "quantization_ceiling_ingest": "2.5"
+        }
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "quantization_ceiling_ingest": "2.5"
+        }
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "x": 1
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Validation Failed: 1: Unknown parameter 'x' found;",
+      "Validation Failed: 1: Unknown parameter 'x' found;",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "forward_index": "x"
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Validation Failed: 1: Parameter [forward_index] must be one of [shared, per_block];",
+      "Validation Failed: 1: Parameter [forward_index] must be one of [shared, per_block];",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "clustering_batch_size": 1
+        }
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "clustering_batch_size": 1
+        }
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {
+          "clustering_batch_size": 2
+        }
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [clustering_batch_size]: 2 is only supported with the native engine",
+      "[clustering_batch_size]: 2 is only supported with the native engine",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": null
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": null
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": [
+          1
+        ]
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Unable to parse parameters for main method component",
+      "Unable to parse parameters for main method component",
+      null
+    ]
+  ],
+  [
+    {
+      "method": null,
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [method] on mapper [v] of type [sparse_vector] must not have a [null] value",
+      "[method] on mapper [v] of type [sparse_vector] must not have a [null] value",
+      null
+    ]
+  ],
+  [
+    {
+      "method": "seismic",
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Unable to parse mapping into SparseMethodContext. Object not of type \"Map\"",
+      "Unable to parse mapping into SparseMethodContext. Object not of type \"Map\"",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {},
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: name needs to be set",
+      "name needs to be set",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": null
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Cannot invoke \"String.isEmpty()\" because \"name\" is null",
+      "Cannot invoke \"String.isEmpty()\" because \"name\" is null",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": 1
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')",
+      "class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "hnsw"
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [method.name]: hnsw is not supported",
+      "[method.name]: hnsw is not supported",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic"
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "x": 1
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: Invalid parameter: x",
+      "Invalid parameter: x",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "engine": "lucene",
+        "name": "seismic"
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "engine": "native",
+        "name": "seismic"
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [engine]: the native sparse engine is disabled: both [plugins.neural_search.sparse.native_engine_feature_enabled] and [plugins.neural_search.sparse.native_engine_enabled] must be enabled",
+      "[engine]: the native sparse engine is disabled: both [plugins.neural_search.sparse.native_engine_feature_enabled] and [plugins.neural_search.sparse.native_engine_enabled] must be enabled",
+      null
+    ]
+  ],
+  [
+    {
+      "method": {
+        "engine": "faiss",
+        "name": "seismic"
+      },
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: engine needs to be valid engine",
+      "engine needs to be valid engine",
+      null
+    ]
+  ],
+  [
+    {
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: [sparse_vector] requires [method] parameter",
+      "[sparse_vector] requires [method] parameter",
+      null
+    ]
+  ],
+  [
+    {
+      "index": false,
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "store": true,
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "boost": 2,
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "copy_to": "w",
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "copy_to": [
+        "w"
+      ],
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "null_value": 1,
+      "type": "sparse_vector"
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [null_value] on mapper [v] of type [sparse_vector]",
+      "unknown parameter [null_value] on mapper [v] of type [sparse_vector]",
+      null
+    ]
+  ],
+  [
+    {
+      "doc_values": false,
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    },
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector"
+    }
+  ],
+  [
+    {
+      "method": {
+        "name": "seismic",
+        "parameters": {}
+      },
+      "type": "sparse_vector",
+      "x": 1
+    },
+    [
+      "mapper_parsing_exception",
+      "Failed to parse mapping [_doc]: unknown parameter [x] on mapper [v] of type [sparse_vector]",
+      "unknown parameter [x] on mapper [v] of type [sparse_vector]",
+      null
+    ]
+  ]
+]

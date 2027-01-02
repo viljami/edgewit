@@ -333,3 +333,33 @@ async fn a_search_pipeline_names_the_model_for_the_queries(#[future(awt)] texts:
     texts.done("PUT /texts/_settings", default).await;
     assert_eq!(found(&texts, search).await, ["2"]);
 }
+
+/// A text and its image are one input of the model.
+#[rstest]
+#[tokio::test]
+async fn a_text_and_its_image_get_one_vector(#[future(awt)] app: App) {
+    let mut connector = app.connector();
+    let action = &mut connector["actions"][0];
+    action["request_body"] = json!(
+        "{\"input\": [\"${parameters.inputText:-}\"], \"image\": \"${parameters.inputImage:-}\"}"
+    );
+    action["pre_process_function"] = json!("connector.pre_process.bedrock.multimodal_embedding");
+    app.model_of("m", ("c", connector)).await;
+    let embed = json!({"text_image_embedding": {"model_id": "m", "embedding": "v",
+        "field_map": {"text": "t", "image": "i"}}});
+    app.done(
+        "PUT /_ingest/pipeline/embed",
+        json!({"processors": [embed]}),
+    )
+    .await;
+    let write = json!({"t": "table", "i": "aGk="});
+    let answer = app
+        .call("PUT /things/_doc/1?pipeline=embed", Some(write))
+        .await;
+    assert_eq!(answer.0, 201, "{}", answer.1);
+    let stored = app.seen("/things/_doc/1").await;
+    assert_eq!(stored["_source"]["v"], json!([5, 0.5, -1.25]));
+    let heard = app.heard.lock().expect("a lock");
+    let (_, body) = heard.last().expect("a call");
+    assert_eq!(*body, json!({"input": ["table"], "image": "aGk="}));
+}

@@ -37,10 +37,6 @@ async fn create_keeps_dynamic_on_object_field() {
     r#"{"mappings":{"properties":{"addr":{"type":"star_tree"}}}}"#,
     "type [star_tree] on field [addr] is not supported by Edgewit"
 )]
-#[case::sparse_vector(
-    r#"{"mappings":{"properties":{"addr":{"type":"sparse_vector"}}}}"#,
-    "type [sparse_vector] on field [addr] is not supported by Edgewit"
-)]
 #[case::date_pattern_letter(
     r#"{"mappings":{"properties":{"d":{"type":"date","format":"yyyy B"}}}}"#,
     "date format [yyyy B] on field [d] is not supported by Edgewit"
@@ -111,9 +107,9 @@ async fn put_mapping_rejects_unsupported_mapping() {
             "Could not convert [dynamic.dynamic] to boolean",
         ),
         (
-            json!({"properties": {"m": {"type": "sparse_vector"}}}),
+            json!({"properties": {"m": {"type": "star_tree"}}}),
             "mapper_parsing_exception",
-            "type [sparse_vector] on field [m] is not supported by Edgewit",
+            "type [star_tree] on field [m] is not supported by Edgewit",
         ),
         (
             json!({"properties": {"q": {"type": "keyword", "analyzer": "z"}}}),

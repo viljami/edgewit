@@ -1,0 +1,171 @@
+---
+source: crates/edgewit-e2e/tests/compat/sparse_vectors.rs
+expression: said
+---
+[
+  [
+    "a",
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: 'a'",
+      "[sparse_vector] fields must be json objects, expected a START_OBJECT but got: VALUE_STRING",
+      null
+    ]
+  ],
+  [
+    1,
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '1'",
+      "[sparse_vector] fields must be json objects, expected a START_OBJECT but got: VALUE_NUMBER",
+      null
+    ]
+  ],
+  [
+    [
+      1
+    ],
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '1'",
+      "[sparse_vector] fields must be json objects, expected a START_OBJECT but got: VALUE_NUMBER",
+      null
+    ]
+  ],
+  [
+    [
+      {
+        "1": 1
+      },
+      {
+        "2": 2
+      }
+    ],
+    [
+      "illegal_argument_exception",
+      "DocValuesField \"v\" appears more than once in this document (only one value is allowed per field)",
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "a": 1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '1'",
+      "[sparse_vector] fields should be valid integer",
+      null
+    ]
+  ],
+  [
+    {
+      "-1": 1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '1'",
+      "[sparse_vector] fields should be text of non-negative integer",
+      null
+    ]
+  ],
+  [
+    {
+      "1.5": 1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '1'",
+      "[sparse_vector] fields should be valid integer",
+      null
+    ]
+  ],
+  [
+    {
+      "3000000000": 1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '1'",
+      "[sparse_vector] fields should be valid integer",
+      null
+    ]
+  ],
+  [
+    {
+      "1": 0
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '0'",
+      "featureValue must be a positive normal float, got: 0.0 for feature 1 on field v which is less than the minimum positive normal float: 1.1754944E-38",
+      null
+    ]
+  ],
+  [
+    {
+      "1": -1
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '-1'",
+      "featureValue must be a positive normal float, got: -1.0 for feature 1 on field v which is less than the minimum positive normal float: 1.1754944E-38",
+      null
+    ]
+  ],
+  [
+    {
+      "1": true
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: 'true'",
+      "[sparse_vector] fields take hashes that map a feature to a strictly positive float, but got unexpected token VALUE_BOOLEAN",
+      null
+    ]
+  ],
+  [
+    {
+      "1": "x"
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: 'x'",
+      "For input string: \"x\"",
+      null
+    ]
+  ],
+  [
+    {
+      "1": {
+        "2": 1
+      }
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '{2=1}'",
+      "[sparse_vector] fields take hashes that map a feature to a strictly positive float, but got unexpected token START_OBJECT",
+      null
+    ]
+  ],
+  [
+    {
+      "1": [
+        1
+      ]
+    },
+    [
+      "mapper_parsing_exception",
+      "failed to parse field [v] of type [sparse_vector] in document with id '9'. Preview of field's value: '[1]'",
+      "[sparse_vector] fields take hashes that map a feature to a strictly positive float, but got unexpected token START_ARRAY",
+      null
+    ]
+  ],
+  [
+    {
+      "1": "2.5"
+    },
+    "fits"
+  ]
+]

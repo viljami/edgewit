@@ -1,0 +1,13 @@
+---
+source: crates/edgewit-e2e/tests/compat/sparse_vectors.rs
+expression: "caps[\"fields\"]"
+---
+{
+  "v": {
+    "sparse_vector": {
+      "aggregatable": false,
+      "searchable": false,
+      "type": "sparse_vector"
+    }
+  }
+}
