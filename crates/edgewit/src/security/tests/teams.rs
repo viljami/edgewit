@@ -9,6 +9,7 @@ use super::{
     fixture::{Fixture, file, fixture_with},
 };
 
+mod data_sources;
 mod ppl;
 
 const USERS: &str = "

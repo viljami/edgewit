@@ -194,6 +194,21 @@ fn counts_need_no_permission(#[case] method: &str, #[case] path: &str) {
     "_datasources/x",
     "cluster:admin/opensearch/ql/datasources/delete"
 )]
+#[case::create(
+    "POST",
+    "_datasources",
+    "cluster:admin/opensearch/ql/datasources/create"
+)]
+#[case::replace(
+    "PUT",
+    "_datasources",
+    "cluster:admin/opensearch/ql/datasources/update"
+)]
+#[case::change(
+    "PATCH",
+    "_datasources",
+    "cluster:admin/opensearch/ql/datasources/patch"
+)]
 #[case::unknown("GET", "settings", UNCLASSIFIED)]
 fn what_sql_and_ppl_share_needs_permissions(
     #[case] method: &str,
@@ -201,6 +216,38 @@ fn what_sql_and_ppl_share_needs_permissions(
     #[case] action: &'static str,
 ) {
     let path = format!("/_plugins/_query/{path}");
+    assert_eq!(classify(method, &path), cluster(&[action]));
+}
+
+#[rstest]
+#[case::query(
+    "POST",
+    "_query/prom",
+    "cluster:admin/opensearch/direct_query/read/query"
+)]
+#[case::read(
+    "GET",
+    "_resources/prom/api/v1/labels",
+    "cluster:admin/opensearch/direct_query/read/resources"
+)]
+#[case::write(
+    "POST",
+    "_resources/prom/api/v1/rules/ns",
+    "cluster:admin/opensearch/direct_query/write/resources"
+)]
+#[case::remove(
+    "DELETE",
+    "_resources/prom/alertmanager/api/v2/silence/s",
+    "cluster:admin/opensearch/direct_query/write/resources"
+)]
+#[case::replace("PUT", "_resources/prom/api/v1/rules/ns", UNCLASSIFIED)]
+#[case::nothing("GET", "_query/prom", UNCLASSIFIED)]
+fn asking_a_data_source_needs_permissions(
+    #[case] method: &str,
+    #[case] path: &str,
+    #[case] action: &'static str,
+) {
+    let path = format!("/_plugins/_directquery/{path}");
     assert_eq!(classify(method, &path), cluster(&[action]));
 }
 
