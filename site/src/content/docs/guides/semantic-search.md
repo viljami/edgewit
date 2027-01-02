@@ -138,7 +138,24 @@ A search by [words that a model finds](../sparse-search/) also finds other words
 
 To put the best of the hits first, let [a ranking model read them](../reranking/).
 
-A model for texts and pictures takes a picture in `query_image`, as base64, alone or with a text.
+### Pictures
+
+A model for texts and pictures puts both into the same space, so that words find a photo that nobody described. The processor
+`text_image_embedding` (vNEXT) makes one vector of a text and its picture, which the document holds as base64:
+
+```sh
+curl -X PUT localhost:9200/_ingest/pipeline/photos -H 'Content-Type: application/json' -d '{
+  "processors": [
+    { "text_image_embedding": { "model_id": "images", "embedding": "photo_vector",
+                                "field_map": { "text": "caption", "image": "photo" } } }
+  ]
+}'
+```
+
+A document may have only one of the two. `skip_existing` keeps the vector while both are the same. The query `neural` takes a picture
+in `query_image`, alone or with `query_text`. Such a model works [behind a connector](../models/), for example Amazon Titan:
+[one request](../set-up-in-one-go/) with `use_case=multimodal_search_with_bedrock_titan` sets up all of it. Map the field with the
+pictures as `{"type": "text", "index": false}` or `binary`, since nobody searches for base64.
 
 ### Leave the model out of the query
 

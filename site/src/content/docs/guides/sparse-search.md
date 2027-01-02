@@ -64,6 +64,7 @@ the model works once for each document, and never for a search.
 | Where the words of a question come from | |
 |---|---|
 | nothing else is given | the analyzer `bert-uncased`, which is part of Edgewit |
+| `"analyzer": "mbert-uncased"` | the pieces of words in a hundred languages, with their weights (vNEXT). For models made from multilingual BERT |
 | `"analyzer": "…"` | another analyzer. Each word weighs 1, unless the analyzer says something else |
 | `"model_id": "…"` | a model. Models without `doc` in their name find other words for the question too, and need this |
 | `"query_tokens": {"pump": 2.5, "leak": 1}` | your application. Weights are above 0 and at most 64 |
@@ -73,6 +74,40 @@ the model works once for each document, and never for a search.
 
 **The words of the question and of the documents have to be from the same vocabulary.** All of OpenSearch's sparse models have
 BERT's, in small letters.
+
+### Numbers instead of words
+
+A field of the type `sparse_vector` (vNEXT) keeps the numbers that the model knows its words by, as OpenSearch's own sparse vectors do:
+
+```sh
+curl -X PUT localhost:9200/notes-by-number -H 'Content-Type: application/json' -d '{
+  "mappings": { "properties": {
+    "note_words": { "type": "sparse_vector", "method": { "name": "seismic", "parameters": { "n_postings": 300 } } }
+  } }
+}'
+curl -X PUT 'localhost:9200/notes-by-number/_doc/1?refresh=true' -H 'Content-Type: application/json' -d '{
+  "note_words": { "10216": 1.9, "24325": 2.1 }
+}'
+curl localhost:9200/notes-by-number/_search -H 'Content-Type: application/json' -d '{
+  "query": { "neural_sparse": { "note_words": { "query_text": "is the pump leaking?" } } }
+}'
+```
+
+You change nothing else: `sparse_encoding` and `neural_sparse` see the type of the field and ask for numbers. `method` is needed, and
+its parameters are checked and kept. They tune OpenSearch's approximate search; Edgewit finds all of the best documents without them.
+The query takes a filter in the place where OpenSearch has it:
+
+```json
+{ "neural_sparse": { "note_words": {
+  "query_tokens": { "10216": 2 },
+  "method_parameters": { "filter": { "term": { "site": "north" } } }
+} } }
+```
+
+As in OpenSearch, a document that passes this filter without any of the words is found too, with a score of 0. Put the query and the
+filter into a `bool` to leave those out.
+
+Take `rank_features` when you want to read the words in `_source`, and `sparse_vector` when a mapping or a client comes from OpenSearch.
 
 ### See why
 
@@ -152,8 +187,7 @@ or brings them needs nothing more than the permissions for the index.
 
 ## Limits
 
-- `sparse_vector` fields, which search millions of documents approximately, are not there. `neural_sparse` in Edgewit reads every
-  document that has one of the words.
+- `neural_sparse` reads every document that has one of the words, in both types of fields. OpenSearch searches the `sparse_vector`
+  fields of very large segments approximately.
 - The index keeps a weight to 0.4 %, as OpenSearch's does.
-- The analyzer `mbert-uncased`, for many languages, is not there. A `SPARSE_TOKENIZE` model does the same.
 - `neural_sparse` with a model does not work in the filter of an alias, in a [saved search](../saved-searches/) or in `filter_query`.
