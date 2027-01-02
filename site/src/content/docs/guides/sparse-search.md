@@ -64,7 +64,7 @@ the model works once for each document, and never for a search.
 | Where the words of a question come from | |
 |---|---|
 | nothing else is given | the analyzer `bert-uncased`, which is part of Edgewit |
-| `"analyzer": "mbert-uncased"` | the pieces of words in a hundred languages, with their weights (vNEXT). For models made from multilingual BERT |
+| `"analyzer": "mbert-uncased"` | the pieces of words in a hundred languages, with their weights (38.1.0). For models made from multilingual BERT |
 | `"analyzer": "…"` | another analyzer. Each word weighs 1, unless the analyzer says something else |
 | `"model_id": "…"` | a model. Models without `doc` in their name find other words for the question too, and need this |
 | `"query_tokens": {"pump": 2.5, "leak": 1}` | your application. Weights are above 0 and at most 64 |
@@ -77,7 +77,7 @@ BERT's, in small letters.
 
 ### Numbers instead of words
 
-A field of the type `sparse_vector` (vNEXT) keeps the numbers that the model knows its words by, as OpenSearch's own sparse vectors do:
+A field of the type `sparse_vector` (38.1.0) keeps the numbers that the model knows its words by, as OpenSearch's own sparse vectors do:
 
 ```sh
 curl -X PUT localhost:9200/notes-by-number -H 'Content-Type: application/json' -d '{

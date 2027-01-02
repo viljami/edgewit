@@ -141,7 +141,7 @@ To put the best of the hits first, let [a ranking model read them](../reranking/
 ### Pictures
 
 A model for texts and pictures puts both into the same space, so that words find a photo that nobody described. The processor
-`text_image_embedding` (vNEXT) makes one vector of a text and its picture, which the document holds as base64:
+`text_image_embedding` (38.1.0) makes one vector of a text and its picture, which the document holds as base64:
 
 ```sh
 curl -X PUT localhost:9200/_ingest/pipeline/photos -H 'Content-Type: application/json' -d '{

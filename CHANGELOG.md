@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [38.1.0](https://github.com/viljami/edgewit/compare/v38.0.0...v38.1.0) - 2027-01-02
+
+### Added
+
+- sparse_vector fields, token numbers and text_image_embedding
+
 ## [38.0.0](https://github.com/viljami/edgewit/compare/v37.7.0...v38.0.0) - 2027-01-02
 
 ### Added
