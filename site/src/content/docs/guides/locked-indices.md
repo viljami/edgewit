@@ -3,7 +3,7 @@ title: Locked indices
 description: Keep an index that only grows, or one that only a few roles may change and read, whatever the other roles allow.
 ---
 
-Roles say what a user may do. Two settings of OpenSearch's security plugin say what even an administrator may not (vNEXT).
+Roles say what a user may do. Two settings of OpenSearch's security plugin say what even an administrator may not (39.1.0).
 Both are read when a node starts, so give every node of a cluster the same ones.
 
 | | [Immutable](#an-index-that-only-grows) | [Protected](#an-index-for-a-few) |
