@@ -59,7 +59,7 @@
 | `_validate/query` with `rewrite=true` | the query as Lucene rewrites it for what the index holds | the query [as it is built](../../guides/how-a-query-is-read/), as with `explain=true` (19.2.0) |
 
 | `explain` in a search | `_shard`, `_node` and `_explanation` in each hit | the same scores and steps (7.13.0); `_node` is `edgewit`, and the filter of an alias and the step for `indices_boost` are left out. Accepted without effect before |
-| `_explain` and `explain` of a `bool` or a `nested` query | a `bool` with scoring clauses lists each `filter` that matched, with the score 0; `nested` shows the best of the objects that matched and how many did | the same score, without those lines |
+| `_explain` and `explain` of a `bool` or a `nested` query | objects and documents are numbered together; an index with `nested` fields shows a filter on `_primary_term` or `_nested_path`; clauses that every document of a segment matches are left out | the clauses, filters and objects of OpenSearch's explanation (vNEXT), with the objects of each document numbered from 0 and without those filters |
 
 | `profile` | the clauses, collectors, aggregations and phases of the search, each timed as it runs | the same structure and names (9.0.0), timed in two more runs, so the answer stays the same (see [Slow searches](../../guides/slow-searches/)); the words of a `match` are one clause, and an aggregation's time includes those inside it |
 

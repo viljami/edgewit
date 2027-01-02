@@ -68,6 +68,19 @@ curl 'localhost:9200/shop/_explain/1?filter_path=matched,explanation.description
 | `no matching term` | lacks the word |
 | `no matching terms` | lacks a word of the phrase |
 | `no matching phrase` | has all the words, but not in this order |
+| `Failure to meet condition(s) of required/prohibited clause(s)` | fails a clause of a `bool`, which `details` names |
+
+Since vNEXT `details` names every clause of a `bool`, `filter` clauses too. This one asks for foxes that are sold:
+
+```sh
+curl 'localhost:9200/shop/_explain/2?filter_path=explanation.details.description' \
+  -H 'Content-Type: application/json' -d '{"query": {"bool": {
+    "must": [{"match": {"title": "foxes"}}], "filter": [{"term": {"state": "sold"}}]}}}'
+```
+
+```json
+{"explanation":{"details":[{"description":"weight(title:fox in 0) [PerFieldSimilarity], result of:"},{"description":"no match on required clause (state:sold)"}]}}
+```
 
 Dates, numbers, `multi_match` and missing fields are shown this way since 19.2.0. The
 [slow searches](../slow-searches/) guide shows what each part of a query takes.
