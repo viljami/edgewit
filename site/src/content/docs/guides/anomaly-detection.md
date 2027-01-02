@@ -33,17 +33,21 @@ with the field.
 |---|---|
 | `indices`, `time_field` | What to watch. Wildcards work, and the field is a `date` |
 | `feature_attributes` | Up to five features, each an aggregation that gives one number |
-| `detection_interval` | How long an interval is, in `Seconds`, `Minutes` or `Hours` |
+| `detection_interval` | How long an interval is, in `Seconds` or `Minutes` |
 | `window_delay` | How long to wait for documents that come late |
 | `filter_query` | Which documents count. All of them without it |
 | `category_field` | One or two `keyword` or `ip` fields: each value gets a model of its own, see below |
 | `shingle_size` | How many intervals in a row are looked at together. 8 without it. Take more for slow changes |
 | `rules` | Differences to ignore. Without them, a feature may be off by 20% |
-| `imputation_option` | What stands for an interval without documents: `ZERO`, `PREVIOUS` or `FIXED_VALUES` |
+| `imputation_option` | What stands for a missing value: `ZERO`, `PREVIOUS` or `FIXED_VALUES` |
 | `result_index` | An index of your own for the results, whose name begins with `opensearch-ad-plugin-result-` |
 
+In an interval without documents, an average is missing and a sum or a count is 0. So count documents to notice when they
+stop coming. (Until vNEXT every such interval was missing.)
+
 `POST …/detectors/_validate` checks the same body without storing it, and `…/_validate/model` also whether there are enough
-documents to learn from.
+documents to learn from. `POST …/detectors/_suggest/detection_interval,history,window_delay` looks at the documents and says
+what would suit them (vNEXT).
 
 ## Try it on what you have
 
@@ -98,6 +102,8 @@ intervals with documents. Until then `_profile` says `INIT`, and after that `RUN
 What a model has learned survives a restart, and in a cluster the next manager goes on with it. The detector then catches
 up on what it missed: the last 1000 intervals, or 10 with a `category_field`.
 
+To know what comes next instead, make a [forecaster](../forecasting/).
+
 To be told, make a [monitor](../alerting/) over `.opendistro-anomaly-results*` that looks for an `anomaly_grade` above 0.7,
 or whatever is worth a message to you.
 
@@ -139,5 +145,5 @@ name a search pipeline (403).
 The forest is the same: for the same rows and the same random numbers it gives the same scores as the library that OpenSearch
 uses. Since random numbers differ from run to run, two runs of either differ in the last digits.
 
-Missing are `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index` and the settings
+Missing are insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index` and the settings
 `plugins.anomaly_detection.*`. The other differences are in the [compatibility table](../../reference/compatibility/).

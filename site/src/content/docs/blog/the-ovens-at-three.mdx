@@ -1,0 +1,82 @@
+---
+title: 'The ovens at three'
+description: "Three meters, four weeks of hours, and one question: who takes the most power tomorrow, and when? Edgewit now has OpenSearch's forecasting, and its answer comes with a range."
+date: 2027-01-02T16:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'A detector tells you that something is odd. It tells you afterwards.'
+---
+
+A bakery, an office and a public sauna share one connection to the grid. The bakery heats its ovens at night, the office runs by day, the
+sauna in the evening. What the connection costs depends on the highest hour, so somebody has a list of who may turn what on, and when.
+
+Edgewit has known since December what is [odd](../six-amps-is-not-too-much/) in such numbers. It says so when the hour is over. For a list
+you have to know it the day before.
+
+## Ask for tomorrow
+
+```json
+POST _plugins/_forecast/forecasters
+{
+  "name": "meters",
+  "time_field": "at",
+  "indices": ["meters"],
+  "category_field": ["meter"],
+  "feature_attributes": [{
+    "feature_name": "kwh",
+    "feature_enabled": true,
+    "aggregation_query": { "kwh": { "sum": { "field": "kwh" } } }
+  }],
+  "forecast_interval": { "period": { "interval": 60, "unit": "Minutes" } },
+  "horizon": 24,
+  "shingle_size": 24,
+  "history": 600
+}
+```
+
+We made four weeks of hours for the three, with a tenth of noise in each, and had the forecaster run once. This is what it says about
+the bakery on the next morning:
+
+| Hour | Most likely | Range |
+|---|---|---|
+| 00:00 | 2.5 kWh | 0.7 to 2.7 |
+| 01:00 | 12.1 kWh | 10.2 to 13.2 |
+| 02:00 | 24.7 kWh | 22.8 to 26.6 |
+| 03:00 | 32.1 kWh | 30.1 to 36.8 |
+| 04:00 | 30.5 kWh | 19.5 to 31.6 |
+| 05:00 | 21.0 kWh | 17.9 to 21.8 |
+
+Nobody told it about ovens. And `_topForecasts` puts the three in order: the bakery with 32.1, the sauna with 29.8, the office with 14.9.
+
+## Was it right before
+
+A forecast is easy to make. So a trial does not only look ahead from now. It walks through the history and writes down, after each hour,
+what it expected then. What came is in the same index. Over the last 177 hours that can be compared, the forecasts for a day ahead were off
+by this much:
+
+| Meter | Highest hour | Off by, on average | Inside the range |
+|---|---|---|---|
+| Bakery | 33 kWh | 0.85 kWh | 98% |
+| Sauna | 29 kWh | 0.95 kWh | 98% |
+| Office | 15 kWh | 1.26 kWh | 100% |
+
+## What it could not do
+
+Our first try looked at eight hours in a row, as it does when you say nothing. For the bakery it saw 2.0 kWh all night long, hour after
+hour, and never the ovens: eight quiet hours look the same at ten in the evening and at four in the afternoon. With `shingle_size` 24 it
+sees a whole day, and knows which quiet hour it is in.
+
+Then we gave it oil tanks. They empty slowly and are filled when the truck comes. It was fine with two of them and lost with the third,
+which is filled every twelve days. A truck has no rhythm that you could read from a tank. The range said so: from 1% to 60% for the third day.
+Look at the range first.
+
+## The same numbers
+
+OpenSearch forecasts with a library in Java. We ran it over eight series, with a new level, missing rows, spikes, wrote down every
+forecast, and wrote ours until all were equal. Then we asked OpenSearch itself 88 times for a forecaster, and another 190 questions about
+them.
+
+One thing we found on the way goes for [detectors](../../guides/anomaly-detection/) too: an hour without documents has a sum of 0. Edgewit
+had called it missing. A detector that counts documents now notices when they stop coming, which is the alarm you want most.
+
+The guide is [Forecasting](../../guides/forecasting/), and [Upgrading to 38.0](../../project/upgrading-to-38/) says what to look at first.

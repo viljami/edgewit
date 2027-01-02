@@ -11,6 +11,7 @@ first change is ready, so there are many of them.
 
 | Major version | Released | What changed for existing users | Upgrade |
 |---|---|---|---|
+| **38** | 2 January 2027 | A sidecar plugin cannot be named `_forecast`, and a detector counts 0 when no documents come | [Upgrading to 38.0](../upgrading-to-38/) |
 | **37** | 30 December 2026 | Conditions of monitors and scripts in `lang: expression` are read as OpenSearch reads them; a few that only Edgewit took are errors | [Upgrading to 37.0](../upgrading-to-37/) |
 | **36** | 30 December 2026 | A sidecar plugin cannot have the name of an API that Edgewit serves itself, such as `_alerting` | [Upgrading to 36.0](../upgrading-to-36/) |
 | **35** | 30 December 2026 | Words and values beside PPL's `source=` are searched for, as in OpenSearch; conditions with calculations or functions belong in `where` | [Upgrading to 35.0](../upgrading-to-35/) |
@@ -50,15 +51,23 @@ first change is ready, so there are many of them.
 
 Every change since 3.45 is in the [changelog](https://github.com/viljami/edgewit/blob/main/CHANGELOG.md).
 
-## 37.x
+## 38.x
 
 {/* One file for each change, in src/content/releases/: see site/README.md. A new major version moves `latest` to its own section. */}
+
+Edgewit says what comes next: a value for each of the next intervals, and the range it will most likely lie in, for each machine or meter by itself. [The ovens at three](../../blog/the-ovens-at-three/) shows what that is good for.
+
+**[Upgrading to 38.0](../upgrading-to-38/):** rename a sidecar named `_forecast`, and look at detectors of a sum or a count whose documents come now and then.
+
+<ReleaseTable major={38} latest />
+
+## 37.x
 
 The conditions of monitors run in all of Painless, and the language `expression` works wherever OpenSearch takes it. With them, and with [`derived` fields](../../guides/scripts/#fields-that-a-script-gives) (37.2.0), scripts run wherever OpenSearch runs them: [The rule nobody ships](../../blog/the-rule-nobody-ships/).
 
 **[Upgrading to 37.0](../upgrading-to-37/):** run your monitors once with `dryrun`, and look at `lang: expression` in aggregations.
 
-<ReleaseTable major={37} latest />
+<ReleaseTable major={37} />
 
 ## 36.x
 
