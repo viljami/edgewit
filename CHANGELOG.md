@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [39.1.0](https://github.com/viljami/edgewit/compare/v39.0.0...v39.1.0) - 2027-01-02
+
+### Added
+
+- indices that only grow or are for a few, and acting as another user
+
+### Fixed
+
+- know the settings of security while it is off
+
 ## [39.0.0](https://github.com/viljami/edgewit/compare/v38.1.0...v39.0.0) - 2027-01-02
 
 ### Added
