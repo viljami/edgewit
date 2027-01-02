@@ -262,7 +262,7 @@ counts start at 0 when the server starts.
 
 ## Questions instead of queries
 
-`agentic_query_translator` has an agent write the search, and `agentic_context` shows how it came to it (since vNEXT): [Ask in your own words](../agentic-search/).
+`agentic_query_translator` has an agent write the search, and `agentic_context` shows how it came to it (since 37.4.0): [Ask in your own words](../agentic-search/).
 
 ## Pipelines elsewhere
 

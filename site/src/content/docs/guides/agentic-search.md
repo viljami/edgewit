@@ -3,7 +3,7 @@ title: Ask in your own words
 description: Agentic search in Edgewit. A search takes a question instead of a query, and a language model writes the query for it, with the rights of the user who asks.
 ---
 
-A search can take a question. An [agent](../agents/) has a language model write the query, Edgewit runs it, and the answer has hits like any other. This works since vNEXT, as in OpenSearch.
+A search can take a question. An [agent](../agents/) has a language model write the query, Edgewit runs it, and the answer has hits like any other. This works since 37.4.0, as in OpenSearch.
 
 ## Set it up
 
