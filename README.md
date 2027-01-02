@@ -44,7 +44,7 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
 - **[Anomaly detection](https://viljami.github.io/edgewit/guides/anomaly-detection/):** detectors learn what is usual in your measurements and
   say what is not, with the API of OpenSearch's plugin (23.0.0).
 - **[Forecasting](https://viljami.github.io/edgewit/guides/forecasting/):** forecasters say what comes next, and how sure that is, for each machine or
-  meter by itself, with the API of OpenSearch's plugin (vNEXT).
+  meter by itself, with the API of OpenSearch's plugin (38.0.0).
 - **[Models over the network](https://viljami.github.io/edgewit/guides/models/):** connectors to OpenAI, Cohere, Amazon Bedrock, or a model server of your own,
   with the API of OpenSearch's ML Commons plugin (22.0.0), how often they are called and how long that takes, limits for each
   user, and answers that come bit by bit (25.12.0).

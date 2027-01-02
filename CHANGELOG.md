@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [38.0.0](https://github.com/viljami/edgewit/compare/v37.7.0...v38.0.0) - 2027-01-02
+
+### Added
+
+- [**breaking**] forecasting, OpenSearch's _plugins/_forecast
+
 ## [37.7.0](https://github.com/viljami/edgewit/compare/v37.6.0...v37.7.0) - 2027-01-02
 
 ### Added
