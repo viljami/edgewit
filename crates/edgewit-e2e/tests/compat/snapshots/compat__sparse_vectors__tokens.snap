@@ -1,0 +1,504 @@
+---
+source: crates/edgewit-e2e/tests/compat/sparse_vectors.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          4.0,
+          null
+        ],
+        [
+          "0",
+          3.5,
+          null
+        ],
+        [
+          "1",
+          0.5,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "boost": 2,
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          8.0,
+          null
+        ],
+        [
+          "0",
+          7.0,
+          null
+        ],
+        [
+          "1",
+          1.0,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "method_parameters": {},
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          4.0,
+          null
+        ],
+        [
+          "0",
+          3.5,
+          null
+        ],
+        [
+          "1",
+          0.5,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "method_parameters": {
+              "heap_factor": 0.5,
+              "k": 10,
+              "top_n": 2
+            },
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          4.0,
+          null
+        ],
+        [
+          "0",
+          3.5,
+          null
+        ],
+        [
+          "1",
+          0.5,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "method_parameters": {
+              "filter": {
+                "term": {
+                  "t": "red"
+                }
+              }
+            },
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          4.0,
+          null
+        ],
+        [
+          "0",
+          3.5,
+          null
+        ],
+        [
+          "4",
+          0.0,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "boost": 2,
+            "method_parameters": {
+              "filter": {
+                "term": {
+                  "t": "red"
+                }
+              }
+            },
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          8.0,
+          null
+        ],
+        [
+          "0",
+          7.0,
+          null
+        ],
+        [
+          "4",
+          0.0,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "method_parameters": {
+              "filter": {
+                "term": {
+                  "t": "green"
+                }
+              }
+            },
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "method_parameters": {
+              "filter": {
+                "bool": {
+                  "must": [
+                    {
+                      "range": {
+                        "y": {
+                          "gte": 2
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          4.0,
+          null
+        ],
+        [
+          "1",
+          0.5,
+          null
+        ],
+        [
+          "3",
+          0.0,
+          null
+        ],
+        [
+          "4",
+          0.0,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "method_parameters": {
+              "filter": {
+                "match_all": {}
+              }
+            },
+            "query_tokens": {
+              "99": 1
+            }
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "0",
+          0.0,
+          null
+        ],
+        [
+          "1",
+          0.0,
+          null
+        ],
+        [
+          "2",
+          0.0,
+          null
+        ],
+        [
+          "3",
+          0.0,
+          null
+        ],
+        [
+          "4",
+          0.0,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "query_tokens": {
+              "a": 1
+            }
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: Query tokens should be valid integer",
+      "Query tokens should be valid integer"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "query_tokens": {
+              "-1": 1
+            }
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: Query tokens should be non-negative integer!",
+      "Query tokens should be non-negative integer!"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "query_tokens": {
+              "1": 0
+            }
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: weight must be in (0, 64.0], got: 0.0",
+      "weight must be in (0, 64.0], got: 0.0"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "query_tokens": {
+              "1": 65
+            }
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: weight must be in (0, 64.0], got: 65.0",
+      "weight must be in (0, 64.0], got: 65.0"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "query_tokens": {
+              "1": -1
+            }
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: weight must be in (0, 64.0], got: -1.0",
+      "weight must be in (0, 64.0], got: -1.0"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "analyzer": "standard",
+            "query_text": "1 2"
+          }
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          4.0,
+          null
+        ],
+        [
+          "0",
+          2.0,
+          null
+        ],
+        [
+          "1",
+          0.25,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "v": {
+            "analyzer": "standard",
+            "query_text": "one"
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: Query tokens should be valid integer",
+      "Query tokens should be valid integer"
+    ]
+  ]
+]

@@ -163,14 +163,10 @@ fn the_trace_shows_each_processor_and_a_pipeline_processor_first() {
 }
 
 #[test]
-fn unknown_and_unsupported_processors_are_refused() {
+fn unknown_processors_and_wrong_options_are_refused() {
     assert_eq!(
         refusal(&json!({"nope": {}})),
         "No processor type exists with name [nope]"
-    );
-    assert_eq!(
-        refusal(&json!({"text_image_embedding": {}})),
-        "the [text_image_embedding] processor is not supported by Edgewit"
     );
     assert_eq!(
         refusal(&json!({"set": {"field": "a", "value": 1, "on_failure": []}})),

@@ -182,3 +182,39 @@ fn a_use_case_is_refused(#[case] name: &str, #[case] body: Option<Value>, #[case
     assert_eq!(refusal.status, 400);
     assert!(refusal.reason.starts_with(reason), "{}", refusal.reason);
 }
+
+#[test]
+fn a_search_for_images_gets_a_vector_of_each_text_and_image() {
+    let own = made(
+        "multimodal_search",
+        &json!({"text_image_embedding.embedding": "v", "create_ingest_pipeline.model_id": "m"}),
+    );
+    assert_eq!(own["use_case"], "MULTIMODAL_SEARCH");
+    let fields = json!({"text": "image_description", "image": "image_binary"});
+    let embed = |model: &str, vector: &str| json!([{"text_image_embedding": {"model_id": model, "embedding": vector, "field_map": fields}}]);
+    let processors =
+        |made: &Value| configurations(made, "create_ingest_pipeline")["processors"].clone();
+    assert_eq!(processors(&own), embed("m", "v"));
+    let index = configurations(&own, "create_index");
+    let method = json!({"engine": "lucene", "name": "hnsw", "parameters": {}});
+    assert_eq!(
+        index["mappings"]["properties"],
+        json!({
+            "v": {"type": "knn_vector", "dimension": "1024", "method": method},
+            "image_description": {"type": "text"},
+            "image_binary": {"type": "text"},
+        })
+    );
+    let titan = made("multimodal_search_with_bedrock_titan", &json!({}));
+    assert_eq!(
+        processors(&titan),
+        embed("${{register_model.model_id}}", "vector_embedding")
+    );
+    let connector = &node(&titan, "create_connector")["user_inputs"]["parameters"];
+    assert!(
+        connector
+            .to_string()
+            .contains("input_docs_processed_step_size"),
+        "{connector}"
+    );
+}

@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{is_decimal, parse_double, parse_long, refusal};
+use super::{decode, is_decimal, parse_double, parse_long, refusal};
 
 #[rstest]
 #[case::digits("5", Some(5))]
@@ -72,4 +72,23 @@ fn what_java_says_of_no_number(#[case] text: &str, #[case] reason: &str) {
 #[case::empty("", false)]
 fn decimals(#[case] text: &str, #[case] is_one: bool) {
     assert_eq!(is_decimal(text), is_one);
+}
+
+#[rstest]
+#[case("10", Some(10))]
+#[case("-10", Some(-10))]
+#[case("+10", Some(10))]
+#[case("0x1F", Some(31))]
+#[case("-#f", Some(-15))]
+#[case("010", Some(8))]
+#[case("0", Some(0))]
+#[case("09", None)]
+#[case("-2147483648", Some(i32::MIN))]
+#[case("2147483648", None)]
+#[case("--1", None)]
+#[case("0x", None)]
+#[case("", None)]
+#[case(" 1", None)]
+fn a_whole_number_is_read_as_integer_decode_does(#[case] text: &str, #[case] read: Option<i32>) {
+    assert_eq!(decode(text), read);
 }

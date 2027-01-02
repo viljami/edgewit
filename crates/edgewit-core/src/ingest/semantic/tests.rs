@@ -202,6 +202,10 @@ impl Target for Stored {
         self.0.as_object().cloned()
     }
 
+    fn by_number(&self, _: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     fn max_tokens(&self, _: &str) -> usize {
         100
     }

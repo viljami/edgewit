@@ -212,3 +212,48 @@ async fn a_model_that_finds_no_words_fails_the_search_and_the_write(#[future(awt
     let search = app.call("POST /_search", Some(query)).await;
     assert_eq!((search.0, reason(&search.1)), (400, why));
 }
+
+/// The fields of one document get words or the numbers of tokens, as their types want, and so do the questions to them.
+#[rstest]
+#[tokio::test]
+async fn a_sparse_vector_gets_the_numbers_of_tokens(#[future(awt)] node: App) {
+    deployed(&node, "s", "SPARSE_ENCODING").await;
+    deployed(&node, "t", "SPARSE_TOKENIZE").await;
+    let counts = json!({"persistent": {"plugins.neural_search.stats_enabled": true}});
+    node.done("PUT /_cluster/settings", counts).await;
+    let (text, words) = expected(2);
+    let encode = json!({"sparse_encoding": {"model_id": "s", "field_map": {"t": "v", "u": "w"}}});
+    node.done(&put("encode"), json!({"processors": [encode]}))
+        .await;
+    let fields = json!({"w": {"type": "rank_features"},
+        "v": {"type": "sparse_vector", "method": {"name": "seismic"}}});
+    let index =
+        json!({"settings": {"default_pipeline": "encode"}, "mappings": {"properties": fields}});
+    node.done("PUT /texts", index).await;
+    let document = json!({"t": text, "u": text});
+    let (status, answer) = node
+        .call("PUT /texts/_doc/0?refresh=true", Some(document))
+        .await;
+    assert_eq!(status, 201, "{answer}");
+    let stored = node.seen("/texts/_doc/0").await;
+    assert_near(&stored["_source"]["w"], &words);
+    let numbers = stored["_source"]["v"].as_object().expect("an object");
+    assert_eq!(numbers.len(), words.len());
+    assert!(numbers.keys().all(|token| token.parse::<u32>().is_ok()));
+    let asked = |field: &str| json!({"query": {"neural_sparse": {field: {"query_text": text, "model_id": "t"}}}});
+    let by_number = found(&node, "POST /texts/_search", asked("v")).await;
+    assert_eq!(by_number.len(), 1);
+    assert_eq!(
+        found(&node, "POST /texts/_search", asked("w")).await,
+        by_number
+    );
+    let stats = node.seen("/_plugins/_neural/stats").await;
+    let counted = &stats["all_nodes"];
+    assert_eq!(
+        [
+            &counted["processors"]["ingest"]["sparse_encoding_seismic_executions"],
+            &counted["query"]["neural_sparse"]["seismic_query_requests"],
+        ],
+        [1, 1]
+    );
+}

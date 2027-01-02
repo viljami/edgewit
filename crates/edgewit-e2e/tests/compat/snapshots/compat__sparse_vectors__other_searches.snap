@@ -1,0 +1,334 @@
+---
+source: crates/edgewit-e2e/tests/compat/sparse_vectors.rs
+expression: said
+---
+[
+  [
+    {
+      "query": {
+        "nested": {
+          "path": "o",
+          "query": {
+            "neural_sparse": {
+              "o.v": {
+                "method_parameters": {},
+                "query_tokens": {
+                  "1": 2.0,
+                  "2": 1.0
+                }
+              }
+            }
+          },
+          "score_mode": "max"
+        }
+      }
+    },
+    [
+      [
+        [
+          "1",
+          6.0,
+          null
+        ],
+        [
+          "3",
+          5.0,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "bool": {
+          "filter": [
+            {
+              "term": {
+                "t": "red"
+              }
+            }
+          ],
+          "must": [
+            {
+              "neural_sparse": {
+                "v": {
+                  "method_parameters": {},
+                  "query_tokens": {
+                    "1": 2.0,
+                    "2": 1.0
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    [
+      [
+        [
+          "2",
+          4.0,
+          null
+        ],
+        [
+          "0",
+          3.5,
+          null
+        ]
+      ],
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "x": {
+            "method_parameters": {
+              "filter": {
+                "match_all": {}
+              }
+            },
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: [neural_sparse] query only works on [rank_features] fields",
+      "[neural_sparse] query only works on [rank_features] fields"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "neural_sparse": {
+          "none": {
+            "method_parameters": {},
+            "query_tokens": {
+              "1": 2.0,
+              "2": 1.0
+            }
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: [neural_sparse] query only works on [rank_features] fields",
+      "[neural_sparse] query only works on [rank_features] fields"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "term": {
+          "v": 1
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: Queries on [sparse_vector] fields are not supported",
+      "Queries on [sparse_vector] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "match": {
+          "v": "1"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: Queries on [sparse_vector] fields are not supported",
+      "Queries on [sparse_vector] fields are not supported"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "exists": {
+          "field": "v"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: [sparse_vector] fields do not support [exists] queries",
+      "[sparse_vector] fields do not support [exists] queries"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "range": {
+          "v": {
+            "gte": 1
+          }
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "failed to create query: Field [v] of type [sparse_vector] does not support range queries",
+      "Field [v] of type [sparse_vector] does not support range queries"
+    ]
+  ],
+  [
+    {
+      "query": {
+        "prefix": {
+          "v": "1"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "Can only use prefix queries on keyword and text fields - not on [v] which is of type [sparse_vector]",
+      null
+    ]
+  ],
+  [
+    {
+      "query": {
+        "wildcard": {
+          "v": "*"
+        }
+      }
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "Can only use wildcard queries on keyword and text fields - not on [v] which is of type [sparse_vector]",
+      null
+    ]
+  ],
+  [
+    {
+      "sort": [
+        "v"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "[sparse_vector] fields do not support sorting, scripting or aggregating",
+      null
+    ]
+  ],
+  [
+    {
+      "aggs": {
+        "a": {
+          "terms": {
+            "field": "v"
+          }
+        }
+      },
+      "size": 0
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "[sparse_vector] fields do not support sorting, scripting or aggregating",
+      null
+    ]
+  ],
+  [
+    {
+      "docvalue_fields": [
+        "v"
+      ]
+    },
+    [
+      "search_phase_execution_exception",
+      "all shards failed",
+      "[sparse_vector] fields do not support sorting, scripting or aggregating",
+      null
+    ]
+  ],
+  [
+    {
+      "fields": [
+        "v"
+      ],
+      "sort": [
+        "y"
+      ]
+    },
+    [
+      [
+        [
+          "0",
+          null,
+          {
+            "v": [
+              {
+                "1": 1.5,
+                "2": 0.5
+              }
+            ]
+          }
+        ],
+        [
+          "1",
+          null,
+          {
+            "v": [
+              {
+                "1": 0.25,
+                "3": "2"
+              }
+            ]
+          }
+        ],
+        [
+          "2",
+          null,
+          {
+            "v": [
+              {
+                "2": 4,
+                "4": null
+              }
+            ]
+          }
+        ],
+        [
+          "3",
+          null,
+          {
+            "v": [
+              {
+                "7": 1
+              }
+            ]
+          }
+        ],
+        [
+          "4",
+          null,
+          null
+        ]
+      ],
+      null
+    ]
+  ]
+]

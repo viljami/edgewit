@@ -1,6 +1,7 @@
 //! What a text gets from a sparse model. A word is found with the number of its letters. The errors are those of
 //! OpenSearch 3.10.1. What is the same as for vectors is in the tests of `text_embedding`.
 
+use edgewit_neural_stats::usage::SEISMIC_ENCODING;
 use rstest::rstest;
 use serde_json::{Map, Value, json};
 
@@ -70,6 +71,10 @@ impl Target for Stored {
         self.0.as_object().cloned()
     }
 
+    fn by_number(&self, _: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     fn max_tokens(&self, _: &str) -> usize {
         0
     }
@@ -100,4 +105,69 @@ fn wrong_options_are_refused(#[case] mut options: Value, #[case] expected: &str)
     options["model_id"] = json!("m");
     options["field_map"] = json!({"a": "w"});
     assert_eq!(refusal(&json!({"sparse_encoding": options})), expected);
+}
+
+/// The index `logs`, whose fields at these paths take numbers.
+struct Numbered(&'static [&'static str]);
+
+impl Target for Numbered {
+    fn stored(&self, _: &str, _: &str, _: Option<&str>) -> Option<Map<String, Value>> {
+        None
+    }
+
+    fn by_number(&self, index: &str) -> Vec<String> {
+        assert_eq!(index, "logs");
+        self.0.iter().map(|path| (*path).to_owned()).collect()
+    }
+
+    fn max_tokens(&self, _: &str) -> usize {
+        0
+    }
+}
+
+#[rstest]
+#[case::none(&["other"], json!(["word", "word", "word"]), 0)]
+#[case::one(&["v"], json!(["number", "word", "word"]), 1)]
+#[case::in_an_object(&["o.w"], json!(["word", "number", "word"]), 1)]
+#[case::of_a_list(&["l.sparse_encoding"], json!(["word", "word", "number"]), 1)]
+#[case::all(&["v", "o.w", "l"], json!(["number", "number", "number"]), 1)]
+fn a_field_for_numbers_gets_numbers(
+    #[case] paths: &'static [&'static str],
+    #[case] expected: Value,
+    #[case] counted: usize,
+) {
+    let options = json!({"model_id": "m", "field_map": {"a": "v", "o": {"b": "w"}, "c": "l"}});
+    let pipeline = json!({"processors": [{"sparse_encoding": options}]});
+    let pipeline = Pipeline::parse("p", &pipeline, &Stores::default()).unwrap();
+    let source = json!({"a": "x", "o": {"b": "x"}, "c": ["x"]});
+    let lookup = |_: &str| None;
+    let target = Numbered(paths);
+    let mut models = Models::default();
+    for is_first in [true, false] {
+        let mut doc = document(&source);
+        let mut used = Vec::new();
+        let mut env = Env {
+            models: Some(&mut models),
+            target: Some(&target),
+            used: Some(&mut used),
+            ..Env::new(&lookup)
+        };
+        pipeline.run("p", &mut doc, &mut env).unwrap();
+        assert_eq!(models.take_wait(), is_first);
+        for request in models.requests() {
+            let word = match request.wish {
+                Wish::Tokens => "number",
+                _ => "word",
+            };
+            models.answer(request, Ok(vec![json!({word: 1})]));
+        }
+        if !is_first {
+            let ctx = doc.ctx();
+            let places = [&ctx["v"], &ctx["o"]["w"], &ctx["l"][0]["sparse_encoding"]];
+            let found = places.map(|words| words.as_object().unwrap().keys().next().unwrap());
+            assert_eq!(json!(found), expected);
+            let numbered = used.iter().filter(|usage| **usage == SEISMIC_ENCODING);
+            assert_eq!(numbered.count(), counted);
+        }
+    }
 }

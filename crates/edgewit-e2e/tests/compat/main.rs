@@ -354,6 +354,7 @@ mod sort_parameters;
 mod source_param;
 mod source_shapes;
 mod spans;
+mod sparse_vectors;
 mod sql;
 mod sql_conditions;
 mod sql_cursor;
