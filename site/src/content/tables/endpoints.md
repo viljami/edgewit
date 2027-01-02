@@ -234,7 +234,7 @@
 | `GET /_plugins/_knn[/{node_id}]/stats[/{stat}]` | [How often each node searched vectors](../../guides/vector-search/#count-the-searches) (25.5.0) |
 | `/_plugins/_knn/models/…` | [Trained models](../../guides/vector-search/#trained-models) that `knn_vector` fields name with `model_id` (25.9.0) |
 | `/_ltr/…`, `/_plugins/_ltr/stats` | [Learning to rank](../../guides/learning-to-rank/): feature stores with features, sets and models, for the queries `sltr`, `ltr`, `match_explorer` and `term_stat` (23.2.0), with statistics of every node (25.12.0) |
-| `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0) |
+| `/_plugins/_ml/agents/…`, `/_plugins/_ml/tools/…` | [Agents](../../guides/agents/) and their tools: make, change, search, remove and run them (23.5.0), and searches [in your own words](../../guides/agentic-search/) (vNEXT) |
 | `/_plugins/_ml/memory_containers/…` | [The memory of agents](../../guides/agent-memory/): containers, what is said, the facts out of it, and searches for them (23.5.0) |
 | `POST /_plugins/_ml/memory_containers/_retention/…`, `…/{id}/_retention/_dry_run` | [Memories that run out](../../guides/agent-memory/#memories-that-run-out): what would go, and a run now (23.7.0) |
 | `/_plugins/_ml/mcp`, `/_plugins/_ml/mcp/tools/…` | [The MCP server](../../guides/mcp-server/), and the tools that it lends to other programs (23.5.0) |

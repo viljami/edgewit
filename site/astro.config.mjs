@@ -94,6 +94,7 @@ export default defineConfig({
 						{ label: 'Answers from your documents', slug: 'guides/answers-from-documents' },
 						{ label: 'Agents', slug: 'guides/agents' },
 						{ label: 'Memory for agents', slug: 'guides/agent-memory' },
+						{ label: 'Ask in your own words', slug: 'guides/agentic-search' },
 						{ label: 'MCP server', slug: 'guides/mcp-server' },
 						{ label: 'Learn from rows of numbers', slug: 'guides/learn-from-rows' },
 						{ label: 'Models inside Edgewit', slug: 'guides/models-inside-edgewit' },
