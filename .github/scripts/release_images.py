@@ -56,7 +56,9 @@ def api(path: str, *args: str):
 
 def report(tag: str, run: dict) -> None:
     title = f"Release {tag} has no image: its CI run keeps failing"
-    if any(issue["title"] == title for issue in api("issues?state=open&per_page=100")):
+    # A closed one counts too: whoever closed it knows, and opening it again every half hour tells them nothing new.
+    opened = api("issues?state=all&creator=github-actions%5Bbot%5D&per_page=100")
+    if any(issue["title"] == title for issue in opened):
         return
     body = (f"[The CI run of {tag}]({run['html_url']}) failed {run['run_attempt']} times, so its image is not "
             "published. Once the cause is fixed or gone, run its failed jobs again from that page.")
