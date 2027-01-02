@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [39.2.0](https://github.com/viljami/edgewit/compare/v39.1.0...v39.2.0) - 2027-01-02
+
+### Added
+
+- switched-off requests, audited items of a bulk and revoked certificates ([#986](https://github.com/viljami/edgewit/pull/986))
+
+### Fixed
+
+- cap regression _train epochs to stop an ordinary-user CPU DoS
+
 ## [39.1.0](https://github.com/viljami/edgewit/compare/v39.0.0...v39.1.0) - 2027-01-02
 
 ### Added
