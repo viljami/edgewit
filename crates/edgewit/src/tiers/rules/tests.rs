@@ -218,7 +218,10 @@ fn the_nodes_need_room_below_the_low_watermark(
 ) {
     let check = |free, others: &[IndexMeta]| {
         let held = [std::slice::from_ref(&meta), others].concat();
-        let state = cluster(&held, false, free);
+        let mut state = cluster(&held, false, free);
+        // The disks of the other tier are full, which does not matter.
+        let other = if to == Tier::Warm { "d" } else { "w" };
+        state.disk.get_mut(other).unwrap().free = 0;
         let wanted = Move {
             meta: &meta,
             to,

@@ -186,6 +186,35 @@ async fn a_node_that_is_hot_and_warm_has_nothing_to_move(warm_too: Alone) {
     }
 }
 
+/// Only an index that is already on its way there is left to go on.
+#[rstest]
+#[case::there_already(true, "warm", "WARM", "HOT")]
+#[case::on_its_way_there(false, "hot", "HOT_TO_WARM", "WARM")]
+#[tokio::test]
+async fn an_index_moves_only_from_the_other_tier(
+    warm_too: Alone,
+    #[case] has_arrived: bool,
+    #[case] to: &str,
+    #[case] is: &str,
+    #[case] must_be: &str,
+) {
+    if has_arrived {
+        warm_too.send("POST", "/logs/_tier/warm").await;
+    } else {
+        warm_too.set_out();
+    }
+    let answer = warm_too.send("POST", &format!("/logs/_tier/{to}")).await;
+    assert_eq!(answer.status_code(), StatusCode::BAD_REQUEST);
+    let to = to.to_uppercase();
+    assert_eq!(
+        answer.json::<Value>()["error"]["reason"],
+        format!(
+            "Cannot migrate index [logs] to {to} tier: index is currently in [{is}] tier. Index must be in {must_be} \
+             tier to perform this migration."
+        )
+    );
+}
+
 #[rstest]
 #[tokio::test]
 async fn a_move_shows_until_it_is_cancelled(hot: Alone) {
