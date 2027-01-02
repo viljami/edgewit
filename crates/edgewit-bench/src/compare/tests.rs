@@ -20,7 +20,10 @@ fn flags_set_targets_and_limits() {
 
 #[test]
 fn a_server_can_be_left_out() {
-    let options = options(&args("--data d.json --opensearch none --quickwit none")).unwrap();
+    let options = options(&args(
+        "--data d.json --opensearch none --quickwit none --elasticsearch none",
+    ))
+    .unwrap();
     assert_eq!(options.targets.len(), 1);
     assert_eq!(options.targets[0].name, "edgewit");
 }
@@ -55,16 +58,17 @@ fn load_flags_set_client_counts_and_duration() {
 }
 
 #[test]
-fn quickwit_is_a_third_target() {
+fn quickwit_and_elasticsearch_are_targets_too() {
     let parsed = options(&args(
         "--data d.json --quickwit http://q:7280 --quickwit-container qw",
     ))
     .unwrap();
-    assert_eq!(parsed.targets.len(), 3);
+    assert_eq!(parsed.targets.len(), 4);
+    assert_eq!(parsed.targets[3].name, "elasticsearch");
     assert_eq!(parsed.targets[2].url(), "http://q:7280");
     assert_eq!(parsed.targets[2].container.as_deref(), Some("qw"));
     let parsed = options(&args("--data d.json --quickwit none")).unwrap();
-    assert_eq!(parsed.targets.len(), 2);
+    assert_eq!(parsed.targets.len(), 3);
 }
 
 #[test]

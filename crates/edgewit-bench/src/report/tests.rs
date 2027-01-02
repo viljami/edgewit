@@ -34,15 +34,17 @@ fn report_compares_servers_side_by_side() {
         server: server.to_owned(),
         docs: 1000,
         ingest: Duration::from_secs(2),
+        rss_idle: Some(30 << 20),
         rss_after_ingest: Some(100 << 20),
         rss_after_searches: None,
         disk_bytes: Some(10 << 20),
+        start: Some(Duration::from_millis(250)),
         timings: vec![timing("term", &[ms], total)],
         loads: Vec::new(),
     };
     let report = markdown(&[run("edgewit", 2, "5 eq"), run("opensearch", 6, "5 eq")]);
     assert!(
-        report.contains("| edgewit | 1000 | 2.0 | 500 | 100 | – | 10 |"),
+        report.contains("| edgewit | 1000 | 2.0 | 500 | 30 | 100 | – | 10 | 0.25 |"),
         "{report}"
     );
     assert!(
