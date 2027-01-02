@@ -4,8 +4,9 @@
 #
 #   EDGEWIT_IMAGE=ghcr.io/viljami/edgewit:latest bench/compare/run.sh
 #
-# ROUNDS (3), SERVERS, OUT (bench/compare/out), SETTLE (30 seconds) and ARGS (more flags of `edgewit-bench compare`)
-# change it.
+# READINGS=2592000 loads that many generated sensor readings (30 days of 20 sensors) in place of the web server logs, and
+# sends the searches of a dashboard. ROUNDS (3), SERVERS, OUT (bench/compare/out), SETTLE (30 seconds) and ARGS (more
+# flags of `edgewit-bench compare`) change it too.
 set -eu
 here="$(dirname "$0")"
 out="${OUT:-$here/out}"
@@ -23,7 +24,11 @@ url() {
   esac
 }
 
-data="$("$here/fetch.sh")"
+if [ -n "${READINGS:-}" ]; then
+  documents="--readings $READINGS"
+else
+  documents="--data $("$here/fetch.sh")"
+fi
 mkdir -p "$out"
 cargo build --release -p edgewit-bench
 bench="${CARGO_TARGET_DIR:-target}/release/edgewit-bench"
@@ -40,7 +45,7 @@ for round in $(seq "${ROUNDS:-3}"); do
       [ "$other" = "$server" ] || others="$others --$other none"
     done
     # shellcheck disable=SC2086
-    "$bench" compare --data "$data" --load 1,4,16 $others "--$server-container" "compare-$server" \
+    "$bench" compare $documents --load 1,4,16 $others "--$server-container" "compare-$server" \
       --out "$out/$server-$round.md" ${ARGS:-}
   done
 done
