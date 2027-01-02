@@ -112,6 +112,11 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ),
     ("/_plugins/_asynchronous_search/stats", &["get"]),
     ("/_plugins/_asynchronous_search/{id}", &["delete", "get"]),
+    ("/_plugins/_directquery/_query/{source}", &["post"]),
+    (
+        "/_plugins/_directquery/_resources/{source}/{path}",
+        &["delete", "get", "post"],
+    ),
     ("/_plugins/_flow_framework/workflow", &["post"]),
     (
         "/_plugins/_flow_framework/workflow/_search",
@@ -337,7 +342,10 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ("/_plugins/_ppl", &["post"]),
     ("/_plugins/_ppl/_explain", &["post"]),
     ("/_plugins/_ppl/stats", &["get", "post"]),
-    ("/_plugins/_query/_datasources", &["get"]),
+    (
+        "/_plugins/_query/_datasources",
+        &["get", "patch", "post", "put"],
+    ),
     ("/_plugins/_query/_datasources/{name}", &["delete", "get"]),
     ("/_plugins/_query/settings", &["put"]),
     ("/_plugins/_refresh_search_analyzers", &["post"]),

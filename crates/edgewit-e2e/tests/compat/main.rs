@@ -7,6 +7,7 @@
 mod call;
 #[path = "../common/cluster_settings.rs"]
 mod cluster_settings;
+mod data_sources;
 #[path = "../common/index.rs"]
 mod index;
 #[path = "../common/rejection.rs"]
