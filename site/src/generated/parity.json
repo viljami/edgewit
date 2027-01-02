@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 764,
+	"served": 774,
 	"areas": [
 		{
 			"area": "core",
@@ -64,14 +64,8 @@
 		{
 			"area": "indices",
 			"total": 123,
-			"served": 118,
-			"missing": [
-				"POST /_tier/_cancel/{index}",
-				"GET /_tier/all",
-				"GET /{index}/_tier",
-				"POST /{index}/_tier/hot",
-				"POST /{index}/_tier/warm"
-			]
+			"served": 123,
+			"missing": []
 		},
 		{
 			"area": "ingest",
@@ -196,14 +190,8 @@
 		{
 			"area": "security",
 			"total": 88,
-			"served": 83,
-			"missing": [
-				"GET /_plugins/_security/api/cache",
-				"POST /_plugins/_security/api/cache",
-				"PUT /_plugins/_security/api/cache",
-				"POST /_plugins/_security/api/migrate",
-				"GET /_plugins/_security/api/validate"
-			]
+			"served": 88,
+			"missing": []
 		},
 		{
 			"area": "security_analytics",
