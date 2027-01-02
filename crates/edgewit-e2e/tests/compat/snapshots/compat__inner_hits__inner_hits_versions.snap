@@ -1,0 +1,315 @@
+---
+source: crates/edgewit-e2e/tests/compat/inner_hits.rs
+expression: all
+---
+[
+  [
+    {
+      "size": 1,
+      "version": true
+    },
+    [
+      {
+        "o": [
+          {
+            "_id": "1",
+            "_nested": {
+              "field": "o",
+              "offset": 0
+            },
+            "_score": 1.0,
+            "_version": 2,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    {
+      "seq_no_primary_term": true
+    },
+    [
+      500,
+      "all shards failed",
+      "unsupported_operation_exception",
+      "nested documents are not assigned sequence numbers",
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "explain": false,
+      "seq_no_primary_term": "false",
+      "size": 1,
+      "version": ""
+    },
+    [
+      {
+        "o": [
+          {
+            "_id": "1",
+            "_nested": {
+              "field": "o",
+              "offset": 0
+            },
+            "_score": 1.0,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    {
+      "seq_no_primary_term": true,
+      "version": true
+    },
+    [
+      {
+        "answer": [
+          {
+            "_id": "2",
+            "_primary_term": 1,
+            "_score": 1.0,
+            "_seq_no": 2,
+            "_version": 1,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          },
+          {
+            "_id": "3",
+            "_primary_term": 1,
+            "_score": 1.0,
+            "_seq_no": 4,
+            "_version": 2,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "o.k"
+      }
+    },
+    [
+      {
+        "o": [
+          {
+            "_id": "1",
+            "_nested": {
+              "field": "o",
+              "offset": 0
+            },
+            "_score": 1.0,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          },
+          {
+            "_id": "1",
+            "_nested": {
+              "field": "o",
+              "offset": 1
+            },
+            "_score": 1.0,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          },
+          {
+            "_id": "1",
+            "_nested": {
+              "field": "o",
+              "offset": 2
+            },
+            "_score": 1.0,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "no"
+      }
+    },
+    [
+      {
+        "answer": [
+          {
+            "_id": "2",
+            "_score": 1.0,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          },
+          {
+            "_id": "3",
+            "_score": 1.0,
+            "says where": [
+              false,
+              false,
+              false
+            ]
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    {
+      "collapse": {}
+    },
+    [
+      400,
+      "[1:47] [inner_hits] failed to parse field [collapse]",
+      "parsing_exception",
+      "Invalid token in the inner collapse",
+      1,
+      47
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "x": 1
+      }
+    },
+    [
+      400,
+      "[1:47] [inner_hits] failed to parse field [collapse]",
+      "parsing_exception",
+      "Invalid token in the inner collapse",
+      1,
+      47
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": 1
+      }
+    },
+    [
+      400,
+      "[1:55] [inner_hits] failed to parse field [collapse]",
+      "parsing_exception",
+      "Invalid token in the inner collapse",
+      1,
+      55
+    ]
+  ],
+  [
+    {
+      "collapse": {
+        "field": "o.k",
+        "inner_hits": {}
+      }
+    },
+    [
+      400,
+      "[1:61] [inner_hits] failed to parse field [collapse]",
+      "parsing_exception",
+      "Invalid token in the inner collapse",
+      1,
+      61
+    ]
+  ],
+  [
+    {
+      "collapse": "o.k"
+    },
+    [
+      400,
+      "[1:46] [inner_hits] collapse doesn't support values of type: VALUE_STRING",
+      "x_content_parse_exception",
+      "[1:46] [inner_hits] collapse doesn't support values of type: VALUE_STRING",
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "explain": 1
+    },
+    [
+      400,
+      "[1:45] [inner_hits] explain doesn't support values of type: VALUE_NUMBER",
+      "x_content_parse_exception",
+      "[1:45] [inner_hits] explain doesn't support values of type: VALUE_NUMBER",
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "explain": "x"
+    },
+    [
+      400,
+      "[1:45] [inner_hits] failed to parse field [explain]",
+      "x_content_parse_exception",
+      "[1:45] [inner_hits] failed to parse field [explain]",
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "version": null
+    },
+    [
+      400,
+      "[1:45] [inner_hits] version doesn't support values of type: VALUE_NULL",
+      "x_content_parse_exception",
+      "[1:45] [inner_hits] version doesn't support values of type: VALUE_NULL",
+      null,
+      null
+    ]
+  ],
+  [
+    {
+      "seq_no_primary_term": []
+    },
+    [
+      400,
+      "[1:57] [inner_hits] seq_no_primary_term doesn't support values of type: START_ARRAY",
+      "x_content_parse_exception",
+      "[1:57] [inner_hits] seq_no_primary_term doesn't support values of type: START_ARRAY",
+      null,
+      null
+    ]
+  ]
+]

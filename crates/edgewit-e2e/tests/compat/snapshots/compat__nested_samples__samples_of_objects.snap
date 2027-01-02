@@ -1,0 +1,859 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_samples.rs
+expression: shown.await
+---
+{
+  "all": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "back": {
+          "doc_count": 60,
+          "ids": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "0"
+              },
+              {
+                "doc_count": 1,
+                "key": "1"
+              },
+              {
+                "doc_count": 1,
+                "key": "10"
+              },
+              {
+                "doc_count": 1,
+                "key": "11"
+              },
+              {
+                "doc_count": 1,
+                "key": "12"
+              },
+              {
+                "doc_count": 1,
+                "key": "13"
+              },
+              {
+                "doc_count": 1,
+                "key": "14"
+              },
+              {
+                "doc_count": 1,
+                "key": "15"
+              },
+              {
+                "doc_count": 1,
+                "key": "16"
+              },
+              {
+                "doc_count": 1,
+                "key": "17"
+              },
+              {
+                "doc_count": 1,
+                "key": "18"
+              },
+              {
+                "doc_count": 1,
+                "key": "19"
+              },
+              {
+                "doc_count": 1,
+                "key": "2"
+              },
+              {
+                "doc_count": 1,
+                "key": "20"
+              },
+              {
+                "doc_count": 1,
+                "key": "21"
+              },
+              {
+                "doc_count": 1,
+                "key": "22"
+              },
+              {
+                "doc_count": 1,
+                "key": "23"
+              },
+              {
+                "doc_count": 1,
+                "key": "24"
+              },
+              {
+                "doc_count": 1,
+                "key": "25"
+              },
+              {
+                "doc_count": 1,
+                "key": "26"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 40
+          }
+        },
+        "colours": {
+          "buckets": [
+            {
+              "doc_count": 50,
+              "key": "black"
+            },
+            {
+              "doc_count": 50,
+              "key": "blue"
+            },
+            {
+              "doc_count": 25,
+              "key": "green"
+            },
+            {
+              "doc_count": 25,
+              "key": "red"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "counts": {
+          "value": 285.0
+        },
+        "doc_count": 150,
+        "notes": {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 80,
+                "key": "bob"
+              },
+              {
+                "doc_count": 70,
+                "key": "ann"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 150
+        }
+      }
+    }
+  },
+  "in another sample": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "doc_count": 12,
+        "x": {
+          "back": {
+            "doc_count": 2,
+            "ids": {
+              "buckets": [
+                {
+                  "doc_count": 1,
+                  "key": "1"
+                },
+                {
+                  "doc_count": 1,
+                  "key": "8"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            }
+          },
+          "colours": {
+            "buckets": [
+              {
+                "doc_count": 2,
+                "key": "black"
+              },
+              {
+                "doc_count": 2,
+                "key": "blue"
+              },
+              {
+                "doc_count": 1,
+                "key": "green"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "counts": {
+            "value": 10.0
+          },
+          "doc_count": 5,
+          "notes": {
+            "by": {
+              "buckets": [
+                {
+                  "doc_count": 4,
+                  "key": "bob"
+                },
+                {
+                  "doc_count": 2,
+                  "key": "ann"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "doc_count": 6
+          }
+        }
+      }
+    }
+  },
+  "in each bucket": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "buckets": [
+          {
+            "doc_count": 50,
+            "key": "black",
+            "x": {
+              "back": {
+                "doc_count": 1,
+                "ids": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": "1"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                }
+              },
+              "colours": {
+                "buckets": [
+                  {
+                    "doc_count": 2,
+                    "key": "black"
+                  }
+                ],
+                "doc_count_error_upper_bound": 0,
+                "sum_other_doc_count": 0
+              },
+              "counts": {
+                "value": 3.0
+              },
+              "doc_count": 2,
+              "notes": {
+                "by": {
+                  "buckets": [
+                    {
+                      "doc_count": 2,
+                      "key": "bob"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "doc_count": 2
+              }
+            }
+          },
+          {
+            "doc_count": 50,
+            "key": "blue",
+            "x": {
+              "back": {
+                "doc_count": 1,
+                "ids": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": "1"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                }
+              },
+              "colours": {
+                "buckets": [
+                  {
+                    "doc_count": 2,
+                    "key": "blue"
+                  }
+                ],
+                "doc_count_error_upper_bound": 0,
+                "sum_other_doc_count": 0
+              },
+              "counts": {
+                "value": 3.0
+              },
+              "doc_count": 2,
+              "notes": {
+                "by": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": "ann"
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": "bob"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "doc_count": 2
+              }
+            }
+          },
+          {
+            "doc_count": 25,
+            "key": "green",
+            "x": {
+              "back": {
+                "doc_count": 2,
+                "ids": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": "29"
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": "8"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                }
+              },
+              "colours": {
+                "buckets": [
+                  {
+                    "doc_count": 2,
+                    "key": "green"
+                  }
+                ],
+                "doc_count_error_upper_bound": 0,
+                "sum_other_doc_count": 0
+              },
+              "counts": {
+                "value": 5.0
+              },
+              "doc_count": 2,
+              "notes": {
+                "by": {
+                  "buckets": [
+                    {
+                      "doc_count": 2,
+                      "key": "ann"
+                    },
+                    {
+                      "doc_count": 2,
+                      "key": "bob"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "doc_count": 4
+              }
+            }
+          },
+          {
+            "doc_count": 25,
+            "key": "red",
+            "x": {
+              "back": {
+                "doc_count": 2,
+                "ids": {
+                  "buckets": [
+                    {
+                      "doc_count": 1,
+                      "key": "15"
+                    },
+                    {
+                      "doc_count": 1,
+                      "key": "36"
+                    }
+                  ],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                }
+              },
+              "colours": {
+                "buckets": [
+                  {
+                    "doc_count": 2,
+                    "key": "red"
+                  }
+                ],
+                "doc_count_error_upper_bound": 0,
+                "sum_other_doc_count": 0
+              },
+              "counts": {
+                "value": 1.0
+              },
+              "doc_count": 2,
+              "notes": {
+                "by": {
+                  "buckets": [],
+                  "doc_count_error_upper_bound": 0,
+                  "sum_other_doc_count": 0
+                },
+                "doc_count": 0
+              }
+            }
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      }
+    }
+  },
+  "of a field that is not there": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "doc_count": 0
+      }
+    }
+  },
+  "of a filter": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "doc_count": 30,
+        "x": {
+          "back": {
+            "doc_count": 4,
+            "ids": {
+              "buckets": [
+                {
+                  "doc_count": 1,
+                  "key": "22"
+                },
+                {
+                  "doc_count": 1,
+                  "key": "43"
+                },
+                {
+                  "doc_count": 1,
+                  "key": "50"
+                },
+                {
+                  "doc_count": 1,
+                  "key": "8"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            }
+          },
+          "colours": {
+            "buckets": [
+              {
+                "doc_count": 3,
+                "key": "black"
+              },
+              {
+                "doc_count": 1,
+                "key": "green"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "counts": {
+            "value": 16.0
+          },
+          "doc_count": 4,
+          "notes": {
+            "by": {
+              "buckets": [
+                {
+                  "doc_count": 3,
+                  "key": "ann"
+                },
+                {
+                  "doc_count": 2,
+                  "key": "bob"
+                }
+              ],
+              "doc_count_error_upper_bound": 0,
+              "sum_other_doc_count": 0
+            },
+            "doc_count": 5
+          }
+        }
+      }
+    }
+  },
+  "of documents again": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "doc_count": 60,
+        "x": {
+          "doc_count": 3,
+          "ids": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "1"
+              },
+              {
+                "doc_count": 1,
+                "key": "15"
+              },
+              {
+                "doc_count": 1,
+                "key": "8"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        }
+      }
+    }
+  },
+  "of objects in objects": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "doc_count": 150,
+        "x": {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 4,
+                "key": "bob"
+              },
+              {
+                "doc_count": 2,
+                "key": "ann"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 6,
+          "lines": {
+            "counts": {
+              "value": 10.0
+            },
+            "doc_count": 4
+          }
+        }
+      }
+    }
+  },
+  "of objects that are not there": {
+    "x": {
+      "doc_count": 0,
+      "x": {
+        "back": {
+          "doc_count": 0,
+          "ids": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        },
+        "colours": {
+          "buckets": [],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "counts": {
+          "value": 0.0
+        },
+        "doc_count": 0,
+        "notes": {
+          "by": {
+            "buckets": [],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 0
+        }
+      }
+    }
+  },
+  "one of each colour": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "back": {
+          "doc_count": 3,
+          "ids": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "1"
+              },
+              {
+                "doc_count": 1,
+                "key": "15"
+              },
+              {
+                "doc_count": 1,
+                "key": "8"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        },
+        "colours": {
+          "buckets": [
+            {
+              "doc_count": 1,
+              "key": "black"
+            },
+            {
+              "doc_count": 1,
+              "key": "blue"
+            },
+            {
+              "doc_count": 1,
+              "key": "green"
+            },
+            {
+              "doc_count": 1,
+              "key": "red"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "counts": {
+          "value": 8.0
+        },
+        "doc_count": 4,
+        "notes": {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 3,
+                "key": "bob"
+              },
+              {
+                "doc_count": 2,
+                "key": "ann"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 5
+        }
+      }
+    }
+  },
+  "ten": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "back": {
+          "doc_count": 4,
+          "ids": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "1"
+              },
+              {
+                "doc_count": 1,
+                "key": "15"
+              },
+              {
+                "doc_count": 1,
+                "key": "22"
+              },
+              {
+                "doc_count": 1,
+                "key": "8"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        },
+        "colours": {
+          "buckets": [
+            {
+              "doc_count": 5,
+              "key": "blue"
+            },
+            {
+              "doc_count": 3,
+              "key": "black"
+            },
+            {
+              "doc_count": 1,
+              "key": "green"
+            },
+            {
+              "doc_count": 1,
+              "key": "red"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "counts": {
+          "value": 20.0
+        },
+        "doc_count": 10,
+        "notes": {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 6,
+                "key": "bob"
+              },
+              {
+                "doc_count": 4,
+                "key": "ann"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 10
+        }
+      }
+    }
+  },
+  "three": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "back": {
+          "doc_count": 1,
+          "ids": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "1"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        },
+        "colours": {
+          "buckets": [
+            {
+              "doc_count": 2,
+              "key": "blue"
+            },
+            {
+              "doc_count": 1,
+              "key": "black"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "counts": {
+          "value": 4.0
+        },
+        "doc_count": 3,
+        "notes": {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 2,
+                "key": "bob"
+              },
+              {
+                "doc_count": 1,
+                "key": "ann"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 3
+        }
+      }
+    }
+  },
+  "two of each count": {
+    "x": {
+      "doc_count": 150,
+      "x": {
+        "back": {
+          "doc_count": 3,
+          "ids": {
+            "buckets": [
+              {
+                "doc_count": 1,
+                "key": "1"
+              },
+              {
+                "doc_count": 1,
+                "key": "15"
+              },
+              {
+                "doc_count": 1,
+                "key": "8"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          }
+        },
+        "colours": {
+          "buckets": [
+            {
+              "doc_count": 3,
+              "key": "blue"
+            },
+            {
+              "doc_count": 2,
+              "key": "black"
+            },
+            {
+              "doc_count": 1,
+              "key": "green"
+            },
+            {
+              "doc_count": 1,
+              "key": "red"
+            }
+          ],
+          "doc_count_error_upper_bound": 0,
+          "sum_other_doc_count": 0
+        },
+        "counts": {
+          "value": 12.0
+        },
+        "doc_count": 7,
+        "notes": {
+          "by": {
+            "buckets": [
+              {
+                "doc_count": 5,
+                "key": "bob"
+              },
+              {
+                "doc_count": 2,
+                "key": "ann"
+              }
+            ],
+            "doc_count_error_upper_bound": 0,
+            "sum_other_doc_count": 0
+          },
+          "doc_count": 7
+        }
+      }
+    }
+  }
+}

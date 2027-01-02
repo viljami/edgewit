@@ -480,3 +480,5 @@ async fn mappings_leave_hidden_fields_out(
     let names: Vec<&String> = found.expect("fields").keys().collect();
     assert_eq!(names, shown, "{answer}");
 }
+
+mod objects;

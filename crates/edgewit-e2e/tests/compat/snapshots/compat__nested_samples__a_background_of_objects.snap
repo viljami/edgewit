@@ -1,0 +1,135 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_samples.rs
+expression: shown.await
+---
+{
+  "documents": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 20,
+        "buckets": [
+          {
+            "bg_count": 0,
+            "doc_count": 25,
+            "key": "blue",
+            "score": 4.5
+          },
+          {
+            "bg_count": 0,
+            "doc_count": 25,
+            "key": "red",
+            "score": 4.5
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  },
+  "documents by their lines": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 15,
+        "buckets": [
+          {
+            "bg_count": 0,
+            "doc_count": 25,
+            "key": "blue",
+            "score": 3.25
+          },
+          {
+            "bg_count": 0,
+            "doc_count": 25,
+            "key": "red",
+            "score": 3.25
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  },
+  "either": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 75,
+        "buckets": [
+          {
+            "bg_count": 8,
+            "doc_count": 25,
+            "key": "red",
+            "score": 1.84375
+          },
+          {
+            "bg_count": 24,
+            "doc_count": 25,
+            "key": "blue",
+            "score": 0.28125
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  },
+  "everything": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 420,
+        "buckets": [
+          {
+            "bg_count": 25,
+            "doc_count": 25,
+            "key": "red",
+            "score": 3.7
+          },
+          {
+            "bg_count": 50,
+            "doc_count": 25,
+            "key": "blue",
+            "score": 1.6
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  },
+  "lines": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 15,
+        "buckets": [
+          {
+            "bg_count": 2,
+            "doc_count": 25,
+            "key": "red",
+            "score": 1.375
+          },
+          {
+            "bg_count": 6,
+            "doc_count": 25,
+            "key": "blue",
+            "score": 0.12499999999999997
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  },
+  "of documents": {
+    "s": {
+      "bg_count": 40,
+      "buckets": [
+        {
+          "bg_count": 20,
+          "doc_count": 20,
+          "key": "a",
+          "score": 1.0
+        }
+      ],
+      "doc_count": 20
+    }
+  }
+}

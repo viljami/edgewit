@@ -4,7 +4,7 @@
 use insta::assert_json_snapshot;
 use serde_json::{Value, json};
 
-use crate::transcript::Transcript;
+use crate::{call::ok, index::unique_name, transcript::Transcript};
 
 /// What the suggester with each `collate` suggests for `nobl prise`.
 async fn suggested(name: &str, collates: &[Value]) -> Value {
@@ -79,4 +79,29 @@ async fn refusals() {
         json!({"query": {"source": {"range": {"n": {"gt": "{{suggestion}}"}}}}}),
     ];
     assert_json_snapshot!(suggested("collate-refused", &collates).await);
+}
+
+/// The error of a stored script that is no template differs: OpenSearch compiles it.
+#[tokio::test]
+async fn stored_templates() {
+    let id = unique_name("collate-template");
+    let source = json!({"match_phrase": {"{{field}}": "{{suggestion}}"}});
+    let script = json!({"script": {"lang": "mustache", "source": source}});
+    let path = format!("/_scripts/{id}");
+    ok("PUT", &path, Some(&script.to_string())).await;
+    let collates = [
+        json!({"query": {"id": id}, "params": {"field": "t"}, "prune": true}),
+        json!({"query": {"id": id, "params": {"field": "t"}}}),
+        json!({"query": {"id": "no-such-template"}}),
+        json!({"query": {"id": "t", "lang": "mustache"}}),
+        json!({"query": {"id": "t", "options": {"a": "b"}}}),
+        json!({"query": {"id": "t", "source": "{}"}}),
+        json!({"query": {"id": 5}}),
+        json!({"query": {"source": "{}", "lang": "nope"}}),
+        json!({"query": {"source": "{}", "options": {"a": "b"}}}),
+    ];
+    let shown = suggested("collate-stored", &collates).await.to_string();
+    ok("DELETE", &path, None).await;
+    let shown: Value = serde_json::from_str(&shown.replace(&id, "{template}")).unwrap();
+    assert_json_snapshot!(shown);
 }

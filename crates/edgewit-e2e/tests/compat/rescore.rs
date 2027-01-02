@@ -366,7 +366,7 @@ async fn objects_name_the_queries_that_match_them() {
 }
 
 /// The value and the description of each level of `explanation`, without the numbers Lucene gives documents.
-fn levels(explanation: &Value) -> Value {
+pub fn levels(explanation: &Value) -> Value {
     let details = explanation["details"].as_array().unwrap();
     let text = explanation["description"].as_str().unwrap();
     let text = match (text.find(" in "), text.find(") [")) {

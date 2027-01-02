@@ -1,0 +1,237 @@
+---
+source: crates/edgewit-e2e/tests/compat/suggest_collate.rs
+expression: shown
+---
+[
+  {
+    "body": {
+      "suggest": {
+        "s": [
+          {
+            "length": 10,
+            "offset": 0,
+            "options": [
+              {
+                "collate_match": true,
+                "highlighted": "<nobel prize>",
+                "score": 0.16281596,
+                "text": "nobel prize"
+              },
+              {
+                "collate_match": true,
+                "highlighted": "<noble prize>",
+                "score": 0.14369339,
+                "text": "noble prize"
+              },
+              {
+                "collate_match": true,
+                "highlighted": "<nobel price>",
+                "score": 0.13042153,
+                "text": "nobel price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "<noble price>",
+                "score": 0.11510365,
+                "text": "noble price"
+              },
+              {
+                "collate_match": false,
+                "highlighted": "nobl <prize>",
+                "score": 0.09881237,
+                "text": "nobl prize"
+              }
+            ],
+            "text": "nobl prise"
+          }
+        ]
+      }
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"params\":{\"field\":\"t\"},\"prune\":true,\"query\":{\"id\":\"{template}\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 200
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "[match_phrase] requires fieldName",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "[match_phrase] requires fieldName",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"id\":\"{template}\",\"params\":{\"field\":\"t\"}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "unable to find script [no-such-template] in cluster state",
+              "type": "resource_not_found_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "unable to find script [no-such-template] in cluster state",
+            "type": "resource_not_found_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 404
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"id\":\"no-such-template\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 404
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "illegally specified <lang> for a stored script",
+        "root_cause": [
+          {
+            "reason": "illegally specified <lang> for a stored script",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"id\":\"t\",\"lang\":\"mustache\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "field [options] cannot be specified using a stored script",
+        "root_cause": [
+          {
+            "reason": "field [options] cannot be specified using a stored script",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"id\":\"t\",\"options\":{\"a\":\"b\"}}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:75] [script] failed to parse field [source]",
+        "root_cause": [
+          {
+            "reason": "[1:75] [script] failed to parse field [source]",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"id\":\"t\",\"source\":\"{}\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "[1:62] [script] id doesn't support values of type: VALUE_NUMBER",
+        "root_cause": [
+          {
+            "reason": "[1:62] [script] id doesn't support values of type: VALUE_NUMBER",
+            "type": "x_content_parse_exception"
+          }
+        ],
+        "type": "x_content_parse_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"id\":5}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "failed_shards": [
+          {
+            "index": "{index}",
+            "node": "[node]",
+            "reason": {
+              "reason": "script_lang not supported [nope]",
+              "type": "illegal_argument_exception"
+            },
+            "shard": 0
+          }
+        ],
+        "grouped": true,
+        "phase": "query",
+        "reason": "all shards failed",
+        "root_cause": [
+          {
+            "reason": "script_lang not supported [nope]",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "search_phase_execution_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"lang\":\"nope\",\"source\":\"{}\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  },
+  {
+    "body": {
+      "error": {
+        "reason": "illegal compiler options [{a=b}] specified",
+        "root_cause": [
+          {
+            "reason": "illegal compiler options [{a=b}] specified",
+            "type": "illegal_argument_exception"
+          }
+        ],
+        "type": "illegal_argument_exception"
+      },
+      "status": 400
+    },
+    "location": null,
+    "request": "POST /{index}/_search?filter_path=suggest,error.root_cause.type,error.root_cause.reason {\"size\":0,\"suggest\":{\"s\":{\"phrase\":{\"collate\":{\"query\":{\"options\":{\"a\":\"b\"},\"source\":\"{}\"}},\"confidence\":0,\"direct_generator\":[{\"field\":\"t\",\"min_word_length\":1,\"suggest_mode\":\"always\"}],\"field\":\"t\",\"highlight\":{\"post_tag\":\">\",\"pre_tag\":\"<\"},\"max_errors\":2,\"size\":5},\"text\":\"nobl prise\"}}}",
+    "status": 400
+  }
+]

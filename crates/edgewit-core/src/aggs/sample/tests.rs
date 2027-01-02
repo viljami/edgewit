@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::aggs::{
     keyed::Keyed,
+    state::Bucket,
     tests::{agg, kind_of},
 };
 
@@ -22,6 +23,7 @@ fn pick((at, score, key): (u64, Score, i64)) -> Pick {
         at,
         segment: 0,
         doc: 0,
+        object: None,
         key: Some(Key::Long(key)),
     }
 }
@@ -75,7 +77,7 @@ fn the_last_of_a_full_sample_is_known() {
     assert_eq!(sample.last, None);
     sample.add(&asked, pick((5, 0.5, 0)));
     sample.choose(&asked);
-    assert_eq!(sample.last, Some((0.5, 5)));
+    assert_eq!(sample.last, Some((0.5, 5, None)));
 }
 
 #[test]

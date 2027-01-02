@@ -1,0 +1,23 @@
+---
+source: crates/edgewit-e2e/tests/compat/common_terms.rs
+expression: all
+---
+{
+  "{\"bool\":{\"must_not\":[{\"common\":{\"t\":{\"cutoff_frequency\":0.5,\"query\":\"the quick\"}}}]}}": "1: 0.0, 2: 0.0, 4: 0.0, 5: 0.0",
+  "{\"common\":{\"al\":{\"cutoff_frequency\":0.5,\"query\":\"the fox\"}}}": "0: 0.2875812, 2: 0.41280887, 3: 0.31740946",
+  "{\"common\":{\"e\":{\"boost\":2,\"cutoff_frequency\":0.5,\"query\":\"the foxes and birds\"}}}": "0: 0.44719172, 2: 0.6862843, 3: 1.4477031, 5: 1.2405053",
+  "{\"common\":{\"i\":{\"cutoff_frequency\":0.5,\"query\":\"1 2\"}}}": "",
+  "{\"common\":{\"k\":\"b\",\"t\":\"a\"}}": "400 Bad Request parsing_exception parsing_exception [common] query doesn't support multiple fields, found [k] and [t]",
+  "{\"common\":{\"k\":{\"cutoff_frequency\":0.5,\"query\":\"the bird\"}}}": "5: 0.7002023",
+  "{\"common\":{\"t\":\"the quick\"}}": "0: 0.4081955, 3: 0.4566062",
+  "{\"common\":{\"t\":{\"analyzer\":\"no\",\"query\":\"the\"}}}": "400 Bad Request search_phase_execution_exception query_shard_exception [common] analyzer [no] not found",
+  "{\"common\":{\"t\":{\"analyzer\":\"whitespace\",\"cutoff_frequency\":0.5,\"query\":\"THE Quick\"}}}": "",
+  "{\"common\":{\"t\":{\"cutoff_frequency\":0.5,\"high_freq_operator\":\"or\",\"minimum_should_match\":{\"high_freq\":1},\"query\":\"the and\"}}}": "0: 0.19749323, 1: 0.24391201, 2: 0.039872564, 3: 0.21344198, 4: 0.24391201, 5: 0.04431198",
+  "{\"common\":{\"t\":{\"cutoff_frequency\":0.5,\"low_freq_operator\":\"and\",\"query\":\"the quick and lazy\"}}}": "0: 0.93566287",
+  "{\"common\":{\"t\":{\"cutoff_frequency\":0.5,\"minimum_should_match\":2,\"query\":\"the quick and lazy bird\"}}}": "0: 0.93566287, 3: 1.0653383",
+  "{\"common\":{\"t\":{\"cutoff_frequency\":0.5,\"minimum_should_match\":{\"high_freq\":2,\"low_freq\":\"50%\"},\"query\":\"the quick and lazy\"}}}": "0: 0.93566287, 2: 0.5539696, 3: 0.6393901",
+  "{\"common\":{\"t\":{\"cutoff_frequency\":0.5,\"query\":\"the and\"}}}": "0: 0.19749323, 1: 0.24391201, 3: 0.21344198, 4: 0.24391201",
+  "{\"common\":{\"t\":{\"cutoff_frequency\":0.5,\"query\":\"the quick and lazy\"}}}": "0: 0.93566287, 2: 0.5938422, 3: 0.6393901",
+  "{\"common\":{\"t\":{\"cutoff_frequency\":4,\"query\":\"the quick\"}}}": "0: 0.4081955, 3: 0.4566062",
+  "{\"common\":{\"t\":{\"query\":\"the\",\"x\":1}}}": "400 Bad Request parsing_exception parsing_exception [common] query does not support [x]"
+}
