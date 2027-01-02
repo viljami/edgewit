@@ -9,7 +9,7 @@ excerpt: 'Somebody who has never seen a query asks which pumps leaked in Novembe
 
 The person who knows most about the pumps has never written a query. They know that number 14 leaks every autumn, and they would like to know which others do. Until now they asked somebody who knows what a `range` is.
 
-Since vNEXT they can ask the index:
+Since 37.4.0 they can ask the index:
 
 ```sh
 curl 'localhost:9200/pumps/_search?search_pipeline=ask' -H 'content-type: application/json' -d '{
