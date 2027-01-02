@@ -624,7 +624,7 @@ Edgewit runs 45 processors:
 | Values | `lowercase`, `uppercase`, `trim`, `urldecode`, `convert`, `bytes`, `split`, `split_to_fields`, `join`, `sort`, `gsub`, `date`, `html_strip` |
 | Parsing | `grok`, `dissect`, `kv`, `csv`, `json`, `user_agent`, `geoip`, `ip2geo` (25.7.0), `geojson-feature` |
 | Ids and routing | `fingerprint`, `community_id`, `date_index_name`, `hierarchical_routing`, `acl_routing`, `temporal_routing` |
-| Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0); `sparse_encoding`: [words that a model finds](../sparse-search/) (22.9.0); `ml_inference`: [ask a model anything](../ask-a-model/) (22.10.0) |
+| Models | `text_embedding`, `text_chunking`: [search by meaning](../semantic-search/) (22.7.0); `text_image_embedding`: [pictures too](../semantic-search/#pictures) (vNEXT); `sparse_encoding`: [words that a model finds](../sparse-search/) (22.9.0); `ml_inference`: [ask a model anything](../ask-a-model/) (22.10.0) |
 | Flow | `pipeline`, `foreach`, `split_document`, `drop`, `fail`, and `script`: [a script in a pipeline](#scripts-and-conditions) (35.1.0) |
 
 `date` reads every [format of a date field](../mappings/#date-formats). The names of months are `Jan` to `Dec`, for `MMMM` too, unless `locale` names
@@ -635,7 +635,7 @@ a language. A date without a year, as syslog sends them, is of this year (13.0.0
 ```
 
 Each takes `if`, `ignore_failure` and `on_failure`, most take `ignore_missing`, and values may be Mustache templates. A processor that is not in
-the table, such as `text_image_embedding`, is refused when the pipeline is stored.
+the table is refused when the pipeline is stored.
 
 A `gsub` whose replacement would grow a value past 64 MiB fails that document with a 400, so a short pattern with a
 long replacement cannot exhaust a node's memory (28.4.0).
