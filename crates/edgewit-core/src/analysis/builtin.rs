@@ -17,9 +17,10 @@ use super::{
     tokenizer::{self, Tokenizer},
 };
 use crate::java_regex::JavaRegex;
+use edgewit_wordpiece::bert::Vocabulary;
 
 /// The names of the analyzers that are not for one language.
-const GENERAL: [&str; 9] = [
+const GENERAL: [&str; 10] = [
     "standard",
     "simple",
     "whitespace",
@@ -29,6 +30,7 @@ const GENERAL: [&str; 9] = [
     "fingerprint",
     "snowball",
     tokenizer::BERT,
+    tokenizer::MULTILINGUAL,
 ];
 
 /// Every built-in analyzer with its defaults, by name.
@@ -83,7 +85,8 @@ pub fn define(name: &str, kind: &str, params: &Params) -> Result<Option<Analyzer
             Vec::new(),
         ),
         "keyword" => (Tokenizer::Keyword, Vec::new()),
-        tokenizer::BERT => (Tokenizer::Bert, Vec::new()),
+        tokenizer::BERT => (Tokenizer::Bert(Vocabulary::English), Vec::new()),
+        tokenizer::MULTILINGUAL => (Tokenizer::Bert(Vocabulary::Multilingual), Vec::new()),
         "pattern" => {
             let pattern = params
                 .string("pattern")

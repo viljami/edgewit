@@ -2,8 +2,9 @@
 //! text gets a vector, and a list of texts a list of `{"knn": vector}`.
 //! <https://docs.opensearch.org/3.10/ingest-pipelines/processors/text-embedding/>
 
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
+use edgewit_neural_stats::usage::SEISMIC_ENCODING;
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -151,54 +152,130 @@ impl Step for Embedding {
             return Ok(Flow::Continue);
         }
         let existing = self.existing(doc.ctx(), env);
-        let missing: Vec<&str> = wanted
-            .iter()
-            .copied()
-            .filter(|text| !existing.contains_key(*text))
-            .collect();
-        let mut made = if missing.is_empty() {
-            Vec::new()
-        } else {
-            let models = env.models()?;
-            match models.answers(&self.model, self.makes.wish(), &missing, self.batch)? {
-                Some(answers) => answers
-                    .into_iter()
-                    .map(|answer| self.makes.kept(answer))
-                    .collect::<Result<_, _>>()?,
-                // This run is thrown away.
-                None => return Ok(Flow::Continue),
-            }
+        let mut made = Vec::new();
+        for (wish, fields) in self.parts(doc.ctx(), env) {
+            made.push((
+                wish.clone(),
+                self.made((wish, &fields), doc.ctx(), &existing, env)?,
+                fields,
+            ));
         }
-        .into_iter();
-        let vectors: Vec<Value> = wanted
-            .iter()
-            .filter_map(|text| existing.get(*text).cloned().or_else(|| made.next()))
-            .collect();
-        let in_list = self.makes.in_list();
-        put(
-            doc.ctx_mut(),
-            &self.fields,
-            in_list,
-            &mut vectors.into_iter(),
-        )?;
+        // When a model has to be asked first, this run is thrown away.
+        for (wish, vectors, fields) in made {
+            let Some(vectors) = vectors else { continue };
+            if wish == Wish::Tokens
+                && let Some(used) = &mut env.used
+            {
+                used.push(SEISMIC_ENCODING);
+            }
+            let in_list = self.makes.in_list();
+            put(doc.ctx_mut(), &fields, in_list, &mut vectors.into_iter())?;
+        }
         Ok(Flow::Continue)
     }
 }
 
 impl Embedding {
+    /// The fields of `ctx` by what the model is asked for them, without those that ask nothing.
+    fn parts(&self, ctx: &Map<String, Value>, env: &Env<'_>) -> Vec<(Wish, Cow<'_, Fields>)> {
+        let index = ctx.get("_index").and_then(Value::as_str);
+        let numbers = match (self.makes, env.target, index) {
+            (Makes::Words(_), Some(target), Some(index)) => target.by_number(index),
+            _ => Vec::new(),
+        };
+        if numbers.is_empty() {
+            return vec![(self.makes.wish(), Cow::Borrowed(&self.fields))];
+        }
+        let in_list = self.makes.in_list();
+        let is_number = |path: &str| {
+            let listed = format!("{path}.{in_list}");
+            numbers
+                .iter()
+                .any(|number| number == path || *number == listed)
+        };
+        let parts = [(Wish::Tokens, true), (Wish::Words, false)];
+        let parts = parts.map(|(wish, is_by_number)| {
+            let fields = part(&self.fields, "", &|path| is_number(path) == is_by_number);
+            (wish, Cow::Owned(fields))
+        });
+        let has_texts = |fields: &Fields| {
+            let mut found = Vec::new();
+            texts(ctx, fields, &mut found);
+            !found.is_empty()
+        };
+        parts
+            .into_iter()
+            .filter(|(_, fields)| has_texts(fields))
+            .collect()
+    }
+
+    /// What the model makes of each text of `fields` in `ctx`; `None` when it has to be asked first.
+    fn made(
+        &self,
+        (wish, fields): (Wish, &Fields),
+        ctx: &Map<String, Value>,
+        existing: &HashMap<String, Value>,
+        env: &mut Env<'_>,
+    ) -> Result<Option<Vec<Value>>, IndexError> {
+        let mut wanted = Vec::new();
+        texts(ctx, fields, &mut wanted);
+        let missing: Vec<&str> = wanted
+            .iter()
+            .copied()
+            .filter(|text| !existing.contains_key(*text))
+            .collect();
+        let mut answers = Vec::new().into_iter();
+        if !missing.is_empty() {
+            let models = env.models()?;
+            let Some(said) = models.answers(&self.model, wish, &missing, self.batch)? else {
+                return Ok(None);
+            };
+            answers = said.into_iter();
+        }
+        let vectors = wanted.iter().filter_map(|text| {
+            let known = existing.get(*text).cloned().map(Ok);
+            known.or_else(|| answers.next().map(|answer| self.makes.kept(answer)))
+        });
+        vectors.collect::<Result<_, _>>().map(Some)
+    }
+
     /// The vectors that the stored document with the id of `ctx` has, by their text, when they are used again.
     fn existing(&self, ctx: &Map<String, Value>, env: &Env<'_>) -> HashMap<String, Value> {
-        let text = |name: &str| ctx.get(name).and_then(Value::as_str);
         let mut found = HashMap::new();
-        let stored = env.target.filter(|_| self.skip_existing);
-        if let (Some(target), Some(index), Some(id)) = (stored, text("_index"), text("_id"))
-            && let Some(stored) = target.stored(index, id, text("_routing"))
+        if self.skip_existing
+            && let Some(stored) = stored(ctx, env)
             && let Ok(stored) = unflatten::map(stored)
         {
             pairs(&stored, &self.fields, self.makes, &mut found);
         }
         found
     }
+}
+
+/// The fields in `fields`, which are in the object at `path`, whose results go where `is_in` says.
+fn part(fields: &Fields, path: &str, is_in: &impl Fn(&str) -> bool) -> Fields {
+    let at = |name: &str| {
+        if path.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{path}.{name}")
+        }
+    };
+    let parts = fields.iter().filter_map(|(name, node)| {
+        let node = match node {
+            Node::Into(target) => is_in(&at(target)).then(|| node.clone())?,
+            Node::Within(fields) => Node::Within(part(fields, &at(name), is_in)),
+        };
+        Some((name.clone(), node))
+    });
+    parts.collect()
+}
+
+/// The document with the id of `ctx` as it is stored.
+pub(super) fn stored(ctx: &Map<String, Value>, env: &Env<'_>) -> Option<Map<String, Value>> {
+    let text = |name: &str| ctx.get(name).and_then(Value::as_str);
+    let (index, id) = (text("_index")?, text("_id")?);
+    env.target?.stored(index, id, text("_routing"))
 }
 
 /// Whether a model gets `text`.

@@ -2,6 +2,8 @@
 
 use edgewit_core::{
     catalog::IndexMeta,
+    fields::mapped,
+    mapping::FieldType,
     search::neural::{
         self,
         semantic::{self, Placed},
@@ -77,9 +79,21 @@ impl Clause {
         metas: &[IndexMeta],
         model: impl FnOnce(&str) -> Option<String>,
     ) {
-        let Ok(parts) = &self.parts else {
+        let Ok(parts) = &mut self.parts else {
             return;
         };
+        if let [
+            Part {
+                asking: Asking::Words(query),
+                ..
+            },
+        ] = parts.as_mut_slice()
+        {
+            let mut fields = metas
+                .iter()
+                .map(|meta| mapped(&meta.mappings, &query.field));
+            query.is_by_number = fields.any(|field| field == Some(&FieldType::SparseVector));
+        }
         let searched = match parts.as_slice() {
             [
                 Part {

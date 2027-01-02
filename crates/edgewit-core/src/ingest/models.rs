@@ -20,6 +20,8 @@ pub enum Wish {
     Vector,
     /// The words that stand for it, and how much each says: an object of numbers.
     Words,
+    /// [`Wish::Words`] with the numbers of tokens instead of words, for a `sparse_vector` field (ADR 0512).
+    Tokens,
     /// How well it answers this question.
     Score(String),
     /// All that it says when a model of this function gets the text as the body of a `_predict`.

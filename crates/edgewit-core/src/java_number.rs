@@ -18,6 +18,31 @@ pub fn parse_long(text: &str) -> Option<i64> {
     text.parse().ok()
 }
 
+/// `text` as `Integer.decode` reads it: a number of base 16 after `0x` or `#`, and of base 8 after another `0`.
+#[must_use]
+pub fn decode(text: &str) -> Option<i32> {
+    let (sign, rest) = match text.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", text.strip_prefix('+').unwrap_or(text)),
+    };
+    let after = |starts: [&str; 3]| {
+        starts
+            .into_iter()
+            .find_map(|start| rest.strip_prefix(start))
+    };
+    let (digits, base) = match after(["0x", "0X", "#"]) {
+        Some(digits) => (digits, 16),
+        None => match rest.strip_prefix('0').filter(|digits| !digits.is_empty()) {
+            Some(digits) => (digits, 8),
+            None => (rest, 10),
+        },
+    };
+    let is_bare = digits.starts_with(|first: char| first.is_ascii_hexdigit());
+    is_bare
+        .then(|| i32::from_str_radix(&format!("{sign}{digits}"), base).ok())
+        .flatten()
+}
+
 /// `text` as `Double.parseDouble` reads it; `NaN` and the infinities included.
 #[must_use]
 pub fn parse_double(text: &str) -> Option<f64> {

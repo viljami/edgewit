@@ -16,6 +16,7 @@ pub(crate) fn seen<'a>(field: &FieldType, value: &'a Value) -> Option<Cow<'a, Va
         | FieldType::XyPoint
         | FieldType::XyShape(_)
         | FieldType::RankFeatures
+        | FieldType::SparseVector
         | FieldType::Percolator => return None,
         FieldType::GeoPoint => {
             let mut points = Vec::new();

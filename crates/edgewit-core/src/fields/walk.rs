@@ -229,7 +229,9 @@ fn values(field: &FieldType, path: &str, value: &Value, out: &mut Found<'_>) {
                 }
             });
         }
-        Value::Object(named) if matches!(field, FieldType::RankFeatures) => {
+        Value::Object(named)
+            if matches!(field, FieldType::RankFeatures | FieldType::SparseVector) =>
+        {
             for (name, value) in named {
                 feature(
                     &features::path(path, name),

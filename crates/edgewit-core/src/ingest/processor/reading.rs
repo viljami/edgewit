@@ -9,7 +9,8 @@ use super::{
     Processor, Step, case, community, convert, csv, date, date_index, dissect, feature, fields,
     fingerprint, flow, foreach, geoip, grok, html, ip2geo, json, kv, list, ml_inference, routing,
     script::{self, Condition},
-    set, sparse_encoding, split_document, text, text_chunking, text_embedding, user_agent,
+    set, sparse_encoding, split_document, text, text_chunking, text_embedding,
+    text_image_embedding, user_agent,
 };
 use crate::{
     error::IndexError,
@@ -175,18 +176,10 @@ fn step(config: &mut Config, stores: &Stores) -> Result<Box<dyn Step>, IndexErro
         "sparse_encoding" => sparse_encoding::parse(config)?,
         "ml_inference" => ml_inference::parse(config)?,
         "text_embedding" => text_embedding::parse(config)?,
+        "text_image_embedding" => text_image_embedding::parse(config)?,
         "script" => script::parse(config, stores)?,
-        kind if SUPPORTED_ELSEWHERE.contains(&kind) => {
-            return Err(config.error(
-                None,
-                format!("the [{kind}] processor is not supported by Edgewit"),
-            ));
-        }
         kind => {
             return Err(config.error(None, format!("No processor type exists with name [{kind}]")));
         }
     })
 }
-
-/// Processor types OpenSearch 3.10 has that Edgewit does not run.
-const SUPPORTED_ELSEWHERE: &[&str] = &["text_image_embedding"];

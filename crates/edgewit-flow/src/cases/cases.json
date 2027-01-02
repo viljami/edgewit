@@ -14,7 +14,8 @@
           "input_type": "${{?create_connector.input_type}}",
           "truncate": "${{?create_connector.truncate}}",
           "region": "${{?create_connector.region}}",
-          "service_name": "${{?service}}"
+          "service_name": "${{?service}}",
+          "input_docs_processed_step_size": "${{?create_connector.input_docs_processed_step_size}}"
         },
         "credential": {
           "key": "${{?create_connector.credential.key}}",
@@ -115,6 +116,67 @@
               },
               "${{text_embedding.field_map.input}}": {
                 "type": "text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "image_ingest": {
+      "id": "create_ingest_pipeline",
+      "type": "create_ingest_pipeline",
+      "previous_node_inputs": {
+        "register_model": "model_id"
+      },
+      "user_inputs": {
+        "pipeline_id": "${{create_ingest_pipeline.pipeline_id}}",
+        "configurations": {
+          "description": "${{create_ingest_pipeline.description}}",
+          "processors": [
+            {
+              "text_image_embedding": {
+                "model_id": "${{model}}",
+                "embedding": "${{text_image_embedding.embedding}}",
+                "field_map": {
+                  "text": "${{text_image_embedding.field_map.text}}",
+                  "image": "${{text_image_embedding.field_map.image}}"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "image_index": {
+      "id": "create_index",
+      "type": "create_index",
+      "previous_node_inputs": {
+        "create_ingest_pipeline": "pipeline_id"
+      },
+      "user_inputs": {
+        "index_name": "${{create_index.name}}",
+        "configurations": {
+          "settings": {
+            "index.knn": true,
+            "default_pipeline": "${{create_ingest_pipeline.pipeline_id}}",
+            "number_of_shards": "${{create_index.settings.number_of_shards}}"
+          },
+          "mappings": {
+            "properties": {
+              "${{text_image_embedding.embedding}}": {
+                "type": "knn_vector",
+                "dimension": "${{text_image_embedding.field_map.output.dimension}}",
+                "method": {
+                  "engine": "${{create_index.mappings.method.engine}}",
+                  "name": "${{create_index.mappings.method.name}}",
+                  "parameters": {}
+                }
+              },
+              "${{text_image_embedding.field_map.text}}": {
+                "type": "${{text_image_embedding.field_map.text.type}}"
+              },
+              "${{text_image_embedding.field_map.image}}": {
+                "type": "${{text_image_embedding.field_map.image.type}}"
               }
             }
           }
@@ -457,7 +519,8 @@
       "create_connector.actions.pre_process_function": "connector.pre_process.bedrock.multimodal_embedding",
       "create_connector.actions.post_process_function": "connector.post_process.bedrock.embedding",
       "register_remote_model.name": "Bedrock multi-modal embedding model",
-      "register_remote_model.description": "bedrock-multi-modal-embedding-model"
+      "register_remote_model.description": "bedrock-multi-modal-embedding-model",
+      "create_connector.input_docs_processed_step_size": "2"
     },
     "local": {
       "register_local_pretrained_model.name": "huggingface/sentence-transformers/paraphrase-MiniLM-L3-v2",
@@ -488,6 +551,20 @@
       "create_index.mappings.method.engine": "lucene",
       "create_index.mappings.method.space_type": "l2",
       "create_index.mappings.method.name": "hnsw"
+    },
+    "images": {
+      "create_ingest_pipeline.pipeline_id": "nlp-multimodal-ingest-pipeline",
+      "create_ingest_pipeline.description": "A text/image embedding pipeline",
+      "text_image_embedding.embedding": "vector_embedding",
+      "text_image_embedding.field_map.text": "image_description",
+      "text_image_embedding.field_map.image": "image_binary",
+      "create_index.name": "my-multimodal-nlp-index",
+      "create_index.settings.number_of_shards": "2",
+      "text_image_embedding.field_map.output.dimension": "1024",
+      "create_index.mappings.method.engine": "lucene",
+      "create_index.mappings.method.name": "hnsw",
+      "text_image_embedding.field_map.image.type": "text",
+      "text_image_embedding.field_map.text.type": "text"
     },
     "enricher": {
       "create_search_pipeline.pipeline_id": "default_model_pipeline"
@@ -797,6 +874,48 @@
       "required": [
         "create_connector.credential.key",
         "reindex.source_index"
+      ]
+    },
+    "multimodal_search": {
+      "name": "multimodal_search",
+      "description": "Setting up multimodal search, ingest pipeline and index",
+      "says": "MULTIMODAL_SEARCH",
+      "steps": [
+        "image_ingest",
+        "image_index"
+      ],
+      "defaults": [
+        "images"
+      ],
+      "fixed": {
+        "model": "${{create_ingest_pipeline.model_id}}"
+      },
+      "required": [
+        "create_ingest_pipeline.model_id"
+      ]
+    },
+    "multimodal_search_with_bedrock_titan": {
+      "name": "multimodal_search_with_bedrock_titan",
+      "description": "Setting up multimodal search with Amazon Bedrock Titan embedding model deployment",
+      "says": "MULTIMODAL_SEARCH",
+      "steps": [
+        "connector",
+        "register",
+        "image_ingest",
+        "image_index"
+      ],
+      "defaults": [
+        "titan_images",
+        "images"
+      ],
+      "fixed": {
+        "service": "bedrock",
+        "model": "${{register_model.model_id}}"
+      },
+      "required": [
+        "create_connector.credential.access_key",
+        "create_connector.credential.secret_key",
+        "create_connector.credential.session_token"
       ]
     },
     "hybrid_search": {

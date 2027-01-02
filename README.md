@@ -49,14 +49,14 @@ amd64 and arm64 (including the Raspberry Pi 4 and 5).
   with the API of OpenSearch's ML Commons plugin (22.0.0), how often they are called and how long that takes, limits for each
   user, and answers that come bit by bit (25.12.0).
 - **[Search by meaning](https://viljami.github.io/edgewit/guides/semantic-search/):** Edgewit has a model make the vectors of documents and questions, with
-  `text_embedding`, `text_chunking` and the `neural` query (22.7.0), or a field of the type `semantic` does all of it (37.7.0).
+  `text_embedding`, `text_chunking` and the `neural` query (22.7.0), or a field of the type `semantic` does all of it (37.7.0). `text_image_embedding` adds pictures (vNEXT).
 - **[Rank with a model](https://viljami.github.io/edgewit/guides/reranking/):** the `rerank` processor has a model put the best hits first (22.7.0).
 - **[Learning to rank](https://viljami.github.io/edgewit/guides/learning-to-rank/):** a small model that you train with XGBoost or RankLib orders
   the hits, with the `_ltr` API and the `sltr` query of OpenSearch's plugin (23.2.0).
 - **[Know whether search got better](https://viljami.github.io/edgewit/guides/search-experiments/):** keep what people search and click, make ratings
   of it, and run experiments that compare two searches, with OpenSearch's User Behavior Insights and Search Relevance Workbench (23.3.0).
 - **[Search by words that a model finds](https://viljami.github.io/edgewit/guides/sparse-search/):** `neural_sparse` finds texts with other words for
-  the same thing, and shows which words matched (22.9.0).
+  the same thing, and shows which words matched (22.9.0), in `rank_features` and `sparse_vector` fields (vNEXT).
 - **[Ask a model anything](https://viljami.github.io/edgewit/guides/ask-a-model/):** the `ml_inference` processors send documents, searches and hits to any
   model, to tag, translate, rewrite or sum up (22.10.0).
 - **[Answers from your documents](https://viljami.github.io/edgewit/guides/answers-from-documents/):** a language model answers a question out of

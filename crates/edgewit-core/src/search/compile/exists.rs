@@ -27,8 +27,10 @@ pub fn query(ctx: &Context<'_>, path: &str, boost: f32) -> Result<Compiled, Inde
         mappings: ctx.mappings.shown(),
         ..*ctx
     };
-    if let Some(FieldType::RankFeatures) = fields::lookup(ctx.mappings, path) {
-        let why = "[rank_features] fields do not support [exists] queries";
+    if let Some(field @ (FieldType::RankFeatures | FieldType::SparseVector)) =
+        fields::lookup(ctx.mappings, path)
+    {
+        let why = format!("[{}] fields do not support [exists] queries", field.name());
         return Err(uncreated::refused(ctx, why));
     }
     if let Some(parts) = ctx.mappings.typed_parts(path) {

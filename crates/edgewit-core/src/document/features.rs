@@ -1,4 +1,4 @@
-//! The numbers of `rank_feature` and `rank_features` fields (ADR 0233).
+//! The numbers of `rank_feature`, `rank_features` and `sparse_vector` fields (ADR 0233, 0512).
 
 use serde_json::Value;
 
@@ -40,40 +40,80 @@ impl Walk<'_> {
         kept(number, self.mappings.is_inverse(full), full, FEATURE).map(drop)
     }
 
-    /// Checks `value`, which is no list, for the `rank_features` field at `full`.
+    /// Checks `value`, which is no list, for the `field` at `full`, a `rank_features` or `sparse_vector` one.
     ///
     /// # Errors
     ///
-    /// OpenSearch's for a value that is no object of numbers above 0, and for a second number of a feature.
-    pub(super) fn features(&self, full: &str, value: &Value) -> Result<(), IndexError> {
-        let failed = |why| IndexError::mapper_parsing("failed to parse").with_caused_by(why);
-        let Some(features) = value.as_object() else {
-            return Err(failed(IndexError::illegal_argument(format!(
-                "[rank_features] fields must be json objects, expected a START_OBJECT but got: {}",
-                token_of(value)
-            ))));
+    /// OpenSearch's for a value that is no object of numbers above 0, for a second number of a feature, and for the name
+    /// of a token that is no number.
+    pub(super) fn features(
+        &self,
+        field: &FieldType,
+        full: &str,
+        value: &Value,
+    ) -> Result<(), IndexError> {
+        let kind = field.name();
+        let is_sparse = matches!(field, FieldType::SparseVector);
+        let failed = |value: &Value, why| {
+            if is_sparse {
+                self.refusal(full, kind, value).with_caused_by(why)
+            } else {
+                IndexError::mapper_parsing("failed to parse").with_caused_by(why)
+            }
         };
-        let mut features = features.iter().filter(|(_, value)| !value.is_null());
-        features.try_for_each(|(name, value)| self.named_feature(full, name, value).map_err(failed))
+        let Some(features) = value.as_object() else {
+            let why = format!(
+                "[{kind}] fields must be json objects, expected a START_OBJECT but got: {}",
+                token_of(value)
+            );
+            return Err(failed(value, IndexError::illegal_argument(why)));
+        };
+        let features = features.iter().filter(|(_, value)| !value.is_null());
+        for (name, value) in features {
+            self.named_feature(field, full, name, value)
+                .map_err(|why| failed(value, why))?;
+        }
+        if is_sparse && !self.single.borrow_mut().insert(full.to_owned()) {
+            return Err(IndexError::illegal_argument(format!(
+                "DocValuesField \"{full}\" appears more than once in this document (only one value is allowed per field)"
+            )));
+        }
+        Ok(())
     }
 
-    fn named_feature(&self, full: &str, name: &str, value: &Value) -> Result<(), IndexError> {
+    fn named_feature(
+        &self,
+        field: &FieldType,
+        full: &str,
+        name: &str,
+        value: &Value,
+    ) -> Result<(), IndexError> {
+        let kind = field.name();
+        let is_sparse = matches!(field, FieldType::SparseVector);
         if !value.is_number() && !value.is_string() {
             return Err(IndexError::illegal_argument(format!(
-                "[rank_features] fields take hashes that map a feature to a strictly positive float, but got unexpected \
-                 token {}",
+                "[{kind}] fields take hashes that map a feature to a strictly positive float, but got unexpected token {}",
                 token_of(value)
             )));
         }
         let number = read(value)?;
         let key = join(full, name);
         if !self.single.borrow_mut().insert(key.clone()) {
+            let what = if is_sparse { "key" } else { "rank feature" };
             return Err(IndexError::illegal_argument(format!(
-                "[rank_features] fields do not support indexing multiple values for the same rank feature [{key}] in the \
-                 same document"
+                "[{kind}] fields do not support indexing multiple values for the same {what} [{key}] in the same document"
             )));
         }
-        kept(number, self.mappings.is_inverse(full), name, full).map(drop)
+        kept(number, self.mappings.is_inverse(full), name, full)?;
+        let why = match name.parse::<i32>() {
+            Ok(number) if number < 0 => "fields should be text of non-negative integer",
+            Err(_) => "fields should be valid integer",
+            Ok(_) => return Ok(()),
+        };
+        if is_sparse {
+            return Err(IndexError::illegal_argument(format!("[{kind}] {why}")));
+        }
+        Ok(())
     }
 }
 

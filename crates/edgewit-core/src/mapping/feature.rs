@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{FieldType, Mappings, Options, access::is_off, copies, given};
+use super::{FieldType, Mappings, Options, access::is_off, copies, given, sparse};
 use crate::error::IndexError;
 
 const IMPACT: &str = "positive_score_impact";
@@ -11,7 +11,10 @@ const IMPACT: &str = "positive_score_impact";
 /// Whether `field` holds numbers that only a `rank_feature` query reads.
 #[must_use]
 pub fn is_feature(field: &FieldType) -> bool {
-    matches!(field, FieldType::RankFeature | FieldType::RankFeatures)
+    matches!(
+        field,
+        FieldType::RankFeature | FieldType::RankFeatures | FieldType::SparseVector
+    )
 }
 
 /// Reads `param` into `options`; `false` for one that the types do not have.
@@ -26,7 +29,10 @@ pub(super) fn set(
     param: &str,
     value: &Value,
 ) -> Result<bool, IndexError> {
+    let is_sparse = matches!(field, FieldType::SparseVector);
     match param {
+        sparse::METHOD if is_sparse => sparse::set(options, path, name, value),
+        IMPACT if is_sparse => Ok(false),
         IMPACT if value.is_null() => Err(given::null(IMPACT, name, field.name())),
         IMPACT => {
             if !given::flag(value)? {
@@ -48,7 +54,8 @@ pub(super) fn fixed(
     path: &str,
     field: &FieldType,
 ) -> Option<(&'static str, String)> {
-    is_feature(field).then(|| (IMPACT, (!is_off(options.get(path), IMPACT)).to_string()))
+    (is_feature(field) && !matches!(field, FieldType::SparseVector))
+        .then(|| (IMPACT, (!is_off(options.get(path), IMPACT)).to_string()))
 }
 
 impl Mappings {

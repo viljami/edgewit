@@ -8,14 +8,14 @@ use super::{
     match_only::MATCH_ONLY,
     plane,
     shape::{SHAPE, ShapeField},
-    typing,
+    sparse, typing,
     wildcard::WILDCARD,
 };
 use crate::{decimal::Factor, error::IndexError, sketch::DEFAULT_PRECISION};
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
-pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &["derived", "sparse_vector", "star_tree"];
+pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &["derived", "star_tree"];
 
 impl FieldType {
     /// The type OpenSearch spells `name`; a date starts with the default format, an object without fields, and a
@@ -56,6 +56,7 @@ impl FieldType {
             "ip_range" => Self::Range(Box::new(Self::Ip)),
             "rank_feature" => Self::RankFeature,
             "rank_features" => Self::RankFeatures,
+            sparse::SPARSE_VECTOR => Self::SparseVector,
             "percolator" => Self::Percolator,
             "knn_vector" => Self::Knn(Box::default()),
             "object" => Self::Object(Properties::new()),
@@ -103,6 +104,7 @@ impl FieldType {
             Self::XyShape(_) => plane::SHAPE,
             Self::RankFeature => "rank_feature",
             Self::RankFeatures => "rank_features",
+            Self::SparseVector => sparse::SPARSE_VECTOR,
             Self::Percolator => "percolator",
             Self::Alias(_) => super::alias::ALIAS,
             Self::Range(ends) => match **ends {

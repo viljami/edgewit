@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use super::{
     FieldType, Options, Properties, alias, binary, constant, date, feature, flat, given, hll, join,
     malformed, multi, nesting, normalizer, options, parse_properties, plane, scaled, semantic,
-    text, token_count, types, typing, version, wildcard,
+    sparse, text, token_count, types, typing, version, wildcard,
 };
 use crate::{analysis::params, error::IndexError, geo::shape::Surface};
 
@@ -126,6 +126,9 @@ pub(super) fn parse_field(
     }
     if let FieldType::Binary(kept) = &mut field {
         *kept = binary::settle(options, path);
+    }
+    if let FieldType::SparseVector = field {
+        sparse::check(options, path)?;
     }
     if let FieldType::Hll(_) = field {
         hll::settle(options, path)?;

@@ -64,6 +64,12 @@ impl Target for Indices<'_> {
         serde_json::from_str(&stored.source).ok()
     }
 
+    fn by_number(&self, index: &str) -> Vec<String> {
+        super::apply::new_or_known(self.0, index)
+            .map(|meta| meta.mappings.by_number())
+            .unwrap_or_default()
+    }
+
     fn max_tokens(&self, index: &str) -> usize {
         super::apply::settings_for(self.0, index)
             .unwrap_or_default()

@@ -250,14 +250,17 @@ impl Walk<'_> {
                 _ => cause::geo_point(full, value),
             };
         }
-        if matches!(field, FieldType::XyPoint) && value.as_array().is_some_and(Vec::is_empty) {
-            return self.no_flat_point(full);
-        }
         match field {
             FieldType::Completion(field) => return completion::check(field, full, value),
             FieldType::Knn(field) => return self.vector(field, full, value),
-            FieldType::RankFeatures if !value.is_array() => return self.features(full, value),
-            FieldType::Percolator if !value.is_array() => return self.saved_query(full, value),
+            FieldType::XyPoint if value.as_array().is_some_and(Vec::is_empty) => {
+                return self.no_flat_point(full);
+            }
+            _ if value.is_array() => {}
+            FieldType::RankFeatures | FieldType::SparseVector => {
+                return self.features(field, full, value);
+            }
+            FieldType::Percolator => return self.saved_query(full, value),
             _ => {}
         }
         if let Some(join) = self.mappings.join_at(full) {
@@ -300,17 +303,15 @@ impl Walk<'_> {
                 if self.mappings.skips_malformed(full) {
                     return Ok(());
                 }
-                Err(self
-                    .refusal(full, field.name(), value)
-                    .with_caused_by(IndexError::illegal_argument(why)))
+                let error = self.refusal(full, field.name(), value);
+                Err(error.with_caused_by(IndexError::illegal_argument(why)))
             }
             Value::String(text) if text.is_empty() && fields::is_number(field) => Ok(()),
             _ if fits(field, value) => match field {
                 FieldType::Text(text) => self.text(field, text, (full, at), value),
-                FieldType::Keyword => match value.as_str() {
-                    Some(value) => too_long::check_keyword(self.mappings, full, value),
-                    None => Ok(()),
-                },
+                FieldType::Keyword => value.as_str().map_or(Ok(()), |value| {
+                    too_long::check_keyword(self.mappings, full, value)
+                }),
                 FieldType::FlatObject => self.paths.borrow_mut().add(full, value),
                 _ => Ok(()),
             },
@@ -381,25 +382,6 @@ impl Walk<'_> {
             Some(cause) => error.with_caused_by(cause),
             None => error,
         })
-    }
-
-    /// The error for a `value` that the field at `full`, of the type `kind`, refuses.
-    fn refusal(&self, full: &str, kind: &str, value: &Value) -> IndexError {
-        let shown = match value.as_f64() {
-            // Java has made it a `float` by then.
-            Some(number)
-                if ["float", "half_float", "rank_feature"].contains(&kind)
-                    && number.abs() > f64::from(f32::MAX) =>
-            {
-                let sign = if number < 0.0 { "-" } else { "" };
-                format!("{sign}Infinity")
-            }
-            _ => preview(value),
-        };
-        IndexError::mapper_parsing(format!(
-            "failed to parse field [{full}] of type [{kind}] in document with id '{}'. Preview of field's value: '{shown}'",
-            self.id,
-        ))
     }
 
     /// A `value` given to the metadata field `name`: an error, unless the index skips what does not fit.

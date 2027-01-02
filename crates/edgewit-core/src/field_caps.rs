@@ -229,6 +229,7 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
                     | FieldType::Hll(_)
                     | FieldType::Knn(_)
                     | FieldType::RankFeatures
+                    | FieldType::SparseVector
                     | FieldType::Percolator
             )
             || matches!(
@@ -246,6 +247,7 @@ fn leaf_caps(mappings: &Mappings, path: &str, field: &FieldType) -> Caps {
                 | FieldType::Completion(_)
                 | FieldType::RankFeature
                 | FieldType::RankFeatures
+                | FieldType::SparseVector
                 | FieldType::Percolator
                 | FieldType::XyPoint
                 | FieldType::XyShape(_) => false,

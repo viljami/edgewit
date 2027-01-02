@@ -41,6 +41,11 @@ impl Asking {
         }
     }
 
+    /// Whether it is for the numbers of tokens.
+    pub const fn is_by_number(&self) -> bool {
+        matches!(self, Self::Words(query) if query.is_by_number)
+    }
+
     /// Its field, when a pipeline may say which model it is for.
     pub fn without_model(&self) -> Option<&str> {
         match self {
@@ -86,7 +91,13 @@ impl Asking {
                     "parameters": {"content_type": "query"}});
                 ("text_embedding", body)
             }
-            Self::Words(query) => ("sparse_encoding", json!({"text_docs": [query.text]})),
+            Self::Words(query) => {
+                let mut body = json!({"text_docs": [query.text]});
+                if query.is_by_number {
+                    body["parameters"] = json!({"sparse_embedding_format": "TOKEN_ID"});
+                }
+                ("sparse_encoding", body)
+            }
         }
     }
 
@@ -138,7 +149,8 @@ impl Asking {
                 (&one.model, &one.text, &one.image) == (&other.model, &other.text, &other.image)
             }
             (Self::Words(one), Self::Words(other)) => {
-                (&one.model, &one.text) == (&other.model, &other.text)
+                (&one.model, &one.text, one.is_by_number)
+                    == (&other.model, &other.text, other.is_by_number)
             }
             _ => false,
         }

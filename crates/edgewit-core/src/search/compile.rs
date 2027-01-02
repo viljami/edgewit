@@ -298,6 +298,7 @@ pub(super) fn term(
         | FieldType::Hll(_)
         | FieldType::RankFeature
         | FieldType::RankFeatures
+        | FieldType::SparseVector
         | FieldType::Percolator => {
             return Err(not_exact(ctx, path, field));
         }
@@ -375,31 +376,6 @@ fn ip_term(
     Ok(constant(Box::new(query), boost))
 }
 
-/// OpenSearch's error for a term on a field whose values no term finds.
-fn not_exact(ctx: &Context<'_>, path: &str, field: &FieldType) -> IndexError {
-    let why = match field {
-        FieldType::Binary(_) => "Binary fields do not support searching".to_owned(),
-        FieldType::RankFeature | FieldType::RankFeatures => {
-            let why = format!("Queries on [{}] fields are not supported", field.name());
-            return uncreated::refused(ctx, why);
-        }
-        FieldType::Hll(_) => {
-            return uncreated::refused(ctx, "Term queries are not supported on [hll] fields");
-        }
-        FieldType::Percolator => {
-            "Percolator fields are not searchable directly, use a percolate query instead"
-                .to_owned()
-        }
-        FieldType::Knn(_) => {
-            format!("KNN vector do not support exact searching, use KNN queries instead: [{path}]")
-        }
-        _ => format!(
-            "Geometry fields do not support exact searching, use dedicated geometry queries instead: [{path}]"
-        ),
-    };
-    shard_error(ctx, why)
-}
-
 /// OpenSearch's error for a query value that is no address.
 fn not_an_ip(ctx: &Context<'_>, value: &Value) -> IndexError {
     uncreated::refused(
@@ -440,6 +416,7 @@ pub(super) fn terms(
         | FieldType::Hll(_)
         | FieldType::RankFeature
         | FieldType::RankFeatures
+        | FieldType::SparseVector
         | FieldType::Percolator => {
             return Err(not_exact(ctx, path, field));
         }
@@ -484,6 +461,7 @@ mod number;
 mod range;
 pub mod ranges;
 pub mod tested;
+mod unsearched;
 mod version;
 
 use access::searched;
@@ -495,6 +473,7 @@ pub(super) use exists::{in_every_document, leaves};
 use number::indexed_number;
 pub use number::is_in_range;
 use range::range;
+use unsearched::not_exact;
 
 #[cfg(test)]
 mod tests;

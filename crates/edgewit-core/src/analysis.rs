@@ -4,6 +4,7 @@
 use std::sync::{Arc, LazyLock};
 
 use chain::Chain;
+use edgewit_wordpiece::bert::Vocabulary;
 use kept::Kept;
 pub use token::Token;
 
@@ -195,6 +196,12 @@ impl Analyzer {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.0.name
+    }
+
+    /// The model whose pieces its tokens are.
+    #[must_use]
+    pub fn vocabulary(&self) -> Option<Vocabulary> {
+        self.0.chain.tokenizer.part.vocabulary()
     }
 
     #[must_use]
