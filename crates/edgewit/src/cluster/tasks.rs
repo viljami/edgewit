@@ -301,6 +301,9 @@ pub fn of_request(method: &str, path: &str) -> (Priority, String) {
         (_, ["_cluster" | "_insights", "settings"] | ["_plugins", "_query", "settings"]) => {
             (Priority::Immediate, "cluster_update_settings".to_owned())
         }
+        (_, [_, "_tier", "warm"]) => (Priority::Urgent, "hot to warm tiering".to_owned()),
+        (_, [_, "_tier", "hot"]) => (Priority::Urgent, "warm to hot tiering".to_owned()),
+        (_, ["_tier", "_cancel", _]) => (Priority::Immediate, "cancel tiering".to_owned()),
         (_, ["_cluster", "reroute"]) => (Priority::Immediate, "cluster_reroute (api)".to_owned()),
         (_, ["_remotestore", _]) => (Priority::Normal, "restore[remote_store]".to_owned()),
         ("PUT", ["_index_template", name]) => (

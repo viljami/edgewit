@@ -56,7 +56,7 @@ their wait before they try again (ADR 0462). Done in
 | Missing | Note |
 |---|---|
 | A `.tasks` index, tasks for requests other than by-query and reindex | The tasks API keeps the last 1000 results in memory (ADR 0041); in a cluster a request runs as a parent task with a child per data node (ADR 0098) |
-| `_tier` | Occasional |
+| Warm copies that are read from the repository through a cache (`_tier`) | The requests are done (vNEXT, ADR 0517); a warm copy is a whole one on the disk of its node |
 | The index setting `index.codec.compression_level` | Refused with a 400, `unknown setting`, as OpenSearch does with every codec it has without plugins. `index.percolator.map_unmapped_fields_as_text` is done (20.3.0, ADR 0291), and so are `index.routing.allocation.enable` and `index.routing.rebalance.enable` (23.4.0, ADR 0308) |
 | ISM's other actions, conditions and requests | `snapshot` done in 3.34.0 (ADR 0073), those that change the index in 7.11.0 (ADR 0152), `alias`, `allocation`, `notification`, `rollup` (jobs like OpenSearch's in 25.0.0, ADR 0393), `transform` and `shrink` in 23.1.0 (ADR 0305, 0306), the `cron`, `no_alias` and `min_state_age` conditions, `error_notification`, `change_policy`, `retry` and `simulate` in 23.4.0 (ADR 0307), `any_of`, `prevent_empty_rollover` and `copy_alias` of `rollover` in 24.1.0 (ADR 0392) |
 
@@ -98,7 +98,6 @@ M19 brings OpenSearch's users, roles, role mappings, action groups, permission c
 | `plugins.security.allow_now_in_dls`, `plugins.security.system_indices.*` | `now` in a `dls` works always; the others are not there. Requests of the security API can be switched off (39.2.0, ADR 0515). `dfm_empty_overrides_all`, `dls.write_blocked`, immutable and protected indices, acting as another user and an expression for passwords are in (39.1.0, ADR 0514) |
 | Client certificates that `directoryName`, `registeredID` or `otherName` identify | All ways to sign in are in: JSON Web Tokens (9.0.0, ADR 0172), OpenID Connect (10.0.0, ADR 0173), LDAP and Active Directory (10.0.0, ADR 0192), SAML (10.0.0, ADR 0193), requests without credentials (21.1.0, ADR 0310), proxies (22.4.0, ADR 0311), client certificates (22.4.0, ADR 0312), with revocation lists (39.2.0, ADR 0515), and Kerberos (22.4.0, ADR 0313). A domain of `config.yml` that asks for something else stops the start |
 | The data stream and `kafka` audit sinks | The audit log is in 3.41.0, `resolve_bulk_requests` in 39.2.0 (ADR 0515), watched document reads and writes (`COMPLIANCE_DOC_*`) in 3.44.0, security configuration and settings changes after it, and the `webhook` and `external_opensearch` sinks in 3.45.0, and `COMPLIANCE_EXTERNAL_CONFIG` in 10.0.0 (ADR 0076) |
-| `api/migrate`, `api/validate`; other methods of `api/cache` | "no handler found", like any unknown path. OpenSearch 3.10 has no `api/migrate`, no `api/validate` and only `DELETE api/cache` either, though its specification lists them. `api/nodesdn` is done (33.1.0, ADR 0474). `api/allowlist` is done (25.10.0, ADR 0420). `api/securityconfig` and `api/cache` are done (23.9.0, ADR 0364), changes of `api/securityconfig` and `api/tenancy/config` too (25.10.0, ADRs 0421 and 0422), and `api/ssl/*`, `api/certificates`, tokens on behalf of a user, service accounts and `whoami` in 25.4.0 (ADR 0399) |
 
 ## 7. Accepted without effect
 

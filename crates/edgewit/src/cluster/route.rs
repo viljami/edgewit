@@ -138,6 +138,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
             ..,
         ]
         | ["_snapshot", _]
+        | ["_tier", "_cancel", _]
         | ["_wlm", "workload_group", ..]
         | ["_edgewit", "_forward", ..]
             if write =>
@@ -175,7 +176,7 @@ pub fn classify(method: &Method, path: &str) -> Kind {
         [
             name,
             "_mapping" | "_mappings" | "_settings" | "_alias" | "_aliases" | "_rollover" | "_close"
-            | "_open" | "_block",
+            | "_open" | "_block" | "_tier",
             ..,
         ]
         | [name, "ingestion", "_pause" | "_resume"]

@@ -1,4 +1,4 @@
-//! `api/securityconfig` and `api/cache` (ADR 0364). The texts are those OpenSearch 3.10.1 answers.
+//! `api/securityconfig` and `DELETE api/cache` (ADR 0364). The texts are those OpenSearch 3.10.1 answers.
 
 use axum::http::{Method, StatusCode};
 use axum_test::TestResponse;
@@ -6,6 +6,8 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{Fixture, as_user, fixture::fixture};
+
+mod older_requests;
 
 const API: &str = "/_plugins/_security/api";
 
@@ -58,7 +60,6 @@ async fn an_admin_is_told(
 #[rstest]
 #[case("PUT", "securityconfig")]
 #[case("GET", "securityconfig/config")]
-#[case("GET", "cache")]
 #[case("DELETE", "cache/uhura")]
 #[tokio::test]
 async fn there_is_nothing_else(#[case] method: &str, #[case] path: &str) {

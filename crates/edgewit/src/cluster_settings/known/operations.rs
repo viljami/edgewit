@@ -3,7 +3,7 @@
 use super::Kind;
 use crate::{
     cluster::disk::full, disk_health, notifications::limits as notifications, ql,
-    security::switches, snapshot_limit,
+    security::switches, snapshot_limit, tiers::rules,
 };
 
 /// These settings, with OpenSearch 3.10.1's defaults.
@@ -16,6 +16,8 @@ pub(super) const KNOWN: &[(&str, Kind, &str)] = &[
     (disk_health::SLOW, Kind::Within(1, u64::MAX), "5s"),
     (snapshot_limit::SETTING, Kind::Int(1), "1000"),
     (ql::patience::SETTING, Kind::Length, "300s"),
+    (rules::TO_WARM, Kind::Between(0, 1000), "200"),
+    (rules::TO_HOT, Kind::Between(0, 1000), "10"),
     (notifications::TITLE, Kind::Int(1), "99"),
     (notifications::TEXT, Kind::Int(1), "16384"),
     // Edgewit sends texts only.

@@ -36,6 +36,7 @@ pub fn index(meta: &IndexMeta) -> Value {
     for (key, value) in meta.settings.searchable.iter().flat_map(Searchable::render) {
         settings[key] = value;
     }
+    meta.settings.render_tiering(&mut settings);
     if let Some(expand) = &meta.settings.auto_expand_replicas {
         settings["auto_expand_replicas"] = expand.as_str().into();
     }

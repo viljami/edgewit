@@ -13,6 +13,7 @@ mod ml;
 mod nodes;
 mod one_index;
 mod recorded;
+mod tiers;
 mod unrecorded;
 mod workload;
 

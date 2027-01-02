@@ -7,7 +7,7 @@
       "name": "MIT"
     },
     "title": "Edgewit",
-    "version": "37.7.0"
+    "version": "39.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -15811,6 +15811,47 @@
         "summary": "Handles `PUT /_template/{name}`: creates or replaces the template; with `?create=true` only creates."
       }
     },
+    "/_tier/_cancel/{index}": {
+      "post": {
+        "description": "# Errors\n\n400 for an index that is not moving.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "description": "The name of an index, or an alias of one.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`acknowledged`: the index goes back."
+          },
+          "400": {
+            "description": "An index that is not moving."
+          }
+        },
+        "summary": "Handles `POST /_tier/_cancel/{index}`: calls the move of an index off, which goes back to where it was."
+      }
+    },
+    "/_tier/all": {
+      "get": {
+        "description": "# Errors\n\nA 400 for an unrecognized parameter or column, or a tier that is none.",
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "description": "The indices that move to another tier, one row each."
+          }
+        },
+        "summary": "Handles `GET /_tier/all`."
+      }
+    },
     "/_update_by_query/{task_id}/_rethrottle": {
       "post": {
         "description": "# Errors\n\nThose of [`reindex`].",
@@ -18855,6 +18896,99 @@
           }
         },
         "summary": "Handles `POST /{index}/_termvectors/{id}`, the same as `GET`."
+      }
+    },
+    "/{index}/_tier": {
+      "get": {
+        "description": "# Errors\n\n400 for a missing index or one that is not moving.",
+        "operationId": "status",
+        "parameters": [
+          {
+            "description": "The name of an index, or an alias of one.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`tiering_status`, with the number of copies that are there, on their way and still to go."
+          },
+          "400": {
+            "description": "An index that is not moving."
+          }
+        },
+        "summary": "Handles `GET /{index}/_tier`: how far an index is that moves to another tier."
+      }
+    },
+    "/{index}/_tier/hot": {
+      "post": {
+        "description": "# Errors\n\nAs [`warm`].",
+        "operationId": "hot",
+        "parameters": [
+          {
+            "description": "The name of an index, or an alias of one.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`acknowledged`: the move started."
+          },
+          "400": {
+            "description": "An index that cannot move there."
+          },
+          "429": {
+            "description": "Too many indices move already."
+          }
+        },
+        "summary": "Handles `POST /{index}/_tier/hot`: moves an index back to the nodes with the `data` role."
+      }
+    },
+    "/{index}/_tier/warm": {
+      "post": {
+        "description": "# Errors\n\n400 for a missing index, one that is not remote-backed, not on the hot nodes or red, without a warm node or room on\nthem, 429 when too many indices move.",
+        "operationId": "warm",
+        "parameters": [
+          {
+            "description": "The name of an index, or an alias of one.",
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`acknowledged`: the move started."
+          },
+          "400": {
+            "description": "An index that cannot move there."
+          },
+          "429": {
+            "description": "Too many indices move already."
+          }
+        },
+        "summary": "Handles `POST /{index}/_tier/warm`: moves an index to the nodes with the `warm` role."
       }
     },
     "/{index}/_update/{id}": {

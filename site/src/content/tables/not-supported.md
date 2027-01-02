@@ -14,7 +14,7 @@
 
 | Analysis and scores | a stored script in a `similarity`; write the script itself there |
 
-| Index APIs | Tiers (`_tier`); an index that [reads a stream](../../guides/reading-from-kafka/) from a Kafka with Kerberos, OAuth or Java key stores |
+| Index APIs | An index that [reads a stream](../../guides/reading-from-kafka/) from a Kafka with Kerberos, OAuth or Java key stores |
 
 | Cluster APIs | The settings `exporter.remote.*` of query insights; `detailed` in `_cat/segment_replication`; the cluster state in a repository (`cluster.remote_store.state.enabled`), `remote_store.compatibility_mode` |
 

@@ -115,6 +115,7 @@ pub fn collect(engine: &Engine, node: &Node) -> io::Result<Metadata> {
                         meta.settings.enabled.rebalance.as_deref(),
                     ),
                     searchable: meta.settings.searchable.is_some(),
+                    tier: crate::tiers::of(&meta.settings),
                     search: Wanted {
                         copies: meta.settings.number_of_search_replicas(),
                         only: meta.settings.blocks.is_search_only(),

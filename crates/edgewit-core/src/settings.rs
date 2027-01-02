@@ -127,6 +127,9 @@ pub struct IndexSettings {
     /// The snapshot the index is searched from, without a copy of its own (ADR 0143).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searchable: Option<searchable::Searchable>,
+    /// Where the index is between the hot and the warm nodes, once it was moved (ADR 0517).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tiering: Option<tiering::Tiering>,
     /// What the index leaves out of a document instead of refusing it ([`Lenient`]).
     #[serde(flatten)]
     pub lenient: Lenient,
@@ -177,6 +180,7 @@ impl Default for IndexSettings {
             segment_replication: false,
             remote_store: None,
             searchable: None,
+            tiering: None,
             lenient: Lenient::default(),
             limits: Limits::default(),
             without_effect: std::collections::BTreeMap::new(),
@@ -322,7 +326,7 @@ impl IndexSettings {
                 let limit = value.map(|value| whole::<i32, i32>(SHARDS_PER_NODE, value, -1));
                 self.shards_per_node = limit.transpose()?;
             }
-            (key, _) if remote_store::is_known(key) => {
+            (key, _) if remote_store::is_known(key) || key == tiering::STATE => {
                 return Err(remote_store::refused_update(key));
             }
             (key, value) if allocation_filter(key).is_some() => {
@@ -464,6 +468,7 @@ pub mod searchable;
 pub mod slow_logs;
 pub mod sorted;
 mod storage;
+pub mod tiering;
 mod time;
 mod update;
 mod without_effect;

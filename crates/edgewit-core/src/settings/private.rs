@@ -4,6 +4,7 @@
 pub(super) fn is_known(key: &str) -> bool {
     [
         "index.uuid",
+        super::tiering::STATE,
         "index.history.uuid",
         "index.verified_before_close",
     ]

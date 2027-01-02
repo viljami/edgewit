@@ -565,9 +565,15 @@ curl -u 'admin:changeme-Correct-Horse-7' -X PUT localhost:9200/_plugins/_securit
 `multitenancy_enabled`, `preferred_tenants` and `sign_in_options` work the same way. A setting that was changed here
 wins over `security.dashboards.*` from then on, on every node of a cluster.
 
-## Not supported yet
+## Requests of older tools
 
-- `api/migrate` and `api/validate`, which are not in OpenSearch 3.10 either.
+OpenSearch's API specification still has a few requests that its security plugin answered until 2.19. Edgewit answers them in the
+same way (vNEXT), so that an old script gets a reason and not an unknown path. They change nothing:
+
+| Request | Answer |
+|---|---|
+| `GET`, `POST`, `PUT /_plugins/_security/api/cache` | 501: the cache can only be emptied, with `DELETE` |
+| `POST /_plugins/_security/api/migrate`, `GET /_plugins/_security/api/validate` | 400 "Can not migrate configuration because it was already migrated." They are about the configuration of Open Distro 6, which Edgewit never had |
 
 <Aside type="caution" title="Use TLS for traffic that leaves the host">
 Passwords travel in clear text over plain HTTP. Set `tls.cert_file` and `tls.key_file`

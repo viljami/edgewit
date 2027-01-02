@@ -311,7 +311,8 @@ impl Repositories {
 }
 
 /// The body that creates an index like `meta`: its `GET /{index}` rendering without the settings OpenSearch sets
-/// itself (`uuid`, `creation_date`, `provided_name`, `version`, `replication`, `remote_store`, `searchable_snapshot`, `store`).
+/// itself (`uuid`, `creation_date`, `provided_name`, `version`, `replication`, `remote_store`, `searchable_snapshot`, `store`)
+/// and those of its tier: the new index starts on the hot nodes.
 #[must_use]
 pub fn create_body(meta: &IndexMeta) -> Value {
     let mut body = crate::render::index(meta);
@@ -325,6 +326,9 @@ pub fn create_body(meta: &IndexMeta) -> Value {
             "remote_store",
             "searchable_snapshot",
             "store",
+            "tiering",
+            "warm",
+            "composite_store",
         ] {
             settings.remove(private);
         }

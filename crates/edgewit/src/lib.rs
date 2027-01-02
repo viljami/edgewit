@@ -142,6 +142,7 @@ pub mod synonyms;
 pub mod tasks;
 pub mod templates;
 pub mod term_vectors;
+pub mod tiers;
 pub mod tls;
 pub mod transforms;
 pub mod ubi;

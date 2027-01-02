@@ -48,6 +48,7 @@ pub mod sync;
 pub mod take;
 pub mod tasks;
 pub mod throttled;
+mod tiers;
 pub mod transport;
 pub mod unwell;
 pub mod validate;

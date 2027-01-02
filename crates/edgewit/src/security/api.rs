@@ -190,6 +190,11 @@ async fn manage(
         (["api", "cache", "user", name], &Method::DELETE) => {
             super::cache_api::flush(layer, subject, Some(name)).await
         }
+        (["api", "cache"], &Method::GET | &Method::POST | &Method::PUT)
+        | (["api", "migrate"], &Method::POST)
+        | (["api", "validate"], &Method::GET) => {
+            super::older_api::answer(layer, subject, parts[1], &request)
+        }
         (["api", kind] | ["api", kind, _], _) if Kind::from_segment(kind).is_some() => {
             let kind = Kind::from_segment(kind).unwrap_or(Kind::Roles);
             let name = parts.get(2).map(|name| (*name).to_owned());
@@ -205,9 +210,12 @@ async fn manage(
 /// The methods of the endpoint `parts`, where another one is refused by their names.
 fn methods(parts: &[&str]) -> &'static [Method] {
     match parts {
-        ["whoamiprotected"] | ["api", "_upgrade_check" | "user"] => &[Method::GET],
+        ["whoamiprotected"] | ["api", "_upgrade_check" | "user" | "validate"] => &[Method::GET],
         ["tenantinfo"] => &[Method::GET, Method::POST],
-        ["api", "_upgrade_perform"] | ["api", "internalusers", _, "authtoken"] => &[Method::POST],
+        ["api", "_upgrade_perform" | "migrate"] | ["api", "internalusers", _, "authtoken"] => {
+            &[Method::POST]
+        }
+        ["api", "cache"] => &[Method::DELETE, Method::GET, Method::POST, Method::PUT],
         ["api", "user", _] => &[Method::DELETE, Method::PUT, Method::GET],
         _ => &[],
     }

@@ -93,7 +93,8 @@ and a node with no roles (`node.roles: ""`) is coordinating only: it holds nothi
 others, which makes it a good place to point clients and load balancers.
 
 A node with `warm` holds the indices that are
-[searched from a snapshot](../backups/#search-a-snapshot-without-restoring-it), and no others (7.13.0). A node with `search`
+[searched from a snapshot](../backups/#search-a-snapshot-without-restoring-it) (7.13.0) and those that you
+[move there](#old-indices-on-cheaper-nodes) (vNEXT), and no others. A node with `search`
 holds [copies that only search](#nodes-that-only-search), and takes no other role (10.0.0).
 
 ## Replicas and failover
@@ -270,6 +271,50 @@ The repository is no backup: a document you delete is deleted there too. Keep ta
 
 A node whose attributes differ from the cluster's cannot join. To turn storage on in a cluster you have, stop every node,
 give all of them the attributes, and start them again.
+
+## Old indices on cheaper nodes
+
+Last month's logs are searched now and then, and need no fast disk. Nodes with the role `warm` can be machines with large and
+slow ones, and an index moves there while it is written to and searched (vNEXT):
+
+```yaml
+    environment:
+      node.roles: warm
+```
+
+Give the node the same `node.attr.remote_store.*` attributes as the others: only indices that are
+[kept in a repository](#keep-shards-in-object-storage) can move. Then ask for it:
+
+```sh
+curl -X POST localhost:9200/logs-2026-12/_tier/warm
+curl -s 'localhost:9200/_tier/all?v'
+```
+
+```text
+index        state                    source target
+logs-2026-12 RUNNING_SHARD_RELOCATION HOT    WARM
+```
+
+`GET /logs-2026-12/_tier` counts its copies: those that are there, on their way and still to go. Once the move is done, it
+answers 400 "has no active migrations", and `index.tiering.state` in the settings of the index is `WARM`.
+
+| To | Ask |
+|---|---|
+| Bring the index back | `POST /logs-2026-12/_tier/hot` |
+| Change your mind on the way | `POST /_tier/_cancel/logs-2026-12`: what has moved goes back |
+| Move more at once | `cluster.tiering.max_concurrent_hot_to_warm_requests` (200) and `cluster.tiering.max_concurrent_warm_to_hot_requests` (10) in the cluster settings |
+
+- **The index gets one replica,** as in OpenSearch. It is made once the primary has arrived. With a single warm node it stays
+  unassigned and the index is `yellow`; the repository holds every write all the same.
+- **A warm node keeps whole copies on its disk.** A move is refused when they would not fit below the
+  [low watermark](#disk-space). Its cache for snapshots takes up to 80% of the disk, so set
+  [`node.search.cache.size`](../configuration/) lower on a node that does both. For more data than your disks hold,
+  [search a snapshot](../backups/#search-a-snapshot-without-restoring-it) instead.
+- **A node with `data` and `warm`** belongs to both tiers, and nothing moves between its roles.
+- **A restored or cloned index** starts on the nodes with `data`.
+
+OpenSearch 3.10 has the same requests as an experiment, behind a feature flag. Its warm nodes read from the repository and keep
+only parts on their disk.
 
 ## Adding a node
 

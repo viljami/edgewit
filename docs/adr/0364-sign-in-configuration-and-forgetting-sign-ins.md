@@ -26,4 +26,4 @@ directory counts for an hour, so a user whose group was taken away kept its role
   Variables such as `${env.NAME}` are shown as they are in the file.
 - Nodes of an older version do not forget during a rolling upgrade. With an older cluster manager the answer is a 500 that says so.
 - `api/allowlist`, `api/nodesdn`, `api/ssl/*`, `api/migrate` and `api/validate` stay out: OpenSearch refuses or hides them unless a super admin with a client
-  certificate asks.
+  certificate asks. (All are answered now: ADR 0420, 0474, 0399 and 0516.)

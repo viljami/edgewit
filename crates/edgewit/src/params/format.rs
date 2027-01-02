@@ -36,7 +36,9 @@ async fn formatted(mut request: Request, next: Next) -> Response {
     if has_its_own || is_stream(path) {
         return next.run(request).await;
     }
-    let is_table = path.starts_with("/_cat") || path.starts_with("/_list");
+    let is_table = ["/_cat", "/_list", "/_tier/all"]
+        .iter()
+        .any(|start| path.starts_with(start));
     let given = last(&pairs(request.uri()), NAME).map(str::to_ascii_lowercase);
     let is_yaml = match given.as_deref() {
         Some("yaml") => true,

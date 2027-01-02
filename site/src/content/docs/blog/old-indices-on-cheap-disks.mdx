@@ -1,0 +1,80 @@
+---
+title: 'Old indices on cheap disks'
+description: 'Index tiers in Edgewit: one request moves an index to nodes with large, slow disks and another brings it back, while it is written to and searched.'
+date: 2027-01-02T20:00:00+02:00
+authors: edgewit
+tags: [release, clustering]
+excerpt: 'An index moved to a warm node and back while a client wrote 1,354 documents to it and searched after each. Nothing failed.'
+---
+
+This week's logs are searched all day. Those from November are opened when somebody asks what happened in November. Both lie on
+the same fast disks, because that is where the index was made.
+
+Now an index can move. Start a node with one role, `warm`, on a machine with a large and slow disk, and send:
+
+```sh
+curl -X POST localhost:9200/logs-2026-11/_tier/warm
+```
+
+The primaries go to the warm node. `_cat/shards` before:
+
+```text
+shard prirep state    docs store node
+0     p      STARTED 49912 9.7mb data-3
+0     r      STARTED 49912 9.7mb data-1
+1     p      STARTED 50088 9.7mb data-2
+1     r      STARTED 50088 9.7mb data-3
+```
+
+And after:
+
+```text
+shard prirep state       docs store node
+0     p      STARTED    50160 9.6mb warm-1
+0     r      UNASSIGNED
+1     p      STARTED    50362 9.6mb warm-1
+1     r      UNASSIGNED
+```
+
+The fast disks are empty again. The replicas wait for a second warm node. Until there is one the index is `yellow`, but each
+write is also in the object store, which [tiers need](../disks-you-can-lose/).
+
+## Nobody has to stop
+
+More documents are in the second table than in the first, because we did not stop writing. One client wrote a document, searched,
+asked for the state of the move, and started over:
+
+| | To warm | Back to hot |
+|---|---|---|
+| The move took | 14 s | 19 s |
+| Documents written meanwhile | 522 | 832 |
+| Writes or searches that failed | 0 | 0 |
+| Slowest write | 1.3 s | 1.3 s |
+
+That was a debug build, with four nodes on one machine and a directory as the object store, so read the zeros and not the
+seconds. The slowest writes are those that waited while a primary was handed over.
+
+## Changing your mind
+
+`POST /logs-2026-11/_tier/hot` brings the index back when November matters again. `POST /_tier/_cancel/logs-2026-11` stops a
+move that is under way, and what has moved goes back. `GET /_tier/all` lists everything that moves.
+
+## Not the same as in OpenSearch
+
+OpenSearch 3.10 has these five requests as an experiment, behind a feature flag. Its warm nodes leave the data in the object
+store and read parts of it through a cache. Edgewit's warm nodes keep whole copies, so searches there are as fast as the disk, and
+the disk has to be large enough. A move that would not fit is refused before it starts.
+
+| You have | Use |
+|---|---|
+| An old index that still gets a write or a search | Tiers |
+| An old index without writes, searched every day | [Search replicas](../nodes-that-only-search/) |
+| More old data than your disks hold | [A searchable snapshot](../search-the-backup/) |
+
+## The last of 774
+
+With these five, and five old security requests that now say that they do nothing, Edgewit answers
+[every request of OpenSearch's API specification](../../reference/compatibility/#api-parity). Not every option of each: those that
+are missing are [listed](../../reference/compatibility/#not-supported-yet), and come next.
+
+[Old indices on cheaper nodes](../../guides/clustering/#old-indices-on-cheaper-nodes) is the guide. The release is vNEXT.

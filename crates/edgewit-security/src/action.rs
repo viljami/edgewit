@@ -150,6 +150,9 @@ fn on_index(method: &str, target: &str, endpoint: &str, rest: &[&str]) -> Access
         ("_refresh", []) => index("indices:admin/refresh", target),
         ("_flush", [] | ["synced"]) => index("indices:admin/flush", target),
         ("_close", []) => index("indices:admin/close", target),
+        ("_tier", ["warm"]) => index("indices:admin/_tier/hot_to_warm", target),
+        ("_tier", ["hot"]) => index("indices:admin/_tier/warm_to_hot", target),
+        ("_tier", []) => index("indices:admin/_tier/get", target),
         ("_scale", []) => index("indices:admin/scale/search_only", target),
         ("_block", [_]) => index("indices:admin/block/add", target),
         ("_clone" | "_split" | "_shrink", [new]) => Access::Check(Required {
@@ -298,6 +301,8 @@ fn system(method: &str, segments: &[&str]) -> Access {
         ["_aliases"] => body(&[], Body::Aliases),
         ["_alias" | "_aliases", rest @ ..] if !reading => put_alias(None, rest.first().copied()),
         ["_alias", ..] => index("indices:admin/aliases/get", "*"),
+        ["_tier", "all"] => cluster(&["cluster:admin/_tier/all"]),
+        ["_tier", "_cancel", name] => index("indices:admin/_tier/cancel", name),
         ["_resolve", "index", name] => index("indices:admin/resolve/index", name),
         ["_snapshot", rest @ ..] => snapshots(method, rest),
         ["_plugins", rest @ ..] => plugins::action(method, rest),
