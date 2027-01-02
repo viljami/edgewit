@@ -6,9 +6,10 @@ use super::{
     math::whole,
 };
 use crate::{
-    fault::{Fault, null, plain, thrown},
-    run::Run,
-    value::{Object, Value, compare, equal, hash, show, walk},
+    fault::{Fault, null, thrown},
+    run::{Run, is_a},
+    types::Type,
+    value::{Object, Value, class_of, compare, equal, hash, show, walk},
 };
 
 pub(super) static CLASSES: &[Listed] = &[
@@ -141,30 +142,76 @@ fn required(of: &Value, why: Option<&Value>) -> Done {
 
 /// `System.arraycopy`.
 fn copy(_: &mut Run<'_>, of: &[Value]) -> Done {
-    let (Object::Array(from, source), Object::Array(to, target)) = (object(of, 0)?, object(of, 2)?)
-    else {
-        return Err(plain("ArrayStoreException"));
+    let refuse = |why: String| thrown("ArrayStoreException", format!("arraycopy: {why}"));
+    let array = |argument: usize, what: &str| match object(of, argument) {
+        Ok(Object::Array(class, items)) => Ok((class, items)),
+        Ok(_) => {
+            let class = class_of(&of[argument]);
+            Err(refuse(format!("{what} type {class} is not an array")))
+        }
+        Err(fault) => Err(fault),
     };
+    let ((from, source), (to, target)) = (array(0, "source")?, array(2, "destination")?);
     if from != to && (from.is_primitive() || to.is_primitive()) {
-        return Err(plain("ArrayStoreException"));
+        let (from, to) = (kind(from), kind(to));
+        return Err(refuse(format!(
+            "type mismatch: can not copy {from}[] into {to}[]"
+        )));
     }
     let (at, put, count) = (int(of, 1)?, int(of, 3)?, int(of, 4)?);
-    let outside = |what: &str, at: i32, len: usize| -> Fault {
-        let end = i64::from(at) + i64::from(count);
-        let why = format!("arraycopy: last {what} index {end} out of bounds for length {len}");
+    let outside = |why: String| {
+        let why = format!("arraycopy: {why}");
         thrown("ArrayIndexOutOfBoundsException", why)
     };
-    let part = |at: i32, len: usize| {
-        let (at, count) = (usize::try_from(at).ok()?, usize::try_from(count).ok()?);
-        (at + count <= len).then_some(at..at + count)
-    };
-    let items = {
-        let source = source.borrow();
-        let from = part(at, source.len()).ok_or_else(|| outside("source", at, source.len()))?;
-        source[from].to_vec()
-    };
-    let mut target = target.borrow_mut();
-    let to = part(put, target.len()).ok_or_else(|| outside("destination", put, target.len()))?;
-    target[to].clone_from_slice(&items);
+    let (have, room) = (source.borrow().len(), target.borrow().len());
+    let sides = [
+        ("source", at, have, kind(from)),
+        ("destination", put, room, kind(to)),
+    ];
+    for (what, at, len, kind) in &sides {
+        if *at < 0 {
+            let why = format!("{what} index {at} out of bounds for {kind}[{len}]");
+            return Err(outside(why));
+        }
+    }
+    let count =
+        usize::try_from(count).map_err(|_| outside(format!("length {count} is negative")))?;
+    for (what, at, len, kind) in &sides {
+        let end = usize::try_from(*at).unwrap_or(0) + count;
+        if end > *len {
+            let why = format!("last {what} index {end} out of bounds for {kind}[{len}]");
+            return Err(outside(why));
+        }
+    }
+    let (at, put) = (
+        usize::try_from(at).unwrap_or(0),
+        usize::try_from(put).unwrap_or(0),
+    );
+    let items = source.borrow()[at..at + count].to_vec();
+    // What comes before an item of another class is copied still.
+    for (item, place) in items.into_iter().zip(&mut target.borrow_mut()[put..]) {
+        if !item.is_null() && !to.is_primitive() && !is_a(&item, to) {
+            return Err(wrong_item(to));
+        }
+        *place = item;
+    }
     Ok(Value::Null)
+}
+
+/// What Java calls the items of an array when it copies them.
+fn kind(of: &Type) -> String {
+    if of.is_primitive() {
+        of.name()
+    } else {
+        "object array".to_owned()
+    }
+}
+
+/// The refusal to put an item of another class into an array of `class`.
+pub(super) fn wrong_item(class: &Type) -> Fault {
+    let class = class.name();
+    let why = format!(
+        "arraycopy: element type mismatch: can not cast one of the elements of java.lang.Object[] to the type of the destination array, {class}"
+    );
+    thrown("ArrayStoreException", why)
 }

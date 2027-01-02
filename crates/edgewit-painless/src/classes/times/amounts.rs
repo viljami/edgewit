@@ -92,7 +92,6 @@ const DURATION: &[(&str, Native)] = &[
         "static Duration from(TemporalAmount)",
         |_, of| match time(of, 0)? {
             length @ Time::Duration(_) => Ok(kept(length.clone())),
-            Time::Period([0, 0, 0]) => duration(0),
             _ => Err(thrown(
                 "UnsupportedTemporalTypeException",
                 "Unit must not have an estimated duration",

@@ -11,10 +11,10 @@ impl Value {
     #[must_use]
     pub fn number_as(&self, num: Num) -> Self {
         match num {
-            Num::Byte => self.as_long().map(|of| Self::Byte(int(of).as_())),
-            Num::Short => self.as_long().map(|of| Self::Short(int(of).as_())),
-            Num::Char => self.as_long().map(|of| Self::Char(int(of).as_())),
-            // A fraction is cut to an `int` with its own limits, not through a `long`.
+            // A fraction is cut to an `int` with its own limits, not through a `long`, also for what is narrower.
+            Num::Byte => self.as_int().map(|of| Self::Byte(of.as_())),
+            Num::Short => self.as_int().map(|of| Self::Short(of.as_())),
+            Num::Char => self.as_int().map(|of| Self::Char(of.as_())),
             Num::Int => self.as_int().map(Self::Int),
             Num::Long => self.as_long().map(Self::Long),
             Num::Float => self.as_float().map(Self::Float),
@@ -34,7 +34,7 @@ impl Value {
         }
     }
 
-    fn big(&self) -> Option<&BigInt> {
+    pub(crate) fn big(&self) -> Option<&BigInt> {
         match self {
             Self::Object(object) => match &**object {
                 Object::Big(number) => Some(number),

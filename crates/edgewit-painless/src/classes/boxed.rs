@@ -333,10 +333,7 @@ pub(super) fn unread(text: &str, radix: u32) -> Fault {
 /// The whole number of a text, which may begin with a sign.
 pub(super) fn parsed(of: &[Value]) -> Result<i128, Fault> {
     if of[0].is_null() {
-        return Err(thrown(
-            "NumberFormatException",
-            "Cannot parse null string: null",
-        ));
+        return Err(thrown("NumberFormatException", "Cannot parse null string"));
     }
     let (text, radix) = (text(of, 0)?, radix(of)?);
     i128::from_str_radix(&text, radix).map_err(|_| unread(&text, radix))

@@ -45,6 +45,10 @@ fn between(of: &[Value], argument: usize) -> Result<usize, Fault> {
     let (place, len) = (int(of, argument)?, list_of(&of[0])?.borrow().len());
     let found = usize::try_from(place).ok().filter(|at| *at <= len);
     found.ok_or_else(|| {
+        if matches!(kind(of), Ok(ListKind::Stack)) {
+            let why = format!("{place} > {len}");
+            return thrown("ArrayIndexOutOfBoundsException", why);
+        }
         thrown(
             "IndexOutOfBoundsException",
             format!("Index: {place}, Size: {len}"),

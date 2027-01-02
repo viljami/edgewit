@@ -4,6 +4,7 @@ use fancy_regex::{Regex, RegexBuilder};
 
 use crate::fault::{Fault, thrown};
 
+mod check;
 mod java;
 mod letters;
 
@@ -26,14 +27,20 @@ impl Pattern {
     ///
     /// # Errors
     ///
-    /// What is wrong with the pattern, and where, in letters.
-    pub fn new(source: &str, flags: &str) -> Result<Self, String> {
+    /// Where something is wrong in the pattern, in bytes.
+    pub fn new(source: &str, flags: &str) -> Result<Self, usize> {
         let (inline, _) = java::inline(source);
         let has = |flag| flags.contains(flag) || inline.contains(flag);
         let mut quoted = if flags.contains('l') {
             fancy_regex::escape(source).into_owned()
         } else {
-            java::read(source, has('U'), has('m'), has('u') || has('U'))
+            let reading = java::Reading {
+                is_unicode: has('U'),
+                has_lines: has('m'),
+                has_cases: has('u') || has('U'),
+                groups: check::check(source, has('x'))?,
+            };
+            java::read(source, reading)
         };
         let mut kept = flags.to_owned();
         if has('i')
@@ -56,7 +63,7 @@ impl Pattern {
         let read = |text: &str| {
             let mut builder = RegexBuilder::new(text);
             builder.backtrack_limit(STEPS);
-            builder.build().map_err(|error| error.to_string())
+            builder.build().map_err(|_| 0_usize)
         };
         Ok(Self {
             source: source.to_owned(),

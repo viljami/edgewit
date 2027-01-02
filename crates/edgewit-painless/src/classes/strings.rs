@@ -222,7 +222,11 @@ const BUILDER: &[(&str, Native)] = &[
         add(run, of, usize::MAX, &show(&of[1]))
     }),
     ("StringBuilder append(CharSequence,int,int)", |run, of| {
-        let part = letters::part(&show(&of[1]), int(of, 2)?, Some(int(of, 3)?))?;
+        let part = letters::part(&show(&of[1]), int(of, 2)?, Some(int(of, 3)?));
+        let part = part.map_err(|fault| Fault {
+            class: "IndexOutOfBoundsException",
+            ..fault
+        })?;
         add(run, of, usize::MAX, &part)
     }),
     ("StringBuilder appendCodePoint(int)", |run, of| {
@@ -281,6 +285,13 @@ const BUILDER: &[(&str, Native)] = &[
             None,
         )))
     }),
+    ("int lastIndexOf(String,int)", |_, of| {
+        Ok(Value::Int(letters::find_last(
+            &builder(of)?.borrow(),
+            &text(of, 1)?,
+            Some(int(of, 2)?),
+        )))
+    }),
     ("StringBuilder replace(int,int,String)", |run, of| {
         let new = text(of, 3)?;
         run.grow(new.len())?;
@@ -300,7 +311,11 @@ const BUILDER: &[(&str, Native)] = &[
         Ok(nothing())
     }),
     ("void setLength(int)", |run, of| {
-        let wanted = usize::try_from(int(of, 1)?).unwrap_or(0);
+        let wanted = int(of, 1)?;
+        let wanted = usize::try_from(wanted).map_err(|_| {
+            let why = format!("String index out of range: {wanted}");
+            thrown("StringIndexOutOfBoundsException", why)
+        })?;
         run.grow(wanted)?;
         let mut units = letters::units(&builder(of)?.borrow());
         units.resize(wanted, 0);
@@ -419,7 +434,7 @@ fn change(of: &[Value], from: i32, to: i32, new: &str) -> Done {
 }
 
 fn refused(from: i32, to: i32, len: usize) -> Fault {
-    let why = format!("start {from}, end {to}, length {len}");
+    let why = format!("Range [{from}, {to}) out of bounds for length {len}");
     thrown("StringIndexOutOfBoundsException", why)
 }
 

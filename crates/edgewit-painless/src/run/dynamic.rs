@@ -201,6 +201,14 @@ pub(crate) fn outside(kind: ListKind, at: i32, len: usize) -> Fault {
             "ArrayIndexOutOfBoundsException",
             format!("Array index out of range: {at}"),
         ),
+        ListKind::Stack => {
+            // Java names how many items there is room for: that doubles from 10 on.
+            let mut room = 10;
+            while room < len {
+                room *= 2;
+            }
+            return outside_array(at, room);
+        }
         ListKind::Field(kind) => return kind.outside(at, len),
         ListKind::Sized => return outside_array(at, len),
         _ => (

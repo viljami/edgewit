@@ -2,7 +2,7 @@
 
 use super::{
     Done, Listed, Native,
-    given::{count, is, items, nothing, or_null, this, value},
+    given::{count, is, items, nothing, object, or_null, this, value},
     strings::joined,
 };
 use crate::{
@@ -11,6 +11,7 @@ use crate::{
     run::{
         Run,
         access::{changing, fixed, refuse_loop, replaceable},
+        is_a,
     },
     value::{Iterator, ListKind, MapKind, Object, Removed, Value, equal, len},
 };
@@ -185,7 +186,7 @@ const COLLECTION: &[(&str, Native)] = &[
         Ok(super::streams::of(items))
     }),
     ("def[] toArray()", array),
-    ("def[] toArray(def[])", array),
+    ("def[] toArray(Object[])", into_array),
     ("List collect(Function)", |run, of| {
         Ok(Value::list(collected(run, &of[0], &of[1])?))
     }),
@@ -437,6 +438,30 @@ pub(super) fn keep(
         run.map_remove(&map, key)?;
     }
     Ok(is(true))
+}
+
+/// The items in an array of the same type as the given one, and at least as long: what is given is filled if it is long
+/// enough.
+fn into_array(run: &mut Run<'_>, of: &[Value]) -> Done {
+    let items = items(of, 0)?;
+    let Object::Array(class, given) = object(of, 1)? else {
+        return Err(null());
+    };
+    let fits = |item: &Value| item.is_null() || is_a(item, class);
+    if !items.iter().all(fits) {
+        return Err(super::objects::wrong_item(class));
+    }
+    let mut given = given.borrow_mut();
+    if given.len() < items.len() {
+        run.grow(items.len() * size_of::<Value>())?;
+        return Ok(Value::array(class.clone(), items));
+    }
+    // Java marks the end of the items with a null.
+    if let Some(end) = given.get_mut(items.len()) {
+        *end = Value::Null;
+    }
+    given[..items.len()].clone_from_slice(&items);
+    Ok(of[1].clone())
 }
 
 fn array(run: &mut Run<'_>, of: &[Value]) -> Done {
