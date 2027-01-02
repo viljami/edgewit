@@ -22,6 +22,7 @@ mod nanos;
 mod narrowing;
 mod new_types;
 mod objects;
+mod on_objects;
 mod pages;
 mod percolator;
 mod places;

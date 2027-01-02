@@ -464,3 +464,6 @@ pub async fn stats(
     let shown = state.node.observability.shown(now());
     Ok(render::json(&shown, render::is_pretty(&query)?))
 }
+
+#[cfg(test)]
+mod tests;

@@ -95,6 +95,16 @@ fn stems_of_a_list(#[case] name: &str, #[case] stemmer: Stemmer) {
 )]
 #[case::hyphen(Stemmer::Caumanns, "Haus-Tiere", "haus-tiere")]
 #[case::capital(Stemmer::Caumanns, "Tiere", "tier")]
+#[case::eira(Stemmer::Brazilian, "poeira", "poeir")]
+#[case::eiras(Stemmer::Brazilian, "poeiras", "poeir")]
+#[case::three_letters(Stemmer::Portuguese, "boa", "boa")]
+#[case::four_letters(Stemmer::Portuguese, "boas", "boa")]
+#[case::more_letters(Stemmer::Portuguese, "meninas", "menin")]
+#[case::a_ring_becomes_an_o(Stemmer::Czech, "dům", "dom")]
+#[case::an_e_goes(Stemmer::Czech, "kotel", "kotl")]
+#[case::after_the_consonant(Stemmer::Swedish, "aoatt", "aoatt")]
+#[case::a_region_of_its_own(Stemmer::Swedish, "aoahet", "aoahet")]
+#[case::an_umlaut_goes(Stemmer::OlderGerman, "schön", "schon")]
 fn words_at_the_limits(#[case] stemmer: Stemmer, #[case] word: &str, #[case] stem: &str) {
     assert_eq!(stemmer.stem(word), stem);
 }

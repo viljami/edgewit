@@ -137,3 +137,17 @@ fn a_value_that_cannot_be_kept_is_refused() {
         "Edgewit cannot keep a [java.lang.StringBuilder] in the request_context, under [a]";
     assert_eq!(ran.unwrap_err().reason, expected);
 }
+
+#[rstest]
+#[case::kept("a", 1)]
+#[case::kept_as_null("b", 0)]
+#[case::never_kept("c", 0)]
+fn a_script_asks_whether_something_is_kept(#[case] key: &str, #[case] size: i64) {
+    let script = format!(
+        "def kept = ctx.request_context; kept.a = 2; kept.b = null; \
+         ctx._source.size = kept.containsKey('{key}') ? 1 : 0"
+    );
+    let (search, _, ran) = after(&[], &script, json!({}));
+    assert_eq!(ran.map_err(|error| error.reason), Ok(()));
+    assert_eq!(search["size"], size);
+}

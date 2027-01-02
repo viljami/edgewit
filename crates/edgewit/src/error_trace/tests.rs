@@ -51,3 +51,10 @@ fn answers_that_stay(#[case] answer: Value) {
     assert!(!add(&mut found));
     assert_eq!(found, answer);
 }
+
+#[test]
+fn two_errors_in_a_list_are_found() {
+    let error = json!({"error": {"type": "a", "reason": "1"}});
+    assert!(add(&mut json!([error, error])));
+    assert!(!add(&mut json!([{"took": 1}, {"took": 2}])));
+}

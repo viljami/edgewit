@@ -184,3 +184,20 @@ fn plain_words_are_those_of_the_rules(#[case] max: usize) {
         );
     }
 }
+
+/// An index refuses a token that is too long, so the first of them stands for those after it.
+#[rstest]
+#[case::forwards(false, &[1, 40_002])]
+#[case::backwards(true, &[40_002, 1])]
+fn a_path_has_one_token_that_is_too_long(#[case] reverse: bool, #[case] lengths: &[usize]) {
+    let settings = serde_json::json!({"reverse": reverse});
+    let params = Params::new(settings.as_object().unwrap());
+    let paths = Tokenizer::define("path_hierarchy", &params, 1);
+    let long = "b".repeat(40_000);
+    let text = format!("a/{long}/{long}/c");
+    let found: Vec<usize> = spans(&paths.unwrap().unwrap(), &text)
+        .iter()
+        .map(|(token, ..)| token.len())
+        .collect();
+    assert_eq!(found, lengths);
+}
