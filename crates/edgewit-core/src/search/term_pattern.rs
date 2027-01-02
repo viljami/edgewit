@@ -163,10 +163,9 @@ pub fn compile(ctx: &Context<'_>, query: &TermPattern) -> Result<Compiled, Index
         return super::compile::compile(&start, ctx);
     }
     let field = match fields::lookup(ctx.mappings, &query.field) {
-        None => return Ok(Box::new(EmptyQuery)),
+        None | Some(FieldType::Object(_)) => return Ok(Box::new(EmptyQuery)),
         Some(FieldType::Keyword) => ctx.schema.fields,
         Some(FieldType::Text(_)) => ctx.schema.text,
-        Some(FieldType::Object(_)) if query.kind == Kind::Term => return Ok(Box::new(EmptyQuery)),
         Some(FieldType::Boolean) if query.kind == Kind::Term => {
             let value = Value::String(query.value.clone());
             let term = super::compile::term(ctx, &query.field, &value, 1.0)?;

@@ -157,7 +157,7 @@ fn targets<'q>(
     let mut targets = Vec::new();
     for (path, weight) in &query.fields {
         let field = match fields::lookup(ctx.mappings, path) {
-            None => continue,
+            None | Some(FieldType::Object(_)) => continue,
             Some(_)
                 if query.lenient
                     && !ctx.allows_expensive
