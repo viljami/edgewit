@@ -188,8 +188,7 @@ pub(super) fn zoned(run: &mut Run<'_>, text: &str) -> Done {
     let Some(name) = name else {
         return Ok(kept(Time::Zoned(local, offset, Zone::Fixed(offset))));
     };
-    let zone =
-        zone(run, name).map_err(|_| read::wrong_at(text, text.find('[').unwrap_or(0) + 1))?;
+    let zone = zone(run, name).map_err(|_| read::unread_from(text, text.find('[').unwrap_or(0)))?;
     in_zone(run, local.instant(offset), zone).map(kept)
 }
 

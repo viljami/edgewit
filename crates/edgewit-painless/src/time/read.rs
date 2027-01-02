@@ -31,6 +31,13 @@ pub(crate) fn wrong_at(text: &str, at: usize) -> Fault {
     refused(text, &format!(" at index {at}"))
 }
 
+/// The refusal of `text`, which goes on at `at` when everything is read.
+pub(crate) fn unread_from(text: &str, at: usize) -> Fault {
+    let before = text.get(..at).unwrap_or_default();
+    let at = before.encode_utf16().count();
+    refused(text, &format!(", unparsed text found at index {at}"))
+}
+
 /// The refusal of `text`, whose parts make nothing.
 pub(crate) fn unfit(text: &str, why: &str) -> Fault {
     refused(text, &format!(": {why}"))
@@ -90,10 +97,7 @@ impl<'a> Reader<'a> {
         if self.at == self.text.len() {
             return Ok(());
         }
-        let before = self.text.get(..self.at).unwrap_or_default();
-        let at = before.encode_utf16().count();
-        let why = format!(", unparsed text found at index {at}");
-        Err(refused(self.text, &why))
+        Err(unread_from(self.text, self.at))
     }
 
     fn fits<T>(&self, of: Result<T, Fault>) -> Result<T, Fault> {
@@ -235,9 +239,10 @@ impl<'a> Reader<'a> {
         let parts = self.local(false)?;
         let offset = self.offset(true)?;
         let mut zone = None;
-        if takes_zone && self.peek() == Some(b'[') {
-            let rest = &self.text[self.at + 1..];
-            let end = rest.find(']').ok_or_else(|| self.wrong())?;
+        if takes_zone
+            && let Some(rest) = self.text[self.at..].strip_prefix('[')
+            && let Some(end) = rest.find(']')
+        {
             zone = Some(&rest[..end]);
             self.at += end + 2;
         }

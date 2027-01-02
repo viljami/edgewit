@@ -4,10 +4,11 @@ use std::cell::Cell;
 
 use super::{
     CLOCKED, DATED, MOVED, Time, compared,
-    dates::{joined, lacks, of_numbers, zone},
+    dates::{earliest, joined, lacks, latest, of_numbers, zone},
     formats, is_after, is_before, is_equal, kept, moved, parents,
     parents::number,
     time, unit, weekday, with,
+    zones::FARTHEST,
 };
 use crate::{
     classes::{Done, Listed},
@@ -219,6 +220,14 @@ const OFFSET: Listed = Listed {
         ),
         ("OffsetDateTime withOffsetSameLocal(ZoneOffset)", |_, of| {
             Ok(kept(Time::Offset(local(of, 0)?, offset(of, 1)?)))
+        }),
+    ],
+    constants: &[
+        ("OffsetDateTime MAX", || {
+            kept(Time::Offset(latest(), -FARTHEST))
+        }),
+        ("OffsetDateTime MIN", || {
+            kept(Time::Offset(earliest(), FARTHEST))
         }),
     ],
     ..Listed::PLAIN

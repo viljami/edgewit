@@ -86,12 +86,13 @@ mod strings;
 mod text;
 mod times;
 mod tools;
+mod vectors;
 pub mod watched;
 
 pub use shown::{Function, Member, Shown, functions, shown};
 
 /// Every file's classes.
-static FILES: [&[Listed]; 36] = [
+static FILES: [&[Listed]; 37] = [
     objects::CLASSES,
     strings::CLASSES,
     characters::CLASSES,
@@ -99,6 +100,7 @@ static FILES: [&[Listed]; 36] = [
     math::CLASSES,
     iterables::CLASSES,
     lists::CLASSES,
+    vectors::CLASSES,
     maps::CLASSES,
     entries::CLASSES,
     sets::CLASSES,

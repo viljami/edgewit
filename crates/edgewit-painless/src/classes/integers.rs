@@ -277,7 +277,7 @@ fn parsed_wide(of: &[Value]) -> Done {
 /// A number that has no sign before it.
 fn positive(of: &[Value]) -> Result<i128, Fault> {
     let text = text(of, 0)?;
-    if text.starts_with('-') && text.len() > 1 {
+    if text.starts_with('-') {
         let why = format!("Illegal leading minus sign on unsigned string {text}.");
         return Err(thrown("NumberFormatException", why));
     }

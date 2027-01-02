@@ -276,3 +276,63 @@ def b = (char) 65; return ~b
 => -66
 def b = (char) 65; return +b
 => 65
+Predicate p = String::length; return p.test('b')
+=> compile error at 20 in 0..45, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+ToIntFunction p = String::isEmpty; return p.applyAsInt('b')
+=> compile error at 24 in 0..49, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+Consumer p = String::isEmpty; p.accept('b'); return 1
+=> compile error at 19 in 0..44, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+char b; return (int) b
+=> 0
+String b; return b
+=> null
+return Base64.getDecoder().decode('-_').length
+=> runtime error at 26 in 0..46, illegal_argument_exception: Illegal base64 character 2d
+return Base64.getDecoder().decode('AA=').length
+=> runtime error at 26 in 0..47, illegal_argument_exception: Input byte array has wrong 4-byte ending unit
+return Base64.getDecoder().decode('é').length
+=> runtime error at 26 in 0..45, illegal_argument_exception: Input byte[] should at least have 2 bytes for base64 bytes
+return 'ab//'.decodeBase64()
+=> i��
+return Character.compare((char) 70, (char) 65) + ',' + 'F'.charAt(0).compareTo('A'.charAt(0))
+=> 5,5
+return 'aXbXc'.replace('X', '--') + ',' + 'aaa'.replace('aa', 'b') + ',' + 'aaa'.replace('a', '') + ',' + 'abc'.replace('z', 'y')
+=> a--b--c,ba,,abc
+return 'héllo😀x'.lastIndexOf('x') + ',' + 'héllo😀x'.indexOf('x') + ',' + 'héllo😀x'.lastIndexOf('é', 5) + ',' + 'héllo'.lastIndexOf('z') + ',' + 'héllo'.indexOf('z')
+=> 7,7,1,-1,-1
+return new StringBuilder('é😀ab').insert(3, 'X') + ',' + new StringBuilder('é😀ab').deleteCharAt(0) + ',' + new StringBuilder('é😀ab').replace(3, 4, 'Z')
+=> é😀Xab,😀ab,é😀Zb
+def s = 'A'; char c = 'A'; return (true ? c : 1) + ',' + (true ? 1 : c) + ',' + (true ? 1L : 1) + ',' + (true ? 1 : 1.5) + ',' + (true ? (byte) 1 : (short) 2)
+=> compile error at 22 in 0..47, class_cast_exception: Cannot cast from [java.lang.String] to [char].
+int i = 5; char c = (char) 65; def d = false ? i : c; return d
+=> A
+byte b = 5; char c = (char) 65; def d = false ? b : c; return d
+=> A
+def s = 'ab'; char c = (char) s; return c
+=> runtime error at 30 in 19..33, class_cast_exception: cannot cast java.lang.String with length not equal to one to char
+def s = 'a'; char c = s; return c
+=> runtime error at 22 in 18..25, class_cast_exception: cannot implicitly cast def [java.lang.String] to char
+Integer i = 5; return (char) i
+=> compile error at 12 in 0..30, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+Object o = 'a'; return (char) o
+=> compile error at 30 in 5..31, class_cast_exception: Cannot cast from [java.lang.Object] to [char].
+byte b = 5; char c = b; return c
+=> compile error at 21 in 0..32, class_cast_exception: Cannot cast from [byte] to [char].
+byte b = 5; char c = (char) b; return (int) c
+=> 5
+def b = (byte) 5; char c = b; return (int) c
+=> runtime error at 27 in 23..30, class_cast_exception: cannot implicitly cast def [byte] to char
+def b = (char) 65; int c = b; short d = (short) b; return c + d
+=> 130
+def b = (char) 65; short c = b; return c
+=> runtime error at 29 in 25..32, class_cast_exception: cannot implicitly cast def [char] to short
+def l = [(char) 67, (char) 65]; l.sort(null); return l
+=> [A, C]
+try { Object o = null; o.toString() } catch (NullPointerException e) { return 'n' }
+=> n
+try { 1 / params.list.get(5) } catch (Exception e) { return e.toString() } return 1
+=> compile error at 6 in 0..31, illegal_argument_exception: not a statement: result not used from division operation [/]
+def a = [true, 1.5f, (char) 65, 1.5, 5000000000L, null]; return a.hashCode()
+=> 34716176
+String s = 'abc'; return s.substring(s.length() + 1)
+=> runtime error at 38 in 18..52, string_index_out_of_bounds_exception: Range [4, 3) out of bounds for length 3

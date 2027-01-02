@@ -136,3 +136,67 @@ def t = ZonedDateTime.parse("2023-11-28T13:45:59.987654321+02:00[Europe/Helsinki
 => [2023-11-28, 2023-11-28+02:00, 2023-11-28+02:00, 13:45:59.987654321, 13:45:59.987654321+02:00, 13:45:59.987654321+02:00, 2023-11-28T13:45:59.987654321, 2023-11-28T13:45:59.987654321+02:00, 2023-11-28T13:45:59.987654321+02:00[Europe/Helsinki], 2023-11-28T13:45:59.987654321+02:00[Europe/Helsinki], 2023-332+02:00, 2023-W48-2+02:00, 2023-11-28T11:45:59.987654321Z, 20231128+0200, Tue, 28 Nov 2023 13:45:59 +0200]
 def r = []; for (s in ["EST", "HST", "MST", "ROC", "EST5EDT", "GMT+0", "GMT-0", "GMT0", "Etc/GMT+1", "UCT", "Zulu", "us/eastern", "US/Eastern", "UT+1", "UT-01:30", "UT", "utc", "gmt", "PST", "CET", "posixrules", "Factory", "localtime"]) { try { r.add("" + ZoneId.of(s)) } catch (Exception e) { r.add(e.getMessage()) } } return r
 => [Unknown time-zone ID: EST, Unknown time-zone ID: HST, Unknown time-zone ID: MST, Unknown time-zone ID: ROC, EST5EDT, GMT, GMT, GMT0, Etc/GMT+1, UCT, Zulu, Unknown time-zone ID: us/eastern, US/Eastern, UT+01:00, UT-01:30, UT, Unknown time-zone ID: utc, Unknown time-zone ID: gmt, Unknown time-zone ID: PST, CET, Unknown time-zone ID: posixrules, Unknown time-zone ID: Factory, Unknown time-zone ID: localtime]
+def a = ZonedDateTime.parse('2024-02-29T10:20+02:00[Europe/Helsinki]'); def b = ZonedDateTime.parse('2024-02-29T10:20+02:00[Europe/Sofia]'); return (a.compareTo(b) < 0) + ',' + (b.compareTo(a) > 0) + ',' + a.isEqual(b) + ',' + a.equals(b) + ',' + a.withZoneSameInstant(ZoneId.of('Europe/Sofia')).equals(b)
+=> true,true,true,false,true
+def a = ZonedDateTime.parse('2024-02-29T10:20+02:00[Europe/Helsinki]'); return a.with(ChronoField.OFFSET_SECONDS, 3600) + ',' + a.with(LocalTime.of(1, 2)) + ',' + a.with(ChronoField.INSTANT_SECONDS, 5) + ',' + a.truncatedTo(ChronoUnit.HOURS) + ',' + a.withFixedOffsetZone()
+=> 2024-02-29T10:20+02:00[Europe/Helsinki],2024-02-29T01:02+02:00[Europe/Helsinki],1970-01-01T02:00:05+02:00[Europe/Helsinki],2024-02-29T10:00+02:00[Europe/Helsinki],2024-02-29T10:20+02:00
+def a = ZonedDateTime.parse('2024-03-30T12:00+02:00[Europe/Helsinki]'); def b = ZonedDateTime.parse('2024-03-31T12:00+03:00[Europe/Helsinki]'); return a.until(b, ChronoUnit.HOURS) + ',' + a.until(b, ChronoUnit.DAYS) + ',' + ChronoUnit.HOURS.between(a, b) + ',' + Duration.between(a, b) + ',' + ChronoUnit.DAYS.between(a, b) + ',' + ChronoUnit.HALF_DAYS.between(a, b) + ',' + a.until(b.minusHours(1), ChronoUnit.DAYS)
+=> 23,1,23,PT23H,1,1,0
+def d = ZonedDateTime.of(2024, 10, 27, 3, 30, 0, 0, ZoneId.of('Europe/Helsinki')); return d + ',' + d.withLaterOffsetAtOverlap() + ',' + d.withLaterOffsetAtOverlap().withEarlierOffsetAtOverlap() + ',' + d.plusHours(1) + ',' + d.plusHours(2)
+=> 2024-10-27T03:30+03:00[Europe/Helsinki],2024-10-27T03:30+02:00[Europe/Helsinki],2024-10-27T03:30+03:00[Europe/Helsinki],2024-10-27T03:30+02:00[Europe/Helsinki],2024-10-27T04:30+02:00[Europe/Helsinki]
+def d = ZonedDateTime.of(2024, 3, 31, 3, 30, 0, 0, ZoneId.of('Europe/Helsinki')); return d + ',' + d.toInstant() + ',' + d.toEpochSecond() + ',' + d.getOffset()
+=> 2024-03-31T04:30+03:00[Europe/Helsinki],2024-03-31T01:30:00Z,1711848600,+03:00
+def d = ZonedDateTime.ofInstant(Instant.ofEpochMilli(1700000000123L), ZoneId.of('Asia/Kolkata')); return d + ',' + d.withZoneSameInstant(ZoneId.of('Z')) + ',' + d.withZoneSameLocal(ZoneId.of('Z')) + ',' + d.truncatedTo(ChronoUnit.HOURS) + ',' + d.truncatedTo(ChronoUnit.DAYS) + ',' + d.withFixedOffsetZone()
+=> 2023-11-15T03:43:20.123+05:30[Asia/Kolkata],2023-11-14T22:13:20.123Z,2023-11-15T03:43:20.123Z,2023-11-15T03:00+05:30[Asia/Kolkata],2023-11-15T00:00+05:30[Asia/Kolkata],2023-11-15T03:43:20.123+05:30
+def d = ZonedDateTime.ofInstant(LocalDateTime.of(2024, 10, 27, 3, 30), ZoneOffset.ofHours(2), ZoneId.of('Europe/Helsinki')); return d
+=> 2024-10-27T03:30+02:00[Europe/Helsinki]
+def d = ZonedDateTime.ofLocal(LocalDateTime.of(2024, 10, 27, 3, 30), ZoneId.of('Europe/Helsinki'), ZoneOffset.ofHours(2)); return d + ',' + d.withHour(3) + ',' + d.withMinute(5)
+=> 2024-10-27T03:30+02:00[Europe/Helsinki],2024-10-27T03:30+02:00[Europe/Helsinki],2024-10-27T03:05+02:00[Europe/Helsinki]
+def d = ZonedDateTime.ofLocal(LocalDateTime.of(2024, 10, 27, 3, 30), ZoneId.of('Europe/Helsinki'), ZoneOffset.ofHours(5)); return d
+=> 2024-10-27T03:30+03:00[Europe/Helsinki]
+def d = ZonedDateTime.ofLocal(LocalDateTime.of(2024, 10, 27, 3, 30), ZoneId.of('Europe/Helsinki'), null); return d
+=> 2024-10-27T03:30+03:00[Europe/Helsinki]
+def d = ZonedDateTime.ofStrict(LocalDateTime.of(2024, 10, 27, 3, 30), ZoneOffset.ofHours(2), ZoneId.of('Europe/Helsinki')); return d
+=> 2024-10-27T03:30+02:00[Europe/Helsinki]
+def d = ZonedDateTime.ofStrict(LocalDateTime.of(2024, 10, 27, 3, 30), ZoneOffset.ofHours(5), ZoneId.of('Europe/Helsinki')); return d
+=> runtime error at 99 in 4..124, date_time_exception: ZoneOffset '+05:00' is not valid for LocalDateTime '2024-10-27T03:30' in zone 'Europe/Helsinki'
+def d = ZonedDateTime.parse('2024-03-31T01:30:00+01:00[Europe/Helsinki]'); return d + ',' + d.plusHours(1) + ',' + d.plusDays(1) + ',' + d.minusYears(1) + ',' + d.minusWeeks(1) + ',' + d.minusHours(3) + ',' + d.minusNanos(1)
+=> 2024-03-31T02:30+02:00[Europe/Helsinki],2024-03-31T04:30+03:00[Europe/Helsinki],2024-04-01T02:30+03:00[Europe/Helsinki],2023-03-31T02:30+03:00[Europe/Helsinki],2024-03-24T02:30+02:00[Europe/Helsinki],2024-03-30T23:30+02:00[Europe/Helsinki],2024-03-31T02:29:59.999999999+02:00[Europe/Helsinki]
+def p = ZoneId.of('Europe/Helsinki'); return LocalDateTime.of(2024, 3, 31, 3, 30).atZone(p) + ',' + LocalDateTime.of(2024, 10, 27, 3, 30).atZone(p).toOffsetDateTime()
+=> 2024-03-31T04:30+03:00[Europe/Helsinki],2024-10-27T03:30+03:00
+def z = ZonedDateTime.parse('2024-02-29T10:20+02:00[Europe/Helsinki]'); return DateTimeFormatter.ISO_ZONED_DATE_TIME.format(z) + ',' + DateTimeFormatter.ISO_DATE_TIME.format(z) + ',' + DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(z) + ',' + DateTimeFormatter.ISO_INSTANT.format(z)
+=> 2024-02-29T10:20:00+02:00[Europe/Helsinki],2024-02-29T10:20:00+02:00[Europe/Helsinki],2024-02-29T10:20:00+02:00,2024-02-29T08:20:00Z
+def z = ZonedDateTime.parse('2024-02-29T10:20+02:00[Europe/Helsinki]'); return z.hashCode() + ',' + z.getZone().hashCode() + ',' + z.getZone().getId() + ',' + ZoneId.of('UTC').hashCode()
+=> -949362740,-1854672812,Europe/Helsinki,84356
+return DateTimeFormatter.ofPattern('EEEE d MMMM yyyy', Locale.FRENCH).format(LocalDate.of(2024, 2, 29)) + ',' + DateTimeFormatter.ofPattern('EEE d MMM', Locale.ROOT).format(LocalDate.of(2024, 2, 29)) + ',' + DateTimeFormatter.ofPattern('EEE', Locale.ENGLISH).withLocale(Locale.GERMAN).format(LocalDate.of(2024, 2, 29))
+=> jeudi 29 février 2024,Thu 29 Feb,Do.
+return DateTimeFormatter.ofPattern('b').format(LocalDate.of(2024, 2, 29))
+=> runtime error at 24 in 0..73, illegal_argument_exception: Unknown pattern letter: b
+return LocalDate.of(2024, 2, 29).format(DateTimeFormatter.ofPattern('HH'))
+=> runtime error at 57 in 0..74, unsupported_temporal_type_exception: Unsupported field: HourOfDay
+return LocalDate.parse('29.2.2024', DateTimeFormatter.ofPattern('d.M.yyyy')) + ',' + LocalTime.parse('10.20', DateTimeFormatter.ofPattern('HH.mm')) + ',' + LocalDateTime.parse('29.2.2024 10.20', DateTimeFormatter.ofPattern('d.M.yyyy HH.mm')) + ',' + ZonedDateTime.parse('29.2.2024 10.20', DateTimeFormatter.ofPattern('d.M.yyyy HH.mm').withZone(ZoneId.of('Europe/Helsinki'))) + ',' + OffsetDateTime.parse('29.2.2024 10.20 +0200', DateTimeFormatter.ofPattern('d.M.yyyy HH.mm Z'))
+=> 2024-02-29,10:20,2024-02-29T10:20,2024-02-29T10:20+02:00[Europe/Helsinki],2024-02-29T10:20+02:00
+return LocalDate.parse('x', DateTimeFormatter.ofPattern('d.M.yyyy'))
+=> runtime error at 45 in 0..68, date_time_parse_exception: Text 'x' could not be parsed at index 0
+return LocalTime.parse('29.2.2024', DateTimeFormatter.ofPattern('d.M.yyyy'))
+=> runtime error at 53 in 0..76, date_time_parse_exception: Text '29.2.2024' could not be parsed: Unable to obtain LocalTime from TemporalAccessor: {},ISO resolved to 2024-02-29 of type java.time.format.Parsed
+return ZoneId.of('')
+=> runtime error at 13 in 0..20, date_time_exception: Invalid ID for ZoneOffset, invalid format: 
+return ZoneId.of('Europe/Helsinki').equals(ZoneId.of('Europe/Helsinki')) + ',' + ZoneId.of('Z').normalized() + ',' + ZoneOffset.ofHours(2).compareTo(ZoneOffset.ofHours(3))
+=> true,Z,3600
+return ZoneId.of('Nope/Zone')
+=> runtime error at 13 in 0..29, zone_rules_exception: Unknown time-zone ID: Nope/Zone
+return ZoneId.of('UTC') + ',' + ZoneId.of('UTC+2') + ',' + ZoneId.of('GMT-3') + ',' + ZoneId.of('+05:00') + ',' + ZoneId.of('Z') + ',' + ZoneId.of('Europe/Helsinki').getId() + ',' + ZoneId.of('UT')
+=> UTC,UTC+02:00,GMT-03:00,+05:00,Z,Europe/Helsinki,UT
+return ZoneId.of('UTC').normalized() + ',' + ZoneId.of('Europe/Helsinki').normalized() + ',' + ZoneId.of('GMT+2').normalized()
+=> Z,Europe/Helsinki,+02:00
+return ZoneId.of('x')
+=> runtime error at 13 in 0..21, date_time_exception: Invalid ID for ZoneOffset, invalid format: x
+return ZonedDateTime.parse('2024-02-29T10:20+02:00[+02:00')
+=> runtime error at 27 in 0..59, date_time_parse_exception: Text '2024-02-29T10:20+02:00[+02:00' could not be parsed, unparsed text found at index 22
+return ZonedDateTime.parse('2024-02-29T10:20+02:00[+02:00]') + ',' + ZonedDateTime.parse('2024-02-29T10:20+02:00[+03:00]') + ',' + ZonedDateTime.parse('2024-02-29T10:20Z[Z]')
+=> 2024-02-29T10:20+02:00,2024-02-29T11:20+03:00,2024-02-29T10:20Z
+return ZonedDateTime.parse('2024-02-29T10:20+02:00[Europe/Helsinki]', DateTimeFormatter.ISO_ZONED_DATE_TIME) + ',' + ZonedDateTime.parse('2024-02-29T10:20+05:00[Europe/Helsinki]')
+=> 2024-02-29T10:20+02:00[Europe/Helsinki],2024-02-29T07:20+02:00[Europe/Helsinki]
+return ZonedDateTime.parse('2024-02-29T10:20+02:00[Europe/Nope]')
+=> runtime error at 27 in 0..65, date_time_parse_exception: Text '2024-02-29T10:20+02:00[Europe/Nope]' could not be parsed, unparsed text found at index 22
