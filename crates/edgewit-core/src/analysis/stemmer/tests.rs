@@ -104,6 +104,10 @@ fn stems_of_a_list(#[case] name: &str, #[case] stemmer: Stemmer) {
 #[case::an_e_goes(Stemmer::Czech, "kotel", "kotl")]
 #[case::after_the_consonant(Stemmer::Swedish, "aoatt", "aoatt")]
 #[case::a_region_of_its_own(Stemmer::Swedish, "aoahet", "aoahet")]
+#[case::a_vowel_and_a_consonant(Stemmer::Swedish, "asen", "asen")]
+#[case::not_in_three_letters(Stemmer::Swedish, "asnn", "asnn")]
+#[case::an_ending_of_its_region(Stemmer::Brazilian, "lentamente", "lent")]
+#[case::an_ending_made_shorter(Stemmer::Brazilian, "nacionalidade", "nacional")]
 #[case::an_umlaut_goes(Stemmer::OlderGerman, "schön", "schon")]
 fn words_at_the_limits(#[case] stemmer: Stemmer, #[case] word: &str, #[case] stem: &str) {
     assert_eq!(stemmer.stem(word), stem);
