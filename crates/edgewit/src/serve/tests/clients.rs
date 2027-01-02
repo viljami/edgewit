@@ -56,6 +56,7 @@ async fn answer(
         key_file: write("key.pem", key.serialize_pem()),
         client_ca_file: write("ca.pem", authority.pem()),
         client_auth: auth,
+        ..Tls::default()
     };
     let who = |certificate: Option<Extension<Arc<Certificate>>>| async move {
         certificate.map_or_else(|| "nobody".to_owned(), |known| known.principal.clone())
