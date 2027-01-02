@@ -4,7 +4,7 @@ use std::{fs, os::unix::fs::PermissionsExt};
 
 use rstest::rstest;
 
-use super::{DIR, load, load_audit};
+use super::{DIR, load, load_audit, load_nodes_dn};
 use crate::config::security::{Security, Source};
 
 /// Strong enough for the default policy, and obviously fake.
@@ -221,4 +221,25 @@ fn every_shared_file_is_in_the_store() {
             "{file}"
         );
     }
+}
+
+/// The names of the nodes that may join are stored when the API keeps them, and only read when files do.
+#[rstest]
+#[case::by_the_api(Source::Api, true)]
+#[case::by_files(Source::Files, false)]
+fn the_nodes_that_may_join_are_stored_with_the_api(#[case] source: Source, #[case] stored: bool) {
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let config_dir = tempfile::tempdir().expect("config dir");
+    let yml = "_meta:\n  type: nodesdn\n  config_version: 2\nother:\n  nodes_dn: [\"CN=a\"]\n";
+    fs::write(config_dir.path().join("nodes_dn.yml"), yml).expect("nodes_dn.yml");
+    let settings = Security {
+        source,
+        nodes_dn_dynamic_config_enabled: true,
+        config_dir: Some(config_dir.path().to_owned()),
+        ..settings()
+    };
+    let found = load_nodes_dn(&settings, data_dir.path()).expect("load");
+    assert_eq!(found["other"].nodes_dn, ["CN=a"]);
+    let file = data_dir.path().join(DIR).join(super::NODES_DN_FILE);
+    assert_eq!(file.exists(), stored);
 }

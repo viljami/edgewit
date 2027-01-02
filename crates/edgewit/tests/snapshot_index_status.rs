@@ -125,3 +125,18 @@ async fn an_answer_has_no_more_shards_than_allowed(
     }
     assert_eq!(error, expected.unwrap_or_default());
 }
+
+#[tokio::test]
+async fn indices_are_those_of_one_snapshot() {
+    let (server, _dir) = node().await;
+    let refused = server
+        .get("/_snapshot/r/s,t/a/_status")
+        .expect_failure()
+        .await;
+    assert_eq!(refused.status_code(), 400);
+    let reason = refused.json::<Value>()["error"]["reason"].to_string();
+    assert!(
+        reason.contains("a single 'snapshot' is passed, but found 'snapshot' param = [[s, t]]"),
+        "{reason}"
+    );
+}

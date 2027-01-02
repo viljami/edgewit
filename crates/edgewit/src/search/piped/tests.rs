@@ -42,3 +42,12 @@ fn the_pipeline_is_taken_out_and_the_rest_stays_as_it_was_sent(
     let taken = take(Bytes::copy_from_slice(body.as_bytes()));
     assert_eq!(taken, (own, Bytes::copy_from_slice(rest.as_bytes())));
 }
+
+#[rstest]
+#[case::a_hybrid(r#"{"query": {"hybrid": {"queries": []}}}"#, 1)]
+#[case::an_agentic_one(r#"{"query": {"agentic": {"query_text": "q"}}}"#, 1)]
+#[case::another(r#"{"query": {"match_all": {}}}"#, 0)]
+#[case::a_field_called_so(r#"{"query": {"exists": {"field": "hybrid"}}}"#, 0)]
+fn a_search_of_models_is_counted(#[case] body: &str, #[case] counted: usize) {
+    assert_eq!(usage_of(body.as_bytes()).len(), counted);
+}
