@@ -2,7 +2,7 @@
 //! in memory. It refuses a document with `"bad": true` as a mapping conflict, and everything while it is down.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     net::SocketAddr,
     sync::{Arc, Mutex, MutexGuard},
 };
@@ -24,6 +24,8 @@ struct Data {
     operations: usize,
     /// The `Authorization` of the last request.
     authorization: Option<String>,
+    /// That of every batch.
+    senders: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -67,6 +69,11 @@ impl Central {
         self.data().authorization.clone()
     }
 
+    /// The `Authorization` of everyone who sent something.
+    pub fn senders(&self) -> BTreeSet<String> {
+        self.data().senders.clone()
+    }
+
     /// The documents `index` has, by id.
     pub fn documents(&self, index: &str) -> BTreeMap<String, Value> {
         let data = self.data();
@@ -88,6 +95,8 @@ async fn bulk(
         .get("authorization")
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
+    let sender = data.authorization.clone().unwrap_or_default();
+    data.senders.insert(sender);
     if data.down {
         return (StatusCode::SERVICE_UNAVAILABLE, String::new());
     }

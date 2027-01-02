@@ -1,8 +1,12 @@
 //! Forwarding to a central OpenSearch (ADR 0129) from a cluster: the cluster manager sends, another goes on where it
 //! was, and the central index ends as the cluster's own.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -12,12 +16,17 @@ const RULE: &str = "/_edgewit/_forward/up";
 
 /// A cluster whose nodes know `central` as the target `central`.
 async fn start(central: &Central) -> Cluster {
+    start_as(central, "edge").await
+}
+
+/// The same, where nodes sign in there as `user`, in which `{name}` is the node's name.
+async fn start_as(central: &Central, user: &str) -> Cluster {
     let url = format!("http://{}", central.address);
     Cluster::start_with(|_| {
         let variable = |field: &str| format!("EDGEWIT_FORWARD__TARGETS__CENTRAL__{field}");
         vec![
             (variable("URL"), url),
-            (variable("USERNAME"), "edge".to_owned()),
+            (variable("USERNAME"), user.to_owned()),
             (variable("PASSWORD"), "changeme".to_owned()),
         ]
     })
@@ -129,14 +138,14 @@ async fn forwarding_goes_on_when_the_manager_and_a_primary_die() {
         .await;
 }
 
-/// The other nodes know the rule too, but leave it to the manager.
+/// The other nodes know the rule too, but leave it to the manager. It sends a change again when it cannot tell whether
+/// the last time counted, as when a slow node does not get its progress written (ADR 0129), but not each of them.
 #[tokio::test(flavor = "multi_thread")]
-async fn each_change_is_sent_once() {
+async fn the_manager_alone_sends_the_changes() {
     let central = Central::start().await;
-    let cluster = start(&central).await;
+    let cluster = start_as(&central, "{name}").await;
     let at = cluster.node("c1");
-    let manager = "/_cat/cluster_manager?format=json";
-    let before = cluster.get(at, manager).await;
+    let before = cluster.manager(at).await;
     let rule = json!({"index": "logs", "target": "central"});
     cluster.must(at, Method::PUT, RULE, Some(&rule)).await;
     for n in 0..5 {
@@ -148,10 +157,17 @@ async fn each_change_is_sent_once() {
     let status = cluster
         .wait(at, RULE, |rule| rule["indices"][0]["sent"] == 5)
         .await;
-    // A new manager, or a slow answer, may have a batch sent again: a failure shows which (issue 730).
-    let after = cluster.get(at, manager).await;
+    let after = cluster.manager(at).await;
+    let managers = BTreeSet::from([before, after].map(|node| signed_in(&node)));
+    let senders = central.senders();
+    assert!(senders.is_subset(&managers), "{senders:?} of {managers:?}");
     let sent = central.operations();
-    assert_eq!(sent, 5, "{status}, managers {before} then {after}");
+    assert!((5..10).contains(&sent), "{sent} sent: {status}");
+}
+
+/// The `Authorization` of `user`.
+fn signed_in(user: &str) -> String {
+    format!("Basic {}", STANDARD.encode(format!("{user}:changeme")))
 }
 
 #[tokio::test(flavor = "multi_thread")]
