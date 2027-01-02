@@ -119,6 +119,25 @@ fn no_replica_takes_the_place_of_the_primary() {
 }
 
 #[test]
+fn replicas_wait_until_the_primary_is_there() {
+    let mut state = cluster(&[("d1", DATA), ("w1", WARM), ("w2", WARM)], 1);
+    publish(&mut state, index(Some(Tier::Warm), 1));
+    assert_eq!(places(&state), ("d1", vec!["w1"]));
+    copied(&mut state);
+    assert_eq!(places(&state), ("w1", vec!["w2"]));
+}
+
+#[test]
+fn a_cancelled_move_leaves_the_replica_where_it_is() {
+    let mut state = cluster(&[("d1", DATA), ("d3", DATA), ("w1", WARM)], 1);
+    publish(&mut state, index(Some(Tier::Warm), 1));
+    assert_eq!(places(&state), ("d1", vec!["d3", "w1"]));
+    state.apply(&Command::Join(member("d2", DATA)), state.version + 1);
+    publish(&mut state, index(Some(Tier::Hot), 1));
+    assert_eq!(places(&state), ("d1", vec!["d3"]));
+}
+
+#[test]
 fn a_replica_that_is_there_already_takes_over() {
     let mut state = cluster(&[("d1", DATA), ("x1", &["data", "warm"])], 1);
     assert_eq!(places(&state), ("d1", vec!["x1"]));

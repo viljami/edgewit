@@ -13,6 +13,7 @@ mod ml;
 mod nodes;
 mod one_index;
 mod recorded;
+mod tiers;
 mod unrecorded;
 mod workload;
 
@@ -363,23 +364,6 @@ fn resize() -> Access {
     "/logs/_scale",
     index("indices:admin/scale/search_only", "logs", false)
 )]
-#[case::to_warm(
-    "POST",
-    "/logs/_tier/warm",
-    index("indices:admin/_tier/hot_to_warm", "logs", false)
-)]
-#[case::to_hot(
-    "POST",
-    "/logs/_tier/hot",
-    index("indices:admin/_tier/warm_to_hot", "logs", false)
-)]
-#[case::cancel_a_move(
-    "POST",
-    "/_tier/_cancel/logs",
-    index("indices:admin/_tier/cancel", "logs", false)
-)]
-#[case::moving("GET", "/logs/_tier", index("indices:admin/_tier/get", "logs", false))]
-#[case::all_moving("GET", "/_tier/all", cluster(&["cluster:admin/_tier/all"]))]
 #[case::close("POST", "/logs/_close", index("indices:admin/close", "logs", false))]
 #[case::open("POST", "/logs/_open", index("indices:admin/open", "logs", false))]
 #[case::block(
