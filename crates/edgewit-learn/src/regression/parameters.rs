@@ -79,6 +79,12 @@ const LOGISTIC: &[(&str, Objective)] = &[
     ("LOGMULTICLASS", Objective::Likelihood),
 ];
 
+/// The most epochs a regression may run. OpenSearch sets no upper bound, so a tiny `_train` request
+/// could pin a processor core for as long as it liked; Edgewit caps it at 100× the linear default, to
+/// keep an ordinary write user from taking a node down. A deliberate, documented difference from
+/// OpenSearch (see the compatibility page).
+const EPOCHS_MAX: i32 = 100_000;
+
 /// What a regression does when it is not told.
 struct Defaults {
     /// The Java class of its parameters.
@@ -125,6 +131,7 @@ impl Numbers {
         let is_less = |number: Option<f64>| number.is_some_and(|number| number < 0.0);
         let is_closed = |number: Option<f64>| number.is_some_and(|n| n <= 0.0 || n >= 1.0);
         let is_under = |number: Option<i32>, least| number.is_some_and(|n| n < least);
+        let is_over = |number: Option<i32>, most| number.is_some_and(|n| n > most);
         let of_rules = [
             (
                 is_less(self.momentum),
@@ -144,6 +151,10 @@ impl Numbers {
             (is_less(self.rate), "Learning rate should not be negative."),
             (is_less(self.epsilon), "Epsilon should not be negative."),
             (is_under(self.epochs, 0), "Epochs should not be negative."),
+            (
+                is_over(self.epochs, EPOCHS_MAX),
+                "Epochs should not be over 100000.",
+            ),
             (
                 is_under(self.batch, 0),
                 "MiniBatchSize should not be negative.",
