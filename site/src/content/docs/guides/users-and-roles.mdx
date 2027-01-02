@@ -454,12 +454,15 @@ with such masks.
   If a document has an object where the masked field has a value, every string in it is masked.
 - **Aggregations and sorts have the masks.** With the role above, a `terms` aggregation on `phone` counts all numbers that
   start with `555-` in one bucket, `555-XXXX`. It works for `terms`, `rare_terms`, `multi_terms`, `composite`,
-  `cardinality`, `value_count`, `missing` and sorts on `keyword` fields, and for `GROUP BY` and `ORDER BY` in SQL.
+  `cardinality`, `value_count`, `missing` and sorts on `keyword` fields, and for `GROUP BY` and `ORDER BY` in SQL. Since
+  vNEXT also for `collapse`, for `top_hits` in such a bucket and for `significant_terms`.
+- **Scripts read the masks** (vNEXT): `doc['phone'].value` is `555-XXXX`.
+- **Suggesters** know no words of a masked field (vNEXT).
 - **Queries do not find masked values**, as in OpenSearch: `{"term": {"ssn": "123-45-6789"}}` finds no document, whether
   the number is right or not. `exists` works.
-- **Refused with a 403:** other aggregations on a masked field, `top_hits` in the buckets of one, aggregations and sorts on
-  a masked number or date, `collapse` and suggesters on a masked field, sorts of `inner_hits` by one, and scripts and
-  `explain` for a user with masks on the index.
+- **Refused with a 403:** aggregations, sorts and scripts on a masked number, date or address, or on a masked `text` field
+  with `fielddata`. While you upgrade a cluster to vNEXT, scripts, groups and aggregations on any masked field are refused
+  until all nodes run it.
 - **Several roles:** every matching role's entries count, and for each field the first entry that names it decides.
 
 ### How far they reach

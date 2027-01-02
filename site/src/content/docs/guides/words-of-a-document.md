@@ -96,4 +96,5 @@ document alone; a closed one fails the whole request (28.4.0).
 ## Who may ask
 
 A role needs `indices:data/read/tv` on the index, and `indices:data/read/mtv` on the cluster for several documents. A user whose
-[role hides documents or fields](../users-and-roles/) gets a 403, because the counts include the hidden documents.
+[role hides documents or fields](../users-and-roles/) gets the words of what the role shows (vNEXT). `term_statistics` is a
+403 if the role hides documents, because its counts include them.

@@ -396,8 +396,9 @@ A script sees its values and nothing else: no files, no network, no other docume
 
 One that goes further ends with an error, and its document stays as it was.
 
-A search script never runs on a document that the user's role hides, and finds no field that it hides. A user whose role masks fields gets a 403 for
-scripts in searches and aggregations.
+A search script never runs on a document that the user's role hides, and finds no field that it hides. For a user whose role
+[masks fields](../users-and-roles/#field-masking) it reads the masks of `keyword` fields (vNEXT). A script on a masked number, date or address
+is a 403.
 
 ## What is different from OpenSearch
 
