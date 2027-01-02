@@ -90,3 +90,15 @@ fn a_source_hands_out_every_document_once() {
         (vec![3, 1], ["1", "2", "3", "4"].map(str::to_owned).to_vec())
     );
 }
+
+#[test]
+fn readings_need_no_file() {
+    let options = Options {
+        readings: Some(5),
+        ..Options::default()
+    };
+    let (sizes, documents) = batches(Source::open(&options).unwrap());
+    assert_eq!(sizes, [3, 2]);
+    let expected: Vec<String> = (0..5).map(crate::sensors::document).collect();
+    assert_eq!(documents, expected);
+}

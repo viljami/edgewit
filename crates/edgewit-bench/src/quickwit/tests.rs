@@ -23,7 +23,7 @@ fn searches_name_the_raw_field() {
 
 #[test]
 fn the_index_maps_every_workload_field() {
-    let body: Value = serde_json::from_str(&index_body()).unwrap();
+    let body: Value = serde_json::from_str(&index_body(Kind::Logs)).unwrap();
     let names: Vec<&str> = body["doc_mapping"]["field_mappings"]
         .as_array()
         .unwrap()

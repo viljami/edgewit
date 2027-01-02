@@ -11,7 +11,8 @@ fn bulk_bodies_index_each_line() {
 
 #[test]
 fn searches_have_unique_names_and_object_bodies() {
-    let searches = searches();
+    let mut searches = searches(Kind::Logs);
+    searches.extend(super::searches(Kind::Readings));
     let mut names: Vec<&str> = searches.iter().map(|search| search.name).collect();
     names.sort_unstable();
     names.dedup();
@@ -30,6 +31,7 @@ fn the_index_has_the_layout_asked_for() {
         json!({"number_of_shards": 1, "number_of_replicas": 0})
     );
     let layout = Layout {
+        kind: Kind::Readings,
         shards: 12,
         replicas: 2,
     };

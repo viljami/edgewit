@@ -90,3 +90,13 @@ fn the_store_size_counts_every_copy() {
     assert_eq!(store_size(stats), Some(10));
     assert_eq!(store_size("{}"), None);
 }
+
+#[test]
+fn the_documents_are_a_corpus_or_generated_readings() {
+    let parsed = options(&args("--readings 100")).unwrap();
+    assert_eq!(parsed.readings, Some(100));
+    assert_eq!(parsed.layout.kind, workload::Kind::Readings);
+    assert!(options(&args("--readings 100 --data d.json")).is_err());
+    assert!(options(&args("--load 1")).is_err());
+    assert!(options(&args("--skip-ingest true")).is_ok());
+}
