@@ -37,5 +37,5 @@ found a hit. And it capped every index at 10,000 hits, while OpenSearch lets eac
   - `include_named_queries_score` works in the body too, where OpenSearch reads and ignores it.
   - A `_name` that is `null` or an object is ignored; OpenSearch answers 500.
   - `docvalue_fields: ["*"]` counts as one field, not as those it matches.
-  - `inner_hits` refuses `explain`.
+  - `inner_hits` refuses `explain`. (It takes it since ADR 0507.)
   - `_reindex` and the by-query APIs read in batches that `max_result_window` does not limit.
