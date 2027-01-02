@@ -9,7 +9,10 @@ use crate::{
     json_tree::{Field, Kind, Node, Pos},
     mustache::{Escape, Limits, Template},
     scripts::{Scripts, check_size, unsupported},
-    search::request::{self, first_value},
+    search::{
+        request::{self, first_value},
+        shape_query::indexed::is_still_to_come,
+    },
     suggest,
 };
 
@@ -166,7 +169,10 @@ impl TemplateRequest {
         if node.fields().is_none() {
             return Err(expected(node.token(), node.pos));
         }
-        request::search(Some(&node), None, None)?;
+        match request::search(Some(&node), None, None) {
+            Err(wrong) if !is_still_to_come(&wrong) => return Err(wrong),
+            _ => {}
+        }
         let (pos, end) = (node.pos, node.end);
         if let Kind::Object(fields) = &mut node.kind {
             fields.retain(|field| !matches!(field.name.as_str(), "explain" | "profile"));

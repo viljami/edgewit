@@ -6,6 +6,7 @@
 use std::{sync::Arc, time::Instant};
 
 use edgewit_core::{
+    catalog::IndexMeta,
     engine::Engine,
     error::{ErrorKind, IndexError},
     ingest::{
@@ -143,7 +144,7 @@ impl Ingest {
         let first = write.pipeline.or(own.default.as_deref());
         let first = first.filter(|id| *id != "_none");
         let last = &own.last;
-        if first.is_none() && last.is_none() {
+        if first.is_none() && last.is_none() && own.semantic.is_none() {
             return Ok((unchanged(write), None));
         }
         let lookup = |id: &str| self.pipelines.pipeline(id).ok().flatten();
@@ -184,6 +185,17 @@ impl Ingest {
             }
             Ok(flow)
         })?;
+        if self.models.embeds() {
+            docs = docs.each(|doc| {
+                let index = current_index(doc);
+                let moved = (index != write.index).then(|| named.by(&index));
+                let own = moved.as_ref().unwrap_or(&own);
+                if let Some(semantic) = &own.semantic {
+                    semantic.run(doc, &mut env)?;
+                }
+                Ok(Flow::Continue)
+            })?;
+        }
         let taken = before - env.room.bytes;
         let prepared = match docs {
             Docs::Whole(doc) => Prepared::Write(self.ingested(engine, write, doc)?),
@@ -369,16 +381,15 @@ fn resolve_date_math(doc: &mut Document) -> Result<(), IndexError> {
     Ok(())
 }
 
-/// The settings of index `name` (an index or an alias), or those a new index of that name would get from its
-/// templates.
+/// The index `name` (an index or an alias), or the one that its templates would make of a new index of that name.
+pub(super) fn new_or_known(engine: &Engine, name: &str) -> Option<IndexMeta> {
+    let known = engine.index(name);
+    known.or_else(|_| engine.new_for_write(name, b"{}")).ok()
+}
+
+/// The settings of [`new_or_known`].
 pub(super) fn settings_for(engine: &Engine, name: &str) -> Option<IndexSettings> {
-    match engine.index(name) {
-        Ok(meta) => Some(meta.settings),
-        Err(_) => engine
-            .new_for_write(name, b"{}")
-            .ok()
-            .map(|meta| meta.settings),
-    }
+    new_or_known(engine, name).map(|meta| meta.settings)
 }
 
 #[cfg(test)]

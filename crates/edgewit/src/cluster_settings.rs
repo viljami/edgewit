@@ -28,6 +28,7 @@ use edgewit_core::{
     aggs,
     catalog::glob_matches,
     error::{ErrorKind, IndexError},
+    mapping::semantic::request::SETTINGS as SELECTED,
     search::{expensive, limits},
     setting::flatten,
     template::body::nest,
@@ -385,7 +386,9 @@ fn changes(body: &Value, section: &str) -> Result<Map<String, Value>, OpenSearch
             let kind = known::all()
                 .find(|(known, ..)| *known == name)
                 .map(|(_, kind, _)| *kind)
-                .or_else(|| is_allocation(&name).then_some(Kind::Text));
+                .or_else(|| {
+                    (is_allocation(&name) || name.starts_with(SELECTED)).then_some(Kind::Text)
+                });
             let Some(kind) = kind else {
                 return Err(OpenSearchError::from(IndexError::of(
                     ErrorKind::SettingsException,

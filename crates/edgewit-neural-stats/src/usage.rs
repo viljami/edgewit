@@ -27,6 +27,13 @@ pub const NEURAL: Usage = query("query.neural.neural_query_requests");
 pub const NEURAL_VECTOR: Usage = query("query.neural.neural_query_against_knn_requests");
 pub const NEURAL_SPARSE: Usage = query("query.neural_sparse.neural_sparse_query_requests");
 pub const HYBRID: Usage = query("query.hybrid.hybrid_query_requests");
+pub const SEMANTIC_DENSE: Usage =
+    query("query.neural.neural_query_against_semantic_dense_requests");
+pub const SEMANTIC_SPARSE: Usage =
+    query("query.neural.neural_query_against_semantic_sparse_requests");
+/// Documents with `semantic` fields, and those of them whose texts were cut. No pipeline names what embeds them.
+pub const SEMANTIC: Usage = query("processors.ingest.semantic_field_executions");
+pub const SEMANTIC_CHUNKS: Usage = query("processors.ingest.semantic_field_chunking_executions");
 const AGENTIC: Usage = query("query.agentic.agentic_query_requests");
 const HYBRID_FILTER: Usage = query("query.hybrid.hybrid_query_with_filter_requests");
 const HYBRID_PAGES: Usage = query("query.hybrid.hybrid_query_with_pagination_requests");

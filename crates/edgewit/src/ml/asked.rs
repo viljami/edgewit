@@ -28,6 +28,9 @@ use crate::{error::OpenSearchError, node::Node, security};
 /// What a caller needs to have a model called.
 const PREDICT: &str = "cluster:admin/opensearch/ml/predict";
 
+/// What a caller needs to have a model shown.
+const FACTS: &str = "cluster:admin/opensearch/ml/models/get";
+
 /// What a caller needs to have a conversation read, and to have something added to it.
 pub(crate) const READ: &str = "cluster:admin/opensearch/ml/memory/interaction/list";
 pub(crate) const ADD: &str = "cluster:admin/opensearch/ml/memory/interaction/create";
@@ -54,6 +57,13 @@ pub(crate) async fn ask(node: &Node, models: &mut Models, caller: Option<&Subjec
                 return crate::ip2geo::places::places(node, request).await;
             }
             allowed(caller, needed(&request.wish))?;
+            if request.wish == Wish::Facts {
+                let model = registry
+                    .map_err(IndexError::clone)?
+                    .found_model(&request.model);
+                let model = model.map_err(OpenSearchError::from)?;
+                return Ok(vec![model.show(); request.texts.len()]);
+            }
             if is_of_memory(&request.wish) {
                 return remembered(node, request, caller).await;
             }
@@ -86,6 +96,7 @@ fn needed(wish: &Wish) -> &'static str {
         Wish::History(_) => READ,
         Wish::Remembered => ADD,
         Wish::Query => searching::EXECUTE,
+        Wish::Facts => FACTS,
         _ => PREDICT,
     }
 }
@@ -152,7 +163,9 @@ async fn answer(
         ),
         Wish::Answer(function) => return whole(node, call, request, function).await,
         Wish::Generated => return whole(node, call, request, "remote").await,
-        Wish::History(_) | Wish::Remembered | Wish::Place | Wish::Query => return Ok(Vec::new()),
+        Wish::History(_) | Wish::Remembered | Wish::Place | Wish::Query | Wish::Facts => {
+            return Ok(Vec::new());
+        }
     };
     let outputs = predict::ask(node, call, question).await?;
     read(&outputs)

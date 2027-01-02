@@ -4,7 +4,14 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    mapping::{DEFAULT_DATE_FORMAT, Skips, join::PARENT},
+    mapping::{
+        DEFAULT_DATE_FORMAT, Skips,
+        join::PARENT,
+        semantic::{
+            ANALYZER, CHUNKING, DENSE, INFO_NAME, RAW, SEARCH_MODEL, SELECTION, SEMANTIC, SKIP,
+            SPARSE,
+        },
+    },
     sketch::DEFAULT_PRECISION,
 };
 
@@ -13,9 +20,23 @@ use crate::{
 #[must_use]
 pub fn filled(definition: &Value, skips: Skips) -> Value {
     let kind = definition["type"].as_str().unwrap_or_default();
-    let Some(mut out) = of_type(kind, skips) else {
+    let raw = definition[RAW].as_str().unwrap_or(kind);
+    let Some(mut out) = of_type(raw, skips) else {
         return definition.clone();
     };
+    if kind == SEMANTIC {
+        let unset = [
+            CHUNKING,
+            DENSE,
+            SELECTION,
+            SEARCH_MODEL,
+            ANALYZER,
+            INFO_NAME,
+            SPARSE,
+        ];
+        out.extend(unset.map(|name| (name.to_owned(), Value::Null)));
+        out.insert(SKIP.to_owned(), false.into());
+    }
     if let Some(set) = definition.as_object() {
         for (name, value) in set {
             match (out.get_mut(name), value) {

@@ -206,6 +206,7 @@ pub fn router(context: Arc<Context>) -> Router {
         async move { coordinate(&context, request).await }
     });
     let router = crate::nodes::usage::layer(router, Arc::clone(&node));
+    let router = crate::neural_queries::on_fields(router, &engine, &node);
     let router = crate::guards::layer(router, engine, node);
     let router = crate::error_trace::layer(crate::manager_timeout::layer(router));
     let router = crate::params::answers(router);

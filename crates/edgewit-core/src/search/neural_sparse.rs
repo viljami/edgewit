@@ -19,7 +19,7 @@ use crate::{
 };
 use scorer::{SparseQuery, Word};
 
-mod parse;
+pub(super) mod parse;
 mod part;
 mod scorer;
 

@@ -290,7 +290,7 @@ pub fn reads(query: &Query) -> Option<Vec<&str>> {
         Query::RankFeature(query) => vec![&query.field],
         Query::NeuralSparse(query) => vec![&query.field],
         Query::DistanceFeature(query) => vec![&query.field],
-        Query::Refused(query) => query.field.iter().map(String::as_str).collect(),
+        Query::Refused(query) => query.fields(),
         Query::Knn(query) => {
             // Any other filter is for documents.
             let mut fields = match query.filter.as_deref() {

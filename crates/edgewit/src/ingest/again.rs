@@ -28,11 +28,12 @@ pub(crate) struct Whole<'a> {
     pub source: &'a str,
 }
 
-/// Whether a document that is written again to `index` goes through pipelines: `requested`, or those of the index.
+/// Whether a document that is written again to `index` goes through pipelines: `requested`, or those of the index; its
+/// `semantic` fields count as one.
 pub(crate) fn runs_for(engine: &Engine, index: &str, requested: Option<&str>) -> bool {
     let own = Named::on(engine).by(index);
     let first = requested.or(own.default.as_deref());
-    first.is_some_and(|id| id != "_none") || own.last.is_some()
+    first.is_some_and(|id| id != "_none") || own.last.is_some() || own.semantic.is_some()
 }
 
 impl Ingest {

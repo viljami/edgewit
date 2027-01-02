@@ -16,6 +16,7 @@ pub mod models;
 pub mod mustache;
 pub mod processor;
 pub mod routing;
+pub mod semantic;
 pub mod store;
 mod unflatten;
 

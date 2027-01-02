@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::{
     DEFAULT_DATE_FORMAT, FieldType, Options, Properties, binary, given as shared, hll, join, plane,
-    shape,
+    semantic, shape,
 };
 use crate::{date_format::split_locale, fields::date_format};
 
@@ -53,6 +53,9 @@ pub(super) fn render_properties(properties: &Properties, prefix: &str, options: 
                     FieldType::Hll(_) => shown.extend(shared::shown(given)),
                     _ => shown.extend(given.clone()),
                 }
+            }
+            if let Value::Object(shown) = &mut shown {
+                semantic::show(options, &path, shown);
             }
             if let FieldType::Multi(_) = field {
                 shown["fields"] = render_properties(field.fields(), &format!("{path}."), options);

@@ -14,6 +14,9 @@ use tokio::runtime::Handle;
 
 use crate::{ml::asked, node::Node, nodes::neural_stats::Counter};
 
+/// Whether a document goes through what its index itself asks for, besides its pipelines.
+pub const SYSTEM_PIPELINE: &str = "cluster.ingest.system_pipeline_enabled";
+
 /// The models that a node knows.
 #[derive(Clone)]
 pub(crate) struct Asker(pub Arc<Node>);
@@ -25,6 +28,11 @@ impl fmt::Debug for Asker {
 }
 
 impl Asker {
+    /// Whether texts of `semantic` fields are embedded.
+    pub(super) fn embeds(&self) -> bool {
+        self.0.settings.is_on(SYSTEM_PIPELINE)
+    }
+
     /// Counts the processors that are `used`.
     pub(super) fn count(&self, used: &[Usage]) {
         Counter::of(&self.0).add(used);

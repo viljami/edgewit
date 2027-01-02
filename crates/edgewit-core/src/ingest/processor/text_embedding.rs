@@ -35,7 +35,7 @@ impl Makes {
         }
     }
 
-    const fn wish(self) -> Wish {
+    pub const fn wish(self) -> Wish {
         match self {
             Self::Vector => Wish::Vector,
             Self::Words(_) => Wish::Words,
@@ -51,7 +51,11 @@ impl Makes {
     }
 
     /// What is kept of `answer`.
-    fn kept(self, answer: Value) -> Result<Value, IndexError> {
+    ///
+    /// # Errors
+    ///
+    /// A word weighs less than nothing.
+    pub fn kept(self, answer: Value) -> Result<Value, IndexError> {
         let (Self::Words(prune), Value::Object(words)) = (self, &answer) else {
             return Ok(answer);
         };

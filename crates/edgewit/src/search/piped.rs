@@ -138,7 +138,9 @@ impl Piped {
         changed.remove(VERBOSE);
         changed.remove(KEY);
         if pipeline.asks_first() {
-            changed = neural_queries::resolved(changed, &pipeline, (node, caller)).await;
+            let chosen = state.index.as_deref().or(index).unwrap_or_default();
+            let by = (node, caller);
+            changed = neural_queries::resolved(changed, &pipeline, (engine, chosen), by).await;
         }
         let search = changed.clone();
         // Only the pipeline reads the other parts, and other nodes may not know them.

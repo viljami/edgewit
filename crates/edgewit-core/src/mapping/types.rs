@@ -15,8 +15,7 @@ use crate::{decimal::Factor, error::IndexError, sketch::DEFAULT_PRECISION};
 
 /// OpenSearch 3.10's field types that Edgewit does not support.
 /// <https://docs.opensearch.org/3.10/field-types/supported-field-types/index/>
-pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] =
-    &["derived", "semantic", "sparse_vector", "star_tree"];
+pub(super) const UNSUPPORTED_OPENSEARCH_TYPES: &[&str] = &["derived", "sparse_vector", "star_tree"];
 
 impl FieldType {
     /// The type OpenSearch spells `name`; a date starts with the default format, an object without fields, and a

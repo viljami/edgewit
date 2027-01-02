@@ -408,6 +408,7 @@ mod render;
 mod root;
 pub mod routing;
 mod scaled;
+pub mod semantic;
 mod shape;
 pub mod source;
 mod templates;

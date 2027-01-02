@@ -221,6 +221,7 @@ pub fn app_in_cluster(
     // In a cluster, the coordinating node's public router does this ([`cluster::route::router`]).
     let router = if standalone {
         let router = nodes::usage::layer(router, Arc::clone(&guarded.1));
+        let router = neural_queries::on_fields(router, &guarded.0, &guarded.1);
         let router = guards::layer(router, guarded.0, guarded.1);
         metrics::layer(params::answers(error_trace::layer(manager_timeout::layer(
             router,
