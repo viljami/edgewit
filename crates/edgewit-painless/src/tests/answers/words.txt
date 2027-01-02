@@ -1,0 +1,278 @@
+byte b = 1; char c = b; return c
+=> compile error at 21 in 0..32, class_cast_exception: Cannot cast from [byte] to [char].
+short s = (short) 1; char c = s; return c
+=> compile error at 30 in 5..41, class_cast_exception: Cannot cast from [short] to [char].
+char c = (char) 65; int i = c; return i
+=> 65
+char c = (char) 65; short s = c; return s
+=> compile error at 30 in 5..41, class_cast_exception: Cannot cast from [char] to [short].
+char c = (char) 65; byte s = c; return s
+=> compile error at 29 in 4..40, class_cast_exception: Cannot cast from [char] to [byte].
+byte b = (byte) 65; char c = b; return c
+=> compile error at 29 in 4..40, class_cast_exception: Cannot cast from [byte] to [char].
+byte b = (byte) 65; char c = (char) b; return c
+=> A
+return true ? (char) 65 : 1
+=> A
+return true ? (byte) 65 : (char) 66
+=> 65
+return false ? (byte) 65 : (char) 66
+=> B
+char c = 'a'; return true ? c : c
+=> compile error at 9 in 0..33, class_cast_exception: Cannot cast from [java.lang.String] to [char].
+Object o = 'a'; String s = o; return s
+=> compile error at 27 in 2..38, class_cast_exception: Cannot cast from [java.lang.Object] to [java.lang.String].
+Object o = 'a'; String s = (String) o; return s
+=> a
+def o = 'ab'; char s = (char) o; return s
+=> runtime error at 30 in 19..33, class_cast_exception: cannot cast java.lang.String with length not equal to one to char
+def o = 'a'; char s = (char) o; return s
+=> a
+def o = 'a'; char s = o; return s
+=> runtime error at 22 in 18..25, class_cast_exception: cannot implicitly cast def [java.lang.String] to char
+def o = 65; char s = (char) o; return s
+=> A
+def o = 65; char s = o; return s
+=> runtime error at 21 in 17..24, class_cast_exception: cannot implicitly cast def [int] to char
+def o = (char) 65; int s = o; return s
+=> 65
+def o = (char) 65; String s = (String) o; return s
+=> A
+def o = (char) 65; String s = o; return s
+=> runtime error at 30 in 26..33, class_cast_exception: cannot implicitly cast def [char] to java.lang.String
+String s = 'a'; char c = (char) s; return c
+=> a
+String s = 'ab'; char c = (char) s; return c
+=> runtime error at 33 in 22..36, class_cast_exception: cannot cast java.lang.String with length not equal to one to char
+String s = 'a'; char c = s; return c
+=> compile error at 25 in 0..36, class_cast_exception: Cannot cast from [java.lang.String] to [char].
+char c = 'a'; String s = (String) c; return s
+=> compile error at 9 in 0..34, class_cast_exception: Cannot cast from [java.lang.String] to [char].
+char c = 'a'; String s = c; return s
+=> compile error at 9 in 0..34, class_cast_exception: Cannot cast from [java.lang.String] to [char].
+Integer i = 5; char c = (char) i; return c
+=> compile error at 12 in 0..37, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+return -(char) 65
+=> -65
+def x = (char) 65; return -x
+=> -65
+def x = (char) 65; return +x
+=> 65
+def a = (char) 5; def b = 3; return a | b
+=> 7
+return (char) 65 + 1
+=> 66
+return (char) 65 + 'a'
+=> Aa
+return (char) 65 + (char) 66
+=> 131
+def a = (char) 65; def b = (char) 66; return a + b
+=> 131
+def a = (char) 65; return a + 'b'
+=> Ab
+def a = (char) 65; return a + 1
+=> 66
+def a = (char) 65; return a * 2
+=> 130
+def a = (char) 65; def b = 65; return a == b
+=> true
+def a = (char) 65; def b = 66; return a < b
+=> true
+def a = (char) 65; def b = 'A'; return a == b
+=> false
+char x = 'a'; x += 1; return x
+=> compile error at 9 in 0..30, class_cast_exception: Cannot cast from [java.lang.String] to [char].
+String s = 'a'; s += 1; s += null; return s
+=> a1null
+char c = 'a'; c++; return c
+=> compile error at 9 in 0..27, class_cast_exception: Cannot cast from [java.lang.String] to [char].
+def b = (char) 65; b++; return b
+=> B
+return Byte.compare((byte) 5, (byte) 9) + ',' + Short.compare((short) 5, (short) 9) + ',' + Character.compare((char) 65, (char) 70)
+=> -4,-4,-5
+return Character.valueOf((char) 65).compareTo(Character.valueOf((char) 70))
+=> -5
+Character b = (char) 65; return b.compareTo((char) 70)
+=> compile error at 14 in 0..39, class_cast_exception: Cannot cast from [char] to [java.lang.Character].
+return Integer.toString(255, 16) + ',' + Integer.toString(-255, 2) + ',' + Integer.toString(0, 2) + ',' + Integer.toString(35, 40)
+=> ff,-11111111,0,35
+return Integer.toHexString(-1) + ',' + Integer.toBinaryString(5) + ',' + Integer.toOctalString(8)
+=> ffffffff,101,10
+return Long.toString(-255L, 36) + ',' + Long.toHexString(-1L) + ',' + Long.toUnsignedString(-1L)
+=> -73,ffffffffffffffff,18446744073709551615
+return Character.charCount(65) + ',' + Character.charCount(0x10000)
+=> 1,2
+return Character.getNumericValue((char) 97) + ',' + Character.getNumericValue((char) 36) + ',' + Character.digit((char) 97, 16) + ',' + Character.digit((char) 122, 16)
+=> 10,-1,10,-1
+return Character.isLetter((char) 65) + ',' + Character.isDigit((char) 65) + ',' + Character.isWhitespace((char) 32) + ',' + Character.isUpperCase((char) 65)
+=> true,false,true,true
+return Character.toChars(0x1F600).length
+=> 2
+return Character.MAX_RADIX + Character.MIN_RADIX
+=> 38
+return new BigInteger('ff', 16) + ',' + new BigInteger('255').toString(16) + ',' + new BigInteger('-255').toString(2)
+=> 255,ff,-11111111
+return 'AbC'.equalsIgnoreCase('aBc') + ',' + 'a'.compareTo('b') + ',' + 'abc'.compareTo('ab') + ',' + 'A'.compareToIgnoreCase('b')
+=> true,-1,1,-1
+return 'abcabc'.indexOf('c') + ',' + 'abcabc'.indexOf('x') + ',' + 'abcabc'.lastIndexOf('b') + ',' + 'abcabc'.lastIndexOf('x') + ',' + 'abcabc'.indexOf('b', 2) + ',' + 'abcabc'.indexOf('b', -5) + ',' + 'abcabc'.indexOf('b', 50) + ',' + 'abcabc'.lastIndexOf('b', 3) + ',' + 'abcabc'.lastIndexOf('b', -1)
+=> 2,-1,4,-1,4,1,-1,1,-1
+return 'abc'.indexOf('') + ',' + 'abc'.lastIndexOf('') + ',' + 'abc'.indexOf('', 5) + ',' + 'abc'.indexOf('', 2) + ',' + ''.indexOf('a')
+=> 0,3,3,2,-1
+return 'abcabc'.replace('b', 'xyz') + ',' + 'abcabc'.replace('bc', '') + ',' + 'abc'.replace('', '-') + ',' + 'abc'.replace((char) 97, (char) 98)
+=> compile error at 124 in 99..145, class_cast_exception: Cannot cast from [char] to [java.lang.CharSequence].
+return 'abcabc'.replaceAll(/b/, m -> m.group().toUpperCase()) + ',' + 'abcabc'.replaceFirst(/b/, m -> 'X')
+=> aBcaBc,aXcabc
+return ''.splitOnToken(',').length + ',' + 'abc'.splitOnToken('').length + ',' + 'abc'.splitOnToken('x').length
+=> 1,1,1
+return 'a  b'.toUpperCase() + ' x '.trim() + 'ab'.substring(1) + 'abc'.substring(1, 2) + 'abc'.charAt(1)
+=> A  Bxbbb
+return 'abc'.substring(4)
+=> runtime error at 12 in 0..25, string_index_out_of_bounds_exception: Range [4, 3) out of bounds for length 3
+return 'abc'.substring(2, 1)
+=> runtime error at 12 in 0..28, string_index_out_of_bounds_exception: Range [2, 1) out of bounds for length 3
+return 'abc'.charAt(3)
+=> runtime error at 12 in 0..22, string_index_out_of_bounds_exception: Index 3 out of bounds for length 3
+return 'abc'.charAt(-1)
+=> runtime error at 12 in 0..23, string_index_out_of_bounds_exception: Index -1 out of bounds for length 3
+return 'abc'.codePointAt(0) + ',' + 'abc'.contains('bc') + ',' + 'abc'.endsWith('c') + ',' + 'abc'.startsWith('b', 1) + ',' + 'abc'.isEmpty()
+=> 97,true,true,true,false
+return 'a b'.encodeBase64() + ',' + 'YSBi'.decodeBase64() + ',' + 'ab'.encodeBase64() + ',' + 'a'.encodeBase64() + ',' + ''.encodeBase64()
+=> YSBi,a b,YWI=,YQ==,
+return Base64.getDecoder().decode('-_-_')
+=> runtime error at 26 in 0..41, illegal_argument_exception: Illegal base64 character 2d
+return Base64.getUrlDecoder().decode('+/+/')
+=> runtime error at 29 in 0..44, illegal_argument_exception: Illegal base64 character 2b
+return Base64.getDecoder().decode('a')
+=> runtime error at 26 in 0..38, illegal_argument_exception: Input byte[] should at least have 2 bytes for base64 bytes
+return Base64.getDecoder().decode('ab=c')
+=> runtime error at 26 in 0..41, illegal_argument_exception: Input byte array has wrong 4-byte ending unit
+return Base64.getDecoder().decode('YQ=')
+=> runtime error at 26 in 0..40, illegal_argument_exception: Input byte array has wrong 4-byte ending unit
+return Base64.getDecoder().decode('Y Q')
+=> runtime error at 26 in 0..40, illegal_argument_exception: Illegal base64 character 20
+return new StringBuilder('abc').reverse().append(1).append('x').append(2.5).append((char) 65).append(true).append(null).insert(0, 'z').toString()
+=> zcba1x2.5Atruenull
+return new StringBuilder('abcdef').delete(1, 3).deleteCharAt(0).replace(0, 1, 'XY').indexOf('e') + ',' + new StringBuilder('abcabc').lastIndexOf('b')
+=> 2,4
+def b = new StringBuilder('abc'); b.setCharAt(1, (char) 90); b.setLength(2); return b.toString() + b.length() + b.charAt(0)
+=> aZ2a
+return new StringBuilder('abc').deleteCharAt(3)
+=> runtime error at 31 in 0..47, string_index_out_of_bounds_exception: Index 3 out of bounds for length 3
+return new StringBuilder('abc').delete(2, 1)
+=> runtime error at 31 in 0..44, string_index_out_of_bounds_exception: Range [2, 1) out of bounds for length 3
+def b = new StringBuilder('abc'); return b.indexOf('') + ',' + b.indexOf('c', 1) + ',' + b.indexOf('x') + ',' + b.lastIndexOf('x') + ',' + b.lastIndexOf('a', 0) + ',' + b.substring(1) + ',' + b.subSequence(0, 2)
+=> 0,2,-1,-1,0,bc,ab
+def b = new StringBuilder('abc'); return b.append([(char) 65, (char) 66])
+=> abc[A, B]
+def b = new StringBuilder('abc'); return b.append('xyz', 1, 2)
+=> abcy
+return 'x1\n2'.splitOnToken('\n').length
+=> 2
+'a'.length() = 6; return 1
+=> compile error at 3 in 0..26, illegal_argument_exception: invalid assignment: cannot assign a value to method call [length/0]
+try { int x = 1 / 0; } catch (ArithmeticException e) { return e.toString() }
+=> compile error at 14 in 0..39, arithmetic_exception: / by zero
+String f(String a) { return a + 1 } return f('x')
+=> x1
+String f(String a) { return a + 1 } return f(5)
+=> compile error at 45 in 20..47, class_cast_exception: Cannot cast from [int] to [java.lang.String].
+String f(String a) { return a + 1 } return f()
+=> compile error at 43 in 18..46, illegal_argument_exception: Unknown call [f] with [[]] arguments.
+Function f = String::length; return f.apply('five')
+=> compile error at 19 in 0..44, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+def x = 1; return (x instanceof Integer) + ',' + (x instanceof int) + ',' + (x instanceof Number) + ',' + (x instanceof def) + ',' + (x instanceof String) + ',' + (x instanceof Object)
+=> true,true,true,true,false,true
+int x = 1; return x instanceof String
+=> false
+String x; return x
+=> null
+char x; return x == (char) 0
+=> true
+int i = (int) -1.5; return i + ',' + (int) 1e20 + ',' + (long) Double.NaN + ',' + (byte) 300 + ',' + (char) 65.5 + ',' + (short) 1e10
+=> -1,2147483647,0,44,A,-1
+char c = 65; return c
+=> A
+char c = 70000; return c
+=> compile error at 9 in 0..24, class_cast_exception: Cannot cast from [int] to [char].
+return 5.toString()
+=> 5
+return 5.0.toString()
+=> 5.0
+return new String('a', 1)
+=> compile error at 7 in 0..25, illegal_argument_exception: constructor [java.lang.String, <init>/2] not found
+return ''.nope()
+=> compile error at 9 in 0..16, illegal_argument_exception: member method [java.lang.String, nope/0] not found
+return ''.length(1)
+=> compile error at 9 in 0..19, illegal_argument_exception: member method [java.lang.String, length/1] not found
+return ''.length
+=> compile error at 9 in 0..16, illegal_argument_exception: field [java.lang.String, length] not found
+return ((String) params.a)
+=> runtime error at 23 in 0..26, class_cast_exception: cannot explicitly cast def [int] to java.lang.String
+return params.a.intValue() + params.a.doubleValue() + params.b.longValue() + params.a.toString()
+=> 8.03
+def x = (char) 65; return ~x
+=> -66
+return (short) 1e10 + ',' + (byte) 1e10 + ',' + (byte) 300.7 + ',' + (char) -1.0 + ',' + (short) 40000.5 + ',' + (byte) -1e10 + ',' + (short) 1e10f + ',' + (byte) 5000000000L + ',' + (short) Double.NaN + ',' + (byte) Double.POSITIVE_INFINITY
+=> -1,-1,44,￿,-25536,0,-1,0,0,-1
+def d = 1e10; return (short) d + ',' + (byte) d + ',' + (int) (char) d + ',' + (int) d + ',' + (long) d
+=> -1,-1,65535,2147483647,10000000000
+double d = 1e10; return (short) d + ',' + (byte) d + ',' + (int) (char) d
+=> -1,-1,65535
+return (int) (char) 1e10 + ',' + (int) (char) -1.5
+=> 65535,65535
+return new StringBuilder('abc').delete(4, 5)
+=> runtime error at 31 in 0..44, string_index_out_of_bounds_exception: Range [4, 3) out of bounds for length 3
+return new StringBuilder('abc').delete(-1, 2)
+=> runtime error at 31 in 0..45, string_index_out_of_bounds_exception: Range [-1, 2) out of bounds for length 3
+return new StringBuilder('abc').delete(1, 20)
+=> a
+return new StringBuilder('abc').replace(2, 1, 'x')
+=> runtime error at 31 in 0..50, string_index_out_of_bounds_exception: Range [2, 1) out of bounds for length 3
+return new StringBuilder('abc').replace(4, 5, 'x')
+=> runtime error at 31 in 0..50, string_index_out_of_bounds_exception: Range [4, 3) out of bounds for length 3
+return new StringBuilder('abc').replace(-1, 5, 'x')
+=> runtime error at 31 in 0..51, string_index_out_of_bounds_exception: Range [-1, 3) out of bounds for length 3
+return new StringBuilder('abc').insert(4, 'x')
+=> runtime error at 42 in 0..46, string_index_out_of_bounds_exception: Range [4, 3) out of bounds for length 3
+return new StringBuilder('abc').insert(-1, 'x')
+=> runtime error at 43 in 0..47, string_index_out_of_bounds_exception: Range [-1, 3) out of bounds for length 3
+return new StringBuilder('abc').substring(2, 1)
+=> runtime error at 31 in 0..47, string_index_out_of_bounds_exception: Range [2, 1) out of bounds for length 3
+return new StringBuilder('abc').substring(4)
+=> runtime error at 31 in 0..44, string_index_out_of_bounds_exception: Range [4, 3) out of bounds for length 3
+return new StringBuilder('abc').subSequence(2, 1)
+=> runtime error at 31 in 0..49, string_index_out_of_bounds_exception: Range [2, 1) out of bounds for length 3
+return new StringBuilder('abc').charAt(3)
+=> runtime error at 31 in 0..41, string_index_out_of_bounds_exception: Index 3 out of bounds for length 3
+return new StringBuilder('abc').charAt(-1)
+=> runtime error at 31 in 0..42, string_index_out_of_bounds_exception: Index -1 out of bounds for length 3
+return new StringBuilder('abc').deleteCharAt(-1)
+=> runtime error at 31 in 0..48, string_index_out_of_bounds_exception: Index -1 out of bounds for length 3
+def b = new StringBuilder('abc'); b.setCharAt(5, (char) 65); return b
+=> runtime error at 35 in 34..61, string_index_out_of_bounds_exception: Index 5 out of bounds for length 3
+def b = new StringBuilder('abc'); b.setLength(-1); return b
+=> runtime error at 35 in 34..51, string_index_out_of_bounds_exception: String index out of range: -1
+def b = new StringBuilder('abc'); return b.append('xyz', 2, 1)
+=> runtime error at 42 in 34..62, index_out_of_bounds_exception: Range [2, 1) out of bounds for length 3
+def b = new StringBuilder('abcabc'); return b.lastIndexOf('a', 2) + ',' + b.lastIndexOf('a', 5) + ',' + b.lastIndexOf('a', -1) + ',' + b.lastIndexOf('', 2)
+=> 0,3,-1,2
+StringBuilder b = new StringBuilder('abcabc'); return b.lastIndexOf('a', 2)
+=> 0
+return 'abc'.subSequence(2, 1)
+=> runtime error at 12 in 0..30, string_index_out_of_bounds_exception: Range [2, 1) out of bounds for length 3
+return 'abc'.substring(-1)
+=> runtime error at 12 in 0..26, string_index_out_of_bounds_exception: Range [-1, 3) out of bounds for length 3
+def a = (char) 65; return a | 1
+=> 65
+def a = (char) 65; return 1 << a
+=> 2
+def b = (char) 65; b += 1; return b
+=> B
+def b = -(char) 65; return b
+=> -65
+def b = (char) 65; return -b
+=> -65
+def b = (char) 65; return ~b
+=> -66
+def b = (char) 65; return +b
+=> 65

@@ -1,0 +1,788 @@
+return 1 // a\n + 2
+=> 3
+return 0X1fL
+=> 31
+return 017L
+=> 15
+return 01L
+=> 1
+return 1e+5
+=> 100000.0
+return 1.5E-3
+=> 0.0015
+return 0.5f
+=> 0.5
+return 1f
+=> 1.0
+return 2d
+=> 2.0
+float f = 1.5f; long l = f; return l
+=> compile error at 25 in 0..36, class_cast_exception: Cannot cast from [float] to [long].
+Object o = 1; return o + 1
+=> compile error at 11 in 0..26, class_cast_exception: Cannot cast from [int] to [java.lang.Object].
+Object o = 'a'; Integer s = (Integer) o; return s
+=> runtime error at 38 in 24..41, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+def o = 'a'; Integer s = (Integer) o; return s
+=> runtime error at 35 in 21..38, class_cast_exception: cannot explicitly cast def [java.lang.String] to java.lang.Integer
+Integer i = 5; long c = i; return c
+=> compile error at 12 in 0..35, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+Integer i = 5; Long c = i; return c
+=> compile error at 12 in 0..35, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+Integer i = null; int c = i; return c
+=> compile error at 26 in 1..37, class_cast_exception: Cannot cast from [java.lang.Integer] to [int].
+return -5
+=> -5
+return -5.5
+=> -5.5
+return -5.5f
+=> -5.5
+return 5 - -5
+=> 10
+return - 5
+=> -5
+return -(5)
+=> -5
+return -(short) 5
+=> -5
+return -(byte) 5
+=> -5
+return -5L
+=> -5
+return -(5L)
+=> -5
+return -(5f)
+=> -5.0
+return -(5d)
+=> -5.0
+return ~5
+=> -6
+return ~5L
+=> -6
+return ~5.5
+=> compile error at 7 in 0..11, class_cast_exception: cannot apply the bitwise not operator [~] to the type [double]
+return ~(byte) 5
+=> -6
+return +'a'
+=> compile error at 7 in 0..11, class_cast_exception: cannot apply the addition operator [+] to the type [java.lang.String]
+return -'a'
+=> compile error at 7 in 0..11, class_cast_exception: cannot apply the subtraction operator [-] to the type [java.lang.String]
+def x = 5; return ~x
+=> -6
+def x = 5L; return ~x
+=> -6
+def x = 5.5; return ~x
+=> runtime error at 20 in 13..22, class_cast_exception: Cannot apply not [~] to type [double]
+def x = 5.5f; return -x
+=> -5.5
+def x = 'a'; return -x
+=> runtime error at 20 in 13..22, class_cast_exception: Cannot apply [-] operation to type [java.lang.String].
+def x = true; return -x
+=> runtime error at 21 in 14..23, class_cast_exception: Cannot apply [-] operation to type [boolean]
+def x = true; return ~x
+=> runtime error at 21 in 14..23, class_cast_exception: Cannot apply not [~] to type [boolean]
+def x = null; return -x
+=> runtime error at 21 in 14..23, null_pointer_exception: Cannot invoke "Object.getClass()" because "args[0]" is null
+return 1 << 2L
+=> 4
+return 1L << 2
+=> 4
+return 5 >> 1
+=> 2
+return -5 >> 1
+=> -3
+return -5 >>> 1
+=> 2147483645
+return -5L >>> 1
+=> 9223372036854775805
+return -5L >> 1
+=> -3
+return -5L << 1
+=> -10
+return 1 << 33
+=> 2
+return 1L << 65
+=> 2
+def a = -5; return a >> 1
+=> -3
+def a = -5; return a >>> 1
+=> 2147483645
+def a = -5; return a << 1
+=> -10
+def a = -5L; return a >> 1
+=> -3
+def a = -5L; return a >>> 1
+=> 9223372036854775805
+def a = -5L; def b = 1L; return a << b
+=> -10
+def a = 5; def b = 1L; return a << b
+=> 10
+def a = 5.5; return a << 1
+=> runtime error at 20 in 13..26, class_cast_exception: Cannot apply [<<] operation to type [double]
+def a = 5; def b = 1.5; return a << b
+=> runtime error at 31 in 24..37, class_cast_exception: Cannot cast java.lang.Double to java.lang.Long
+def a = true; return a << 1
+=> runtime error at 21 in 14..27, class_cast_exception: Cannot apply [<<] operation to type [boolean]
+int a = 5; def b = 1; return a << b
+=> 10
+def a = 5; long b = 1; return a >>> b
+=> 2
+long b = 33; return 5 << b
+=> 10
+return 5 | 2
+=> 7
+return 6 & 3
+=> 2
+return 6 ^ 3
+=> 5
+return 6L | 1
+=> 7
+return 7L & 2L
+=> 2
+return 6L ^ 3L
+=> 5
+return true | false
+=> compile error at 7 in 0..19, class_cast_exception: cannot apply the boolean or operator [|] to the types [boolean] and [boolean]
+return true ^ true
+=> false
+return true & false
+=> compile error at 7 in 0..19, class_cast_exception: cannot apply the bitwise and operator [&] to the types [boolean] and [boolean]
+return true | 1
+=> compile error at 7 in 0..15, class_cast_exception: Cannot cast from [boolean] to [int].
+def a = 6; def b = 3; return (a | b) + ',' + (a & b) + ',' + (a ^ b)
+=> 7,2,5
+def a = 6L; def b = 3; return (a | b) + ',' + (a & b) + ',' + (a ^ b)
+=> 7,2,5
+def a = true; def b = false; return (a | b) + ',' + (a & b) + ',' + (a ^ b)
+=> true,false,true
+def a = true; def b = 3; return a | b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def a = 5; def b = true; return a & b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def a = 5.5; def b = 3; return a | b
+=> runtime error at 31 in 24..36, class_cast_exception: Cannot apply [|] operation to type [float]
+def a = 7; def b = 0; return a % b
+=> runtime error at 29 in 22..34, arithmetic_exception: / by zero
+def a = 7L; def b = 0; return a % b
+=> runtime error at 30 in 23..35, arithmetic_exception: / by zero
+def a = 7; def b = 0; return a / b
+=> runtime error at 29 in 22..34, arithmetic_exception: / by zero
+def a = 7.5; def b = 0; return a % b
+=> NaN
+def a = -7; def b = 3; return a % b
+=> -1
+def a = 7.5f; def b = 2; return a % b
+=> 1.5
+return 7 % 0
+=> compile error at 7 in 0..12, arithmetic_exception: / by zero
+return 7.0 % 0
+=> NaN
+return 7L % 0L
+=> compile error at 7 in 0..14, arithmetic_exception: / by zero
+int a = 7; int b = 0; return a % b
+=> runtime error at 29 in 22..34, arithmetic_exception: / by zero
+long a = 7; long b = 0; return a / b
+=> runtime error at 31 in 24..36, arithmetic_exception: / by zero
+return -2147483648 / -1
+=> -2147483648
+return 1 + 2.5f
+=> 3.5
+return 1.5 * 2
+=> 3.0
+return 'a' + 1
+=> a1
+return 1 + 'a'
+=> 1a
+return 'a' + null
+=> anull
+return null + 'a'
+=> nulla
+return null + 1
+=> compile error at 7 in 0..15, class_cast_exception: Cannot cast from [java.lang.Object] to [int].
+return 'a' - 1
+=> compile error at 7 in 0..14, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+return 'a' * 2
+=> compile error at 7 in 0..14, class_cast_exception: Cannot cast from [java.lang.String] to [int].
+return true + 'a'
+=> truea
+def a = true; return a + 1
+=> runtime error at 21 in 14..26, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def a = null; return a + 1
+=> runtime error at 21 in 14..26, null_pointer_exception: Cannot invoke "Object.getClass()" because "left" is null
+def a = null; def b = null; return a + b
+=> runtime error at 35 in 28..40, null_pointer_exception: Cannot invoke "Object.getClass()" because "left" is null
+def a = null; return a + 'x'
+=> nullx
+def a = 1; def b = null; return a * b
+=> runtime error at 32 in 25..37, null_pointer_exception: Cannot invoke "Object.getClass()" because "right" is null
+def a = null; def b = 1; return a < b
+=> runtime error at 32 in 25..37, null_pointer_exception: Cannot invoke "Object.getClass()" because "left" is null
+def a = 1; def b = 'a'; return a < b
+=> runtime error at 31 in 24..36, class_cast_exception: Cannot apply [<] operation to types [java.lang.Integer] and [java.lang.String].
+def a = 'a'; def b = 'b'; return a < b
+=> runtime error at 33 in 26..38, class_cast_exception: Cannot apply [<] operation to types [java.lang.String] and [java.lang.String].
+def a = true; def b = false; return a > b
+=> runtime error at 36 in 29..41, class_cast_exception: Cannot apply [>] operation to type [boolean]
+def a = 1; def b = 1L; return a == b
+=> true
+def a = 1.5f; def b = 1.5; return a == b
+=> true
+def a = 0.1f; def b = 0.1; return a == b
+=> false
+def a = 1.5f; def b = 1; return (a < b) + ',' + (a > b) + ',' + (a <= b) + ',' + (a >= b)
+=> false,true,false,true
+def a = 0.1f; def b = 0.1f; return (a < b) + ',' + (a > b) + ',' + (a <= b) + ',' + (a >= b)
+=> false,false,true,true
+def a = 16777217; def b = 16777216f; return (a < b) + ',' + (a > b) + ',' + (a == b)
+=> false,false,true
+def a = Double.NaN; return (a == a) + ',' + (a < 1) + ',' + (a >= 1) + ',' + (a != a)
+=> false,false,false,true
+def a = Float.NaN; def b = 1f; return (a == b) + ',' + (a < b) + ',' + (a >= b) + ',' + (a != a)
+=> false,false,false,true
+int x = 5; x *= 1.5; return x
+=> 7
+byte x = 5; x += 200; return x
+=> -51
+def x = 5; x += 2.7; return x
+=> 7
+def x = 'a'; x += 2.7; return x
+=> a2.7
+def x = 5; x -= 2; x *= 4; x /= 5; x %= 2; return x
+=> 0
+def x = 5; x <<= 2; x >>= 1; x >>>= 1; x |= 8; x &= 12; x ^= 5; return x
+=> 9
+int x = 5; int y = x++; int z = ++x; return x + y * 10 + z * 100
+=> 757
+def x = 5; def y = x--; def z = --x; return x + y * 10 + z * 100
+=> 353
+long x = 5; x++; return x
+=> 6
+double x = 5; x++; return x
+=> 6.0
+float x = 5; x--; return x
+=> 4.0
+byte b = 127; b++; return b
+=> -128
+short b = 32767; b++; return b
+=> -32768
+def b = (byte) 127; b++; return b
+=> -128
+def b = 'a'; b++; return b
+=> a1
+def b = null; b++; return b
+=> runtime error at 14 in 14..19, null_pointer_exception: Cannot invoke "Object.getClass()" because "left" is null
+def b = true; b++; return b
+=> runtime error at 14 in 14..19, class_cast_exception: Cannot cast int to boolean
+return Math.IEEEremainder(5, 3)
+=> -1.0
+return Math.IEEEremainder(4, 2.5)
+=> -1.0
+return Math.IEEEremainder(3, 2)
+=> -1.0
+return Math.IEEEremainder(5, 2)
+=> 1.0
+return Math.IEEEremainder(-3, 2)
+=> 1.0
+return Math.IEEEremainder(7.5, 5)
+=> -2.5
+return Math.IEEEremainder(1, 0)
+=> NaN
+return Math.IEEEremainder(Double.POSITIVE_INFINITY, 2)
+=> NaN
+return Math.IEEEremainder(1e300, 0.3)
+=> -0.1467814997193223
+return Math.pow(1, Double.NaN)
+=> NaN
+return Math.pow(1, Double.POSITIVE_INFINITY)
+=> NaN
+return Math.pow(-1, Double.NEGATIVE_INFINITY)
+=> NaN
+return Math.pow(2, Double.POSITIVE_INFINITY)
+=> Infinity
+return Math.pow(Double.NaN, 0)
+=> 1.0
+return Math.scalb(1.5, 4)
+=> 24.0
+return Math.scalb(1.5, -5)
+=> 0.046875
+return Math.scalb(3.0, 1023)
+=> Infinity
+return Math.scalb(1.0, -1073)
+=> 9.9E-324
+return Math.scalb(1e300, -2000)
+=> 8.709809816217217E-303
+return Math.signum(-2.5) + ',' + Math.signum(0.0) + ',' + Math.signum(-0.0) + ',' + Math.signum(Double.NaN)
+=> -1.0,0.0,-0.0,NaN
+return Math.ulp(1.0)
+=> 2.220446049250313E-16
+return Math.ulp(1e10)
+=> 1.9073486328125E-6
+return Math.ulp(-3.0)
+=> 4.440892098500626E-16
+return Math.ulp(0.0)
+=> 4.9E-324
+return Math.ulp(Double.MAX_VALUE)
+=> 1.99584030953472E292
+return Math.ulp(Double.NaN)
+=> NaN
+return Math.round(2.5) + ',' + Math.round(-2.5) + ',' + Math.round(0.49999999999999994)
+=> 3,-2,0
+return Math.rint(2.5) + ',' + Math.rint(3.5)
+=> 2.0,4.0
+return Math.cbrt(27) + ',' + Math.hypot(3, 4) + ',' + Math.log10(1000)
+=> 3.0,5.0,3.0
+return Math.max(1, 2.5) + ',' + Math.min(-0.0, 0.0)
+=> 2.5,-0.0
+return Math.copySign(3, -0.0) + ',' + Math.getExponent(1024.5)
+=> compile error at 42 in 17..62, illegal_argument_exception: static method [java.lang.Math, getExponent/1] not found
+return Math.nextUp(1.0) + ',' + Math.nextDown(1.0) + ',' + Math.nextAfter(1.0, 2)
+=> 1.0000000000000002,0.9999999999999999,1.0000000000000002
+return Float.MIN_EXPONENT + ',' + Double.MIN_EXPONENT + ',' + Float.MAX_EXPONENT + ',' + Double.MAX_EXPONENT
+=> -126,-1022,127,1023
+return Float.sum(1.5f, 2f) + ',' + Double.sum(1.5, 2) + ',' + Integer.sum(1, 2) + ',' + Long.sum(1, 2)
+=> compile error at 69 in 44..94, illegal_argument_exception: static method [java.lang.Integer, sum/2] not found
+return Boolean.compare(true, false) + ',' + Boolean.parseBoolean('TRUE') + ',' + Boolean.parseBoolean(null)
+=> 1,true,false
+return Double.compare(Double.NaN, 1) + ',' + Double.compare(-0.0, 0.0) + ',' + Float.compare(1f, 2f)
+=> 1,-1,-1
+return Math.max(Double.NaN, 1) + ',' + Math.min(1, Double.NaN) + ',' + Double.max(1, Double.NaN)
+=> NaN,NaN,NaN
+return Integer.parseInt('5', 1)
+=> runtime error at 14 in 0..31, number_format_exception: radix 1 less than Character.MIN_RADIX
+return Integer.parseInt('5', 37)
+=> runtime error at 14 in 0..32, number_format_exception: radix 37 greater than Character.MAX_RADIX
+return Integer.parseInt('zz', 36)
+=> 1295
+return Integer.parseInt('-7f', 16)
+=> -127
+return Integer.parseInt('')
+=> runtime error at 14 in 0..27, number_format_exception: For input string: ""
+return Integer.parseInt('-')
+=> runtime error at 14 in 0..28, number_format_exception: For input string: "-"
+return Integer.parseInt('+')
+=> runtime error at 14 in 0..28, number_format_exception: For input string: "+"
+return Integer.parseInt('+5')
+=> 5
+return Integer.parseInt(null)
+=> runtime error at 14 in 0..29, number_format_exception: Cannot parse null string
+return Integer.parseInt('2147483648')
+=> runtime error at 14 in 0..37, number_format_exception: For input string: "2147483648"
+return Integer.parseInt('-2147483648')
+=> -2147483648
+return Integer.decode('0x1F')
+=> 31
+return Integer.decode('-0x1F')
+=> -31
+return Integer.decode('#1F')
+=> 31
+return Integer.decode('017')
+=> 15
+return Integer.decode('0')
+=> 0
+return Integer.decode('-017')
+=> -15
+return Integer.decode('12')
+=> 12
+return Integer.decode('')
+=> runtime error at 14 in 0..25, number_format_exception: Zero length string
+return Integer.decode('0x')
+=> runtime error at 14 in 0..27, number_format_exception: For input string: "" under radix 16
+return Long.decode('0X1FFFFFFFFF')
+=> 137438953471
+return Integer.bitCount(255) + ',' + Integer.reverse(1) + ',' + Integer.rotateLeft(1, 33) + ',' + Integer.highestOneBit(100)
+=> 8,-2147483648,2,64
+return Integer.numberOfLeadingZeros(1) + ',' + Integer.numberOfTrailingZeros(8) + ',' + Integer.signum(-5)
+=> 31,3,-1
+return Integer.divideUnsigned(-1, 2) + ',' + Integer.remainderUnsigned(-1, 7) + ',' + Integer.parseUnsignedInt('4294967295')
+=> 2147483647,3,-1
+return (1.0).hashCode() + ',' + Double.hashCode(1.5) + ',' + Long.hashCode(5000000000L) + ',' + Boolean.hashCode(true) + ',' + Float.hashCode(1.5f)
+=> 1072693248,1073217536,705032705,1231,1069547520
+return new BigInteger('-5').bitCount() + ',' + new BigInteger('-5').bitLength() + ',' + new BigInteger('5').bitCount() + ',' + new BigInteger('5').bitLength()
+=> 1,3,2,3
+return new BigInteger('-8').bitCount() + ',' + new BigInteger('-8').bitLength() + ',' + new BigInteger('0').bitLength() + ',' + new BigInteger('-1').bitLength() + ',' + new BigInteger('-1').bitCount()
+=> 3,3,0,0,0
+return new BigInteger('5').shiftLeft(0) + ',' + new BigInteger('5').shiftLeft(-1) + ',' + new BigInteger('-5').shiftRight(1) + ',' + new BigInteger('5').shiftRight(-2)
+=> 5,2,-3,20
+return new BigInteger('2').pow(100)
+=> 1267650600228229401496703205376
+return new BigInteger('1').pow(1000000)
+=> 1
+return new BigInteger('0').pow(0)
+=> 1
+return new BigInteger('2').pow(-1)
+=> runtime error at 26 in 0..34, arithmetic_exception: Negative exponent
+return new BigInteger('3').modPow(new BigInteger('200'), new BigInteger('13'))
+=> 9
+return new BigInteger('3').modInverse(new BigInteger('11'))
+=> 4
+return new BigInteger('3').mod(new BigInteger('-11'))
+=> runtime error at 31 in 0..53, arithmetic_exception: BigInteger: modulus not positive
+return new BigInteger('-7').mod(new BigInteger('3')) + ',' + new BigInteger('-7').remainder(new BigInteger('3')) + ',' + new BigInteger('-7').divide(new BigInteger('3'))
+=> 2,-1,-2
+return new BigInteger('7').divide(new BigInteger('0'))
+=> runtime error at 34 in 0..54, arithmetic_exception: BigInteger divide by zero
+return new BigInteger('7').gcd(new BigInteger('21')) + ',' + new BigInteger('7').signum() + ',' + new BigInteger('7').isProbablePrime(5)
+=> compile error at 117 in 92..136, illegal_argument_exception: member method [java.math.BigInteger, isProbablePrime/1] not found
+return new BigInteger('7').and(new BigInteger('3')) + ',' + new BigInteger('7').xor(new BigInteger('2')) + ',' + new BigInteger('7').not() + ',' + new BigInteger('7').andNot(new BigInteger('2')) + ',' + new BigInteger('7').testBit(1) + ',' + new BigInteger('7').setBit(5) + ',' + new BigInteger('7').clearBit(0) + ',' + new BigInteger('7').flipBit(0)
+=> 3,5,-8,5,true,39,6,6
+return new BigInteger('99999999999999999999').longValue() + ',' + new BigInteger('99999999999999999999').intValue() + ',' + new BigInteger('99999999999999999999').doubleValue() + ',' + new BigInteger('99999999999999999999').floatValue()
+=> 7766279631452241919,1661992959,1.0E20,1.0E20
+def a = new BigInteger('5'); def b = new BigInteger('5'); return (a == b) + ',' + a.equals(b) + ',' + a.compareTo(b) + ',' + a.hashCode()
+=> true,true,0,5
+def a = new BigInteger('5'); return a + 1
+=> 6
+def a = new BigInteger('5'); return -a
+=> runtime error at 36 in 29..38, class_cast_exception: Cannot apply [-] operation to type [java.math.BigInteger].
+def a = new BigInteger('5'); return a + 1.5
+=> 6.5
+def a = new BigInteger('5'); return a + 1L
+=> 6
+def a = new BigInteger('5'); return a + 1.5f
+=> 6.5
+def a = new BigInteger('5'); return a < 6
+=> true
+def a = new BigInteger('5'); int b = a; return b
+=> runtime error at 37 in 33..40, class_cast_exception: cannot implicitly cast def [java.math.BigInteger] to int
+def a = new BigInteger('5'); long b = (long) a; return b
+=> runtime error at 45 in 34..48, class_cast_exception: cannot explicitly cast def [java.math.BigInteger] to long
+5L; return 1
+=> compile error at 0 in 0..12, illegal_argument_exception: not a statement: numeric constant [5L] not used
+int x = 1; x + 1; return 1
+=> compile error at 11 in 0..26, illegal_argument_exception: not a statement: result not used from addition operation [+]
+int x = 1; -x; return 1
+=> compile error at 11 in 0..23, illegal_argument_exception: not a statement: result not used from subtraction operation [-]
+def x = 1; x instanceof Integer; return 1
+=> compile error at 11 in 0..36, illegal_argument_exception: not a statement: result not used from instanceof with target type [Integer]
+int x = 1; x > 0 ? 1 : 2; return 1
+=> compile error at 11 in 0..34, illegal_argument_exception: not a statement: result not used from conditional operation [?:]
+return 5L++
+=> compile error at 7 in 0..11, illegal_argument_exception: invalid assignment: cannot assign a value to numeric constant [5L]
+int x = 1; (x + 1) = 6; return 1
+=> compile error at 12 in 0..32, illegal_argument_exception: invalid assignment: cannot assign a value to addition operation [+]
+int x = 1; (-x) = 6; return 1
+=> compile error at 12 in 0..29, illegal_argument_exception: invalid assignment: cannot assign a value to subtraction operation [-]
+def x = 1; (x instanceof Integer) = 6; return 1
+=> compile error at 12 in 0..37, illegal_argument_exception: invalid assignment: cannot assign a value to instanceof with target type [Integer]
+int x = 1; (x > 0 ? 1 : 2) = 6; return 1
+=> compile error at 12 in 0..37, illegal_argument_exception: invalid assignment: cannot assign a value to conditional operation [?:]
+int f(int a) { return a } f(5)++; return 1
+=> compile error at 26 in 1..42, illegal_argument_exception: invalid assignment: cannot assign a value to function call [f/1]
+for (int i = 0; i < 5; i++) { if (i == 3) { return i } continue; }
+=> compile error at 55 in 30..66, illegal_argument_exception: extraneous continue statement
+for (int i = 0; i < 5; i++) { if (i == 3) { break } else { continue } } return 9
+=> compile error at 59 in 34..80, illegal_argument_exception: extraneous continue statement
+for (int i = 0; i < 5; i++) { break; int x = 1; } return 9
+=> compile error at 28 in 3..53, illegal_argument_exception: invalid block: unreachable statement
+for (int i = 0; i < 5; i++) { return 1; } return 9
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous for loop
+for (int x : params.list) { return x + 0.5 } return 9
+=> compile error at 0 in 0..25, illegal_argument_exception: extraneous foreach loop
+int f(int a) { if (a > 1) return 1; } return f(1)
+=> compile error at 0 in 0..25, illegal_argument_exception: invalid function definition: not all paths provide a return value for function [f] with [1] parameters
+int f(int a) { if (a > 1) return 1; else return 2; } return f(1) + f(2) * 10
+=> 12
+int f(int a) { return a <= 1 ? 1 : a * f(a - 1) } return f(10)
+=> 3628800
+int f(int a) { return 1 } int f(int a, int b) { return 2 } return f(1) + f(1, 2)
+=> 3
+for (int i = 0; i < 2; i++) { } return i
+=> compile error at 39 in 14..40, illegal_argument_exception: cannot resolve symbol [i]
+Function f = x -> x + 1; return f.apply(1)
+=> compile error at 15 in 0..40, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+BiFunction f = (x, y) -> x + y; return f.apply(1, 2)
+=> compile error at 17 in 0..42, illegal_argument_exception: invalid sequence of tokens near [','].
+Function f = x -> { x = 5; return x }; return f.apply(1)
+=> compile error at 15 in 0..40, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+int y = 1; Function f = x -> { y = 5; return x }; return f.apply(1)
+=> compile error at 26 in 1..51, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+int y = 1; y = 2; Function f = x -> x + y; return f.apply(1)
+=> compile error at 33 in 8..58, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+int y = 1; Function f = x -> x + y; y = 2; return f.apply(1)
+=> compile error at 26 in 1..51, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Function f = Integer::parseInt; return f.apply('5')
+=> compile error at 20 in 0..45, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+Function f = Integer::nope; return 1
+=> compile error at 20 in 0..36, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+int g(int a) { return a * 2 } IntUnaryOperator f = this::g; return f.applyAsInt(4)
+=> compile error at 51 in 26..76, illegal_argument_exception: invalid sequence of tokens near ['this'].
+Predicate f = x -> 1; return f.test(1)
+=> compile error at 16 in 0..38, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Predicate f = x -> true; return f.negate().test(1) + ',' + f.and(x -> false).test(1) + ',' + f.or(x -> false).test(1)
+=> compile error at 16 in 0..41, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Runnable f = () -> 1; return 1
+=> compile error at 14 in 0..30, illegal_argument_exception: invalid sequence of tokens near [')'].
+Consumer f = x -> x; f.accept(1); return 1
+=> compile error at 15 in 0..40, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Consumer f = x -> { }; f.accept(1); return 1
+=> compile error at 15 in 0..40, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Supplier f = () -> { }; return f.get()
+=> compile error at 14 in 0..38, illegal_argument_exception: invalid sequence of tokens near [')'].
+Integer x = 5; return x.nope
+=> compile error at 12 in 0..28, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+return Integer.MAX_VALUE + ',' + Long.MIN_VALUE + ',' + Integer.NOPE
+=> compile error at 63 in 38..68, illegal_argument_exception: field [java.lang.Integer, NOPE] not found
+Integer.MAX_VALUE = 5; return 1
+=> compile error at 7 in 0..31, illegal_argument_exception: invalid assignment: cannot assign a value to read-only field [MAX_VALUE]
+int x = 1; return x instanceof Integer
+=> true
+def x = 1; int y = x instanceof Integer ? 1 : 0; return y
+=> 1
+int x = 1, y = 2, z; return x + y
+=> 3
+int i = 1L; return i
+=> compile error at 8 in 0..20, class_cast_exception: Cannot cast from [long] to [int].
+return 9999999999999999999L
+=> compile error at 7 in 0..27, illegal_argument_exception: Invalid long constant [9999999999999999999L].
+return 1e400f
+=> Infinity
+return 1e-400
+=> 0.0
+return 1e39f
+=> Infinity
+return -2147483649
+=> compile error at 8 in 0..18, illegal_argument_exception: Invalid int constant [-2147483649]. If you want a long constant then change it to [-2147483649L].
+return --5
+=> compile error at 9 in 0..10, illegal_argument_exception: invalid assignment: cannot assign a value to numeric constant [5]
+return 1 +
+=> compile error at 10 in 0..10, illegal_argument_exception: unexpected end of script.
+return new Math()
+=> compile error at 7 in 0..17, illegal_argument_exception: constructor [java.lang.Math, <init>/0] not found
+return Math.nope(1)
+=> compile error at 11 in 0..19, illegal_argument_exception: static method [java.lang.Math, nope/1] not found
+return Math.abs()
+=> compile error at 11 in 0..17, illegal_argument_exception: static method [java.lang.Math, abs/0] not found
+return Math.abs('a')
+=> compile error at 16 in 0..20, class_cast_exception: Cannot cast from [java.lang.String] to [double].
+return ((Number) params.a).intValue() + ((Number) params.b).intValue()
+=> 5
+def x = true; return +x
+=> runtime error at 21 in 14..23, class_cast_exception: Cannot apply [+] operation to type [boolean]
+def x = 5.5f; return ~x
+=> runtime error at 21 in 14..23, class_cast_exception: Cannot apply not [~] to type [float]
+def x = 'a'; return ~x
+=> runtime error at 20 in 13..22, class_cast_exception: Cannot apply [~] operation to type [java.lang.String].
+def x = (byte) 5; return +x
+=> 5
+def x = new BigInteger('5'); return ~x
+=> runtime error at 36 in 29..38, class_cast_exception: Cannot apply [~] operation to type [java.math.BigInteger].
+def x = new BigInteger('5'); return +x
+=> runtime error at 36 in 29..38, class_cast_exception: Cannot apply [+] operation to type [java.math.BigInteger].
+def a = 5.5f; def b = 3; return a | b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot apply [|] operation to type [float]
+def a = 5.5; def b = 3; return a ^ b
+=> runtime error at 31 in 24..36, class_cast_exception: Cannot apply [^] operation to type [float]
+def a = 5.5; def b = 3; return a & b
+=> runtime error at 31 in 24..36, class_cast_exception: Cannot apply [&] operation to type [float]
+def a = 5.5f; def b = 3; return a & b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot apply [&] operation to type [float]
+def a = 5.5f; def b = 3; return a ^ b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot apply [^] operation to type [float]
+def a = 3; def b = 5.5; return a | b
+=> runtime error at 31 in 24..36, class_cast_exception: Cannot apply [|] operation to type [float]
+def a = 3L; def b = 5.5; return a & b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot apply [&] operation to type [float]
+def a = true; def b = 1; return a << b
+=> runtime error at 32 in 25..38, class_cast_exception: Cannot apply [<<] operation to type [boolean]
+def a = true; def b = true; return a << b
+=> runtime error at 35 in 28..41, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Long
+def a = 1; def b = true; return a << b
+=> runtime error at 32 in 25..38, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Long
+def a = true; def b = 1; return a >> b
+=> runtime error at 32 in 25..38, class_cast_exception: Cannot apply [>>] operation to type [boolean]
+def a = true; def b = 1; return a >>> b
+=> runtime error at 32 in 25..39, class_cast_exception: Cannot apply [>>>] operation to type [boolean]
+def a = true; def b = true; return a + b
+=> runtime error at 35 in 28..40, class_cast_exception: Cannot apply [+] operation to type [boolean]
+def a = true; def b = true; return a - b
+=> runtime error at 35 in 28..40, class_cast_exception: Cannot apply [-] operation to type [boolean]
+def a = true; def b = true; return a * b
+=> runtime error at 35 in 28..40, class_cast_exception: Cannot apply [*] operation to type [boolean]
+def a = true; def b = true; return a / b
+=> runtime error at 35 in 28..40, class_cast_exception: Cannot apply [/] operation to type [boolean]
+def a = true; def b = true; return a % b
+=> runtime error at 35 in 28..40, class_cast_exception: Cannot apply [%] operation to type [boolean]
+def a = true; def b = true; return a < b
+=> runtime error at 35 in 28..40, class_cast_exception: Cannot apply [<] operation to type [boolean]
+def a = true; def b = true; return a <= b
+=> runtime error at 35 in 28..41, class_cast_exception: Cannot apply [<=] operation to type [boolean]
+def a = true; def b = true; return a >= b
+=> runtime error at 35 in 28..41, class_cast_exception: Cannot apply [>=] operation to type [boolean]
+def a = true; def b = 1; return a < b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def a = 1; def b = true; return a < b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def a = true; def b = 1L; return a + b
+=> runtime error at 33 in 26..38, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Long
+def a = 1.5; def b = true; return a + b
+=> runtime error at 34 in 27..39, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Double
+def a = 1; def b = 'x'; return a >= b
+=> runtime error at 31 in 24..37, class_cast_exception: Cannot apply [>] operation to types [java.lang.Integer] and [java.lang.String].
+def a = 5.5f; return a >> 1
+=> runtime error at 21 in 14..27, class_cast_exception: Cannot apply [>>] operation to type [float]
+def a = 5.5f; return a >>> 1
+=> runtime error at 21 in 14..28, class_cast_exception: Cannot apply [>>>] operation to type [float]
+def b = true; b--; return b
+=> runtime error at 14 in 14..19, class_cast_exception: Cannot cast int to boolean
+def b = true; b += 1; return b
+=> runtime error at 19 in 14..22, class_cast_exception: Cannot cast int to boolean
+def b = true; b -= 1; return b
+=> runtime error at 19 in 14..22, class_cast_exception: Cannot cast int to boolean
+def b = true; b += true; return b
+=> runtime error at 19 in 14..25, class_cast_exception: Cannot apply [+] operation to type [boolean]
+def b = true; b |= false; b ^= true; return b
+=> false
+def b = true; b &= 1; return b
+=> runtime error at 19 in 14..22, class_cast_exception: Cannot cast int to boolean
+def a = new BigInteger('5'); def b = new BigInteger('6'); return (a < b) + ',' + (a <= b) + ',' + (a > b) + ',' + (a >= b) + ',' + (a == 5) + ',' + (a != 5) + ',' + (a < 5.5) + ',' + (a > 4L) + ',' + (a < 5.5f) + ',' + (7 > a)
+=> true,true,false,false,true,false,true,true,true,true
+def a = new BigInteger('5'); return a < 'x'
+=> runtime error at 36 in 29..43, class_cast_exception: Cannot apply [<] operation to types [java.math.BigInteger] and [java.lang.String].
+def a = new BigInteger('5'); return a < true
+=> runtime error at 36 in 29..44, class_cast_exception: Cannot apply [<] operation to types [java.math.BigInteger] and [java.lang.Boolean].
+def a = new BigInteger('99999999999999999999'); return (a < 6) + ',' + (a < 6L) + ',' + (a < 6.0) + ',' + (a == 1661992959)
+=> false,false,false,true
+def a = new BigInteger('5'); return a | 2
+=> runtime error at 36 in 29..41, class_cast_exception: Cannot convert [java.math.BigInteger] to an integral value.
+def a = new BigInteger('5'); return a << 2
+=> runtime error at 36 in 29..42, class_cast_exception: Cannot convert [java.math.BigInteger] to an integral value.
+def a = new BigInteger('5'); return 2 << a
+=> runtime error at 36 in 29..42, class_cast_exception: Cannot cast java.math.BigInteger to java.lang.Long
+def a = new BigInteger('5'); return a / 2 + ',' + a * 2.0 + ',' + (a - 7L) + ',' + a % 2
+=> 2,10.0,-2,1
+def d = 1e10; return d.shortValue() + ',' + d.byteValue() + ',' + d.intValue()
+=> -1,-1,2147483647
+return Math.abs(-'a')
+=> compile error at 16 in 0..21, class_cast_exception: cannot apply the subtraction operator [-] to the type [java.lang.String]
+return 5 + -5.foo()
+=> compile error at 13 in 0..19, illegal_argument_exception: member method [int, foo/0] not found
+return Integer.parseInt(null, 5)
+=> runtime error at 14 in 0..32, number_format_exception: Cannot parse null string
+return Long.parseLong(null)
+=> runtime error at 11 in 0..27, number_format_exception: Cannot parse null string
+return Integer.valueOf(null)
+=> compile error at 23 in 0..28, illegal_argument_exception: Cannot cast null to a primitive type [int].
+return Integer.parseInt(null, 50)
+=> runtime error at 14 in 0..33, number_format_exception: Cannot parse null string
+return Long.valueOf(null)
+=> compile error at 20 in 0..25, illegal_argument_exception: Cannot cast null to a primitive type [long].
+def a = new BigInteger('5'); return 2 | a
+=> runtime error at 36 in 29..41, class_cast_exception: Cannot convert [java.math.BigInteger] to an integral value.
+def a = new BigInteger('5'); return 2 & a
+=> runtime error at 36 in 29..41, class_cast_exception: Cannot convert [java.math.BigInteger] to an integral value.
+def a = new BigInteger('5'); return 2.5 ^ a
+=> runtime error at 36 in 29..43, class_cast_exception: Cannot convert [java.lang.Double] to an integral value.
+def a = new BigInteger('5'); return true | a
+=> runtime error at 36 in 29..44, class_cast_exception: Cannot convert [java.lang.Boolean] to an integral value.
+def a = new BigInteger('5'); return true + a
+=> runtime error at 36 in 29..44, class_cast_exception: Cannot apply [+] operation to types [java.lang.Boolean] and [java.math.BigInteger].
+def a = new BigInteger('5'); return a + 'x'
+=> 5x
+def a = 'x'; return 1 << a
+=> runtime error at 20 in 13..26, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Number (java.lang.String and java.lang.Number are in module java.base of loader 'bootstrap')
+def a = 'x'; return a << 1
+=> runtime error at 20 in 13..26, class_cast_exception: Cannot convert [java.lang.String] to an integral value.
+def a = 'x'; return 1 | a
+=> runtime error at 20 in 13..25, class_cast_exception: Cannot convert [java.lang.String] to an integral value.
+def a = 1; def b = 'x'; return a <= b
+=> runtime error at 31 in 24..37, class_cast_exception: Cannot apply [<=] operation to types [java.lang.Integer] and [java.lang.String].
+def a = 1; def b = 'x'; return a > b
+=> runtime error at 31 in 24..36, class_cast_exception: Cannot apply [>] operation to types [java.lang.Integer] and [java.lang.String].
+def a = true; def b = 1; return a >= b
+=> runtime error at 32 in 25..38, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def a = true; def b = 1; return a > b
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+return -0x1E
+=> -30
+Math.abs(-'5'); return 1
+=> compile error at 9 in 0..24, class_cast_exception: cannot apply the subtraction operator [-] to the type [java.lang.String]
+def b = true; b += 1L; return b
+=> runtime error at 19 in 14..23, class_cast_exception: Cannot cast long to boolean
+def b = true; b += 1.5; return b
+=> runtime error at 19 in 14..24, class_cast_exception: Cannot cast double to boolean
+def b = true; b += (byte) 1; return b
+=> runtime error at 26 in 14..29, class_cast_exception: Cannot cast int to boolean
+def b = true; b *= 2; return b
+=> runtime error at 19 in 14..22, class_cast_exception: Cannot cast int to boolean
+def b = true; def c = 1; b += c; return b
+=> runtime error at 25 in 25..33, class_cast_exception: Cannot cast int to boolean
+def b = true; def c = 1L; b += c; return b
+=> runtime error at 26 in 26..34, class_cast_exception: Cannot cast long to boolean
+def b = true; def c = true; b += c; return b
+=> runtime error at 28 in 28..36, class_cast_exception: Cannot apply [+] operation to type [boolean]
+def b = true; b += 'x'; return b
+=> runtime error at 14 in 14..24, class_cast_exception: cannot implicitly cast def [boolean] to java.lang.String
+def b = true; b &= false; return b
+=> false
+def b = 1; b += true; return b
+=> runtime error at 16 in 11..22, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def b = 1; b += 1.5; return b
+=> 2
+def b = (byte) 1; b += 1; return b + 200
+=> 202
+def b = (byte) 127; b += 1; return b
+=> -128
+def b = (short) 1; b += 70000; return b
+=> 4465
+def b = 1.5f; b += 1.5; return b
+=> 3.0
+def b = (byte) 65; return +b
+=> 65
+def b = new BigInteger('5'); b += 1; return b
+=> runtime error at 34 in 29..37, class_cast_exception: Cannot cast java.lang.Integer to java.math.BigInteger
+def b = new BigInteger('5'); return b < 6
+=> true
+def b = new BigInteger('5'); return b == 5
+=> true
+def b = new BigInteger('5'); return b == 5L
+=> true
+def b = new BigInteger('5'); return b == 5.0
+=> true
+def b = new BigInteger('5'); return b == new BigInteger('5')
+=> true
+def b = new BigInteger('5'); return b != new BigInteger('6')
+=> true
+def b = new BigInteger('18446744073709551621'); return b == new BigInteger('5')
+=> true
+def b = new BigInteger('18446744073709551621'); return b == 5
+=> true
+def b = new BigInteger('18446744073709551621'); return b.equals(new BigInteger('5'))
+=> false
+def b = new BigInteger('5'); return b == 'x'
+=> false
+def b = new BigInteger('5'); return b < 'x'
+=> runtime error at 36 in 29..43, class_cast_exception: Cannot apply [<] operation to types [java.math.BigInteger] and [java.lang.String].
+def b = new BigInteger('5'); return b < true
+=> runtime error at 36 in 29..44, class_cast_exception: Cannot apply [<] operation to types [java.math.BigInteger] and [java.lang.Boolean].
+def b = new BigInteger('5'); return b == null
+=> false
+def b = new BigInteger('5'); return b < new BigInteger('6')
+=> true
+def b = 5; b += null; return b
+=> runtime error at 16 in 11..22, null_pointer_exception: Cannot invoke "Object.getClass()" because "right" is null
+def b = true; b += null; return b
+=> runtime error at 19 in 14..25, null_pointer_exception: Cannot invoke "Object.getClass()" because "right" is null
+def b = 'a'; return 1 > b
+=> runtime error at 20 in 13..25, class_cast_exception: Cannot apply [>] operation to types [java.lang.Integer] and [java.lang.String].
+def b = 1; def c = 'a'; return c >= b
+=> runtime error at 31 in 24..37, class_cast_exception: Cannot apply [>] operation to types [java.lang.String] and [java.lang.Integer].
+def b = true; def c = 1; return b >= c
+=> runtime error at 32 in 25..38, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def b = true; def c = true; return b >= c
+=> runtime error at 35 in 28..41, class_cast_exception: Cannot apply [>=] operation to type [boolean]
+def b = true; def c = true; return b < c
+=> runtime error at 35 in 28..40, class_cast_exception: Cannot apply [<] operation to type [boolean]
+def b = true; def c = true; return b << c
+=> runtime error at 35 in 28..41, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Long
+def b = 1; def c = true; return b & c
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+def b = 1.5; def c = true; return b & c
+=> runtime error at 34 in 27..39, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Double
+def b = 1.5f; def c = 1; return b | c
+=> runtime error at 32 in 25..37, class_cast_exception: Cannot apply [|] operation to type [float]
+def b = 1.5; def c = 1; return c ^ b
+=> runtime error at 31 in 24..36, class_cast_exception: Cannot apply [^] operation to type [float]
+def b = 1.5; def c = 1; return b << c
+=> runtime error at 31 in 24..37, class_cast_exception: Cannot apply [<<] operation to type [double]
+def b = 1; return b << 33
+=> 2
+def b = 1L; return b >>> 65
+=> 0
