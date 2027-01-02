@@ -25,8 +25,8 @@ pub struct Target {
     pub container: Option<String>,
     /// Its data directory inside the container.
     pub data_dir: String,
-    /// Query string appended to every measured `_search`, such as OpenSearch's `?request_cache=false`: repeating
-    /// one search 50 times would otherwise measure a cache lookup, not the search.
+    /// Query string appended to every measured `_search`, such as `?request_cache=false`: repeating one
+    /// search 50 times would otherwise measure a cache lookup, not the search.
     pub search_params: String,
 }
 
@@ -41,7 +41,7 @@ impl Target {
                 api: Api::OpenSearch,
                 container: None,
                 data_dir: "/data".to_owned(),
-                search_params: String::new(),
+                search_params: "?request_cache=false".to_owned(),
             },
             Self {
                 name: "opensearch".to_owned(),

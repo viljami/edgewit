@@ -75,7 +75,7 @@ starts a server finds the documents again, and checks that the servers report th
   limits (2 CPUs and 2 GiB by default; the heaps of OpenSearch and Elasticsearch are 1 GiB). Change them with
   `BENCH_CPUS`, `BENCH_MEMORY` and `BENCH_HEAP`; pin the versions with `OPENSEARCH_VERSION`, `ELASTICSEARCH_VERSION` and
   `QUICKWIT_VERSION`.
-- **Caches:** the searches of OpenSearch and Elasticsearch carry `request_cache=false`, and Quickwit's partial request cache is off
+- **Caches:** the searches of Edgewit, OpenSearch and Elasticsearch carry `request_cache=false`, and Quickwit's partial request cache is off
   ([`quickwit.yaml`](../bench/compare/quickwit.yaml)), because one search repeated 50 times would otherwise measure
   a cache lookup. OpenSearch's node query cache and Quickwit's split caches stay on, as in production.
 - **Baseline:** [`bench/compare/results/2026-12-13-baseline.md`](../bench/compare/results/2026-12-13-baseline.md),
