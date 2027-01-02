@@ -786,3 +786,97 @@ def b = 1; return b << 33
 => 2
 def b = 1L; return b >>> 65
 => 0
+return -1.5f + ',' + (-1L) + ',' + -2.5 + ',' + -3d
+=> -1.5,-1,-2.5,-3.0
+long l = 1; return 1 << l
+=> 2
+long l = 33; int i = 1; return i << l
+=> 2
+def l = 1L; int i = 1; return i << l
+=> 2
+int i = 1; def b = 2; return (i << b) + ',' + (b << i) + ',' + (b << 1L)
+=> 4,4,4
+return (long) (int) 5.9 + ',' + (int) (byte) 300 + ',' + (float) (double) 1.1f
+=> 5,44,1.1
+Function f = x -> { }; return f.apply(1)
+=> compile error at 15 in 0..40, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+Consumer f = x -> x + 1; f.accept(1); return 1
+=> compile error at 15 in 0..40, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+def x = 1; def f = x -> x; return f
+=> compile error at 21 in 0..35, illegal_argument_exception: unexpected token ['->'] was expecting one of [{<EOF>, ';'}].
+(x -> 1); return 1
+=> compile error at 3 in 0..18, illegal_argument_exception: invalid sequence of tokens near ['->'].
+for (int i = 0; i < 3; i++) { if (i == 1) { break } else { continue } } return 1
+=> compile error at 59 in 34..80, illegal_argument_exception: extraneous continue statement
+while (true) { if (params.a > 1) { break } } return 2
+=> 2
+while (true) { if (params.a > 1) { return 1 } else { continue } } return 2
+=> compile error at 53 in 28..74, illegal_argument_exception: extraneous continue statement
+int f(int a) { while (true) { if (a > 1) { return 1 } } } return f(3)
+=> 1
+int f(int a) { while (true) { if (a > 1) { break } } } return f(3)
+=> compile error at 0 in 0..25, illegal_argument_exception: invalid function definition: not all paths provide a return value for function [f] with [1] parameters
+int f(int a) { if (a > 1) { return 1 } else { throw new Exception('x') } } return f(3)
+=> 1
+int f(int a) { if (a > 1) { return 1 } } return f(3)
+=> compile error at 0 in 0..25, illegal_argument_exception: invalid function definition: not all paths provide a return value for function [f] with [1] parameters
+if (params.a > 1) { return 1 } else { return 2 } return 3
+=> compile error at 0 in 0..25, illegal_argument_exception: invalid block: unreachable statement
+return new BigInteger('-9').shiftLeft(0) + ',' + new BigInteger('-9').shiftLeft(-1) + ',' + new BigInteger('-9').shiftRight(-1) + ',' + new BigInteger('-9').shiftRight(70)
+=> -9,-5,-18,-1
+return new BigInteger('3').modPow(new BigInteger('1000'), new BigInteger('7')) + ',' + new BigInteger('1').pow(100000) + ',' + new BigInteger('0').pow(0)
+=> 4,1,1
+return new BigInteger('5').modPow(new BigInteger('5'), new BigInteger('-7'))
+=> runtime error at 55 in 0..76, arithmetic_exception: BigInteger: modulus not positive
+return Float.sum(1.5f, 2f) + ',' + Double.sum(1.5, 2) + ',' + Float.max(1f, 2f) + ',' + Double.min(1, 2)
+=> 3.5,3.5,2.0,1.0
+return Integer.parseInt('5', 2)
+=> runtime error at 14 in 0..31, number_format_exception: For input string: "5" under radix 2
+return Integer.parseUnsignedInt('-') 
+=> runtime error at 14 in 0..37, number_format_exception: Illegal leading minus sign on unsigned string -.
+return Integer.parseUnsignedInt('-5')
+=> runtime error at 14 in 0..37, number_format_exception: Illegal leading minus sign on unsigned string -5.
+return Long.parseUnsignedLong('18446744073709551615')
+=> -1
+return Math.IEEEremainder(5, 2) + ',' + Math.IEEEremainder(3, 2) + ',' + Math.IEEEremainder(1, 2) + ',' + Math.IEEEremainder(7, 2) + ',' + Math.IEEEremainder(-3, 2)
+=> 1.0,-1.0,1.0,-1.0,1.0
+return Optional.of(5).filter(x -> x > 7).isPresent() + ',' + Optional.of(5).filter(x -> x > 3).get()
+=> false,5
+return IntStream.range(0, 3).boxed().reduce(0, (a, b) -> a + b)
+=> 3
+return TextStyle.FULL.asStandalone() + ',' + TextStyle.FULL_STANDALONE.asNormal() + ',' + TextStyle.SHORT_STANDALONE.asNormal() + ',' + TextStyle.NARROW.asStandalone() + ',' + TextStyle.SHORT.asNormal() + ',' + TextStyle.SHORT_STANDALONE.asStandalone() + ',' + TextStyle.SHORT_STANDALONE.isStandalone()
+=> FULL_STANDALONE,FULL,SHORT,NARROW_STANDALONE,SHORT,SHORT_STANDALONE,true
+Integer i = 5; long l = i; return l
+=> compile error at 12 in 0..35, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+Integer i = 5; Long l = i; return l
+=> compile error at 12 in 0..35, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+int i = 5; Integer j = i; Object k = i; Number n = i; return j + ',' + k + ',' + n
+=> compile error at 23 in 0..48, class_cast_exception: Cannot cast from [int] to [java.lang.Integer].
+long i = 5; Integer j = i; return j
+=> compile error at 24 in 0..35, class_cast_exception: Cannot cast from [long] to [java.lang.Integer].
+def b = (byte) 5; short c = b; int d = b; long e = b; float f = b; double g = b; return c + d + e + f + g
+=> 25.0
+return 1 ^ true
+=> compile error at 7 in 0..15, class_cast_exception: Cannot cast from [int] to [boolean].
+def a = true; return a ^ false
+=> true
+def a = true; return 1 ^ a
+=> runtime error at 21 in 14..26, class_cast_exception: Cannot cast java.lang.Boolean to java.lang.Integer
+return 01 + ',' + 017 + ',' + 0 + ',' + 00
+=> 1,15,0,0
+return params.list.1 + params.list.2
+=> 5
+return 1/2 + ',' + (4 /2/ 1)
+=> 0,2
+def a = 4; def b = 2; return a /b/ 1
+=> 2
+def f = (new Exception('x')); return (f instanceof Exception) + ',' + (f instanceof RuntimeException)
+=> true,false
+return Integer.parseInt('5', -1)
+=> runtime error at 14 in 0..32, number_format_exception: radix -1 less than Character.MIN_RADIX
+int i = 5; return i / 0
+=> runtime error at 18 in 11..23, arithmetic_exception: / by zero
+int i = 5; int j = 0; return i / (j * 2)
+=> runtime error at 34 in 22..40, arithmetic_exception: / by zero
+int i = 5; int j = 0; return 1 + i / (j + 0)
+=> runtime error at 38 in 22..44, arithmetic_exception: / by zero

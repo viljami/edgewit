@@ -544,3 +544,245 @@ def b = true; def c = [1]; return b | c
 => runtime error at 34 in 27..39, class_cast_exception: Cannot convert [java.lang.Boolean] to an integral value.
 def b = true; def c = [1]; return b == c
 => false
+int x = 1; return [1, 2].stream().map(x -> x + 1).collect(Collectors.toList())
+=> compile error at 38 in 13..63, illegal_argument_exception: variable [x] is already defined
+return [1, 2].stream().map(a -> [3].stream().map(a -> a).count()).collect(Collectors.toList())
+=> compile error at 49 in 24..74, illegal_argument_exception: variable [a] is already defined
+return ['abc', 'd'].stream().map(String::length).collect(Collectors.toList())
+=> [3, 1]
+return [3, 4].stream().map(int[]::new).collect(Collectors.toList()).size()
+=> 2
+return [3, 4].stream().toArray(Integer[]::new).length
+=> 2
+Supplier s = [1, 2]::size; return s.get()
+=> compile error at 19 in 0..41, illegal_argument_exception: unexpected token ['::'] was expecting one of [{<EOF>, ';'}].
+int f(int a) { for (def x : [1]) { return 1 } } return f(3)
+=> compile error at 15 in 0..40, illegal_argument_exception: extraneous foreach loop
+return Base64.getDecoder().decode('a/+b')[1] + ',' + Base64.getUrlDecoder().decode('a_-b')[1]
+=> -1,-1
+return String.format('%e|%e|%g|%g|%g|%g|%g', new def[] {0.0, 1234.5, 0.0, 0.00012, 0.0001, 123456.0, 1234567.0})
+=> 0.000000e+00|1.234500e+03|0.00000|0.000120000|0.000100000|123456|1.23457e+06
+return String.format('%.3g|%.0f|%.1f|%.0e|%,.2f|%(.2f|% d', new def[] {0.00001234, 2.5, 0.05, 15.0, -1234567.891, -5.5, 7})
+=> 1.23e-05|3|0.1|2e+01|-1,234,567.89|(5.50)| 7
+return String.format('%.2f|%+.1f|%08.2f|%-8.2f|%f', new def[] {-0.0, 0.0, -3.14159, 2.5, -1e10})
+=> -0.00|+0.0|-0003.14|2.50    |-10000000000.000000
+return String.format('%2$s %1$s %<s', new def[] {1, 2})
+=> 2 1 1
+def l = [1, 2, 3]; return l.subList(1, 5)
+=> runtime error at 27 in 19..41, index_out_of_bounds_exception: toIndex = 5
+def l = [1, 2, 3]; return l.subList(1, 1)
+=> []
+def l = new LinkedList([1]); l.add(-1, 2); return l
+=> runtime error at 30 in 29..43, index_out_of_bounds_exception: Index: -1, Size: 1
+def l = [1]; l.addAll(-1, [2]); return l
+=> runtime error at 27 in 13..32, index_out_of_bounds_exception: Index: -1, Size: 1
+def l = [1]; l.addAll(0, [2]); return l
+=> [2, 1]
+def l = new Vector([1, 2]); l.setElementAt(5, 7); return l
+=> runtime error at 29 in 28..50, array_index_out_of_bounds_exception: 7 >= 2
+def l = new Vector([1, 2]); l.removeElementAt(-1); return l
+=> runtime error at 29 in 28..51, array_index_out_of_bounds_exception: Array index out of range: -1
+def l = new Vector([1, 2]); l.removeElementAt(5); return l
+=> runtime error at 29 in 28..50, array_index_out_of_bounds_exception: 5 >= 2
+def l = new Vector([1, 2]); return l.elementAt(5)
+=> runtime error at 36 in 28..49, array_index_out_of_bounds_exception: 5 >= 2
+return new ArrayDeque().getFirst()
+=> runtime error at 23 in 0..34, no_such_element_exception
+return new LinkedList().getFirst()
+=> runtime error at 23 in 0..34, no_such_element_exception
+return new ArrayDeque().peekFirst()
+=> null
+return new ArrayDeque().removeLast()
+=> runtime error at 23 in 0..36, no_such_element_exception
+return new Stack().pop()
+=> runtime error at 18 in 0..24, empty_stack_exception
+return new Stack().peek()
+=> runtime error at 18 in 0..25, empty_stack_exception
+return new Stack().firstElement()
+=> runtime error at 18 in 0..33, no_such_element_exception
+def m = new TreeMap([1: 2]); return new HashMap(m) + ',' + new TreeMap(new HashMap([3: 4, 1: 2])) + ',' + new LinkedHashMap(m)
+=> compile error at 20 in 0..45, class_cast_exception: Cannot cast from [java.util.HashMap] to [java.util.Comparator].
+def m = new TreeMap(Comparator.reverseOrder()); m.put(1, 2); m.put(3, 4); return new TreeMap(m) + ',' + m.clone()
+=> runtime error at 93 in 74..113, class_cast_exception: class java.util.TreeMap cannot be cast to class java.util.Comparator (java.util.TreeMap and java.util.Comparator are in module java.base of loader 'bootstrap')
+def m = new TreeMap(Comparator.reverseOrder()); m.put(1, 2); m.put(3, 4); Map n = m; return new TreeMap(n)
+=> compile error at 104 in 79..106, class_cast_exception: Cannot cast from [java.util.Map] to [java.util.Comparator].
+def l = new HashSet([5, 1]); l.retainAll([1]); return l + ',' + new HashSet(new ArrayList()).size() + ',' + new TreeSet([3, 1]) + ',' + new LinkedHashSet([3, 1]) 
+=> compile error at 120 in 95..145, class_cast_exception: Cannot cast from [java.util.ArrayList] to [java.util.Comparator].
+return Collections.unmodifiableSet(new TreeSet([2, 1]))
+=> compile error at 47 in 22..55, class_cast_exception: Cannot cast from [java.util.ArrayList] to [java.util.Comparator].
+def s = new TreeSet(Comparator.reverseOrder()); s.add(1); s.add(2); return new TreeSet(s) + ',' + s.clone()
+=> runtime error at 87 in 68..107, class_cast_exception: class java.util.TreeSet cannot be cast to class java.util.Comparator (java.util.TreeSet and java.util.Comparator are in module java.base of loader 'bootstrap')
+return new TreeMap([1: 2]).floorKey(0) + ',' + new TreeMap([1: 2]).ceilingEntry(5) + ',' + new TreeMap([1: 2]).lowerKey(1)
+=> compile error at 19 in 0..44, class_cast_exception: Cannot cast from [java.util.HashMap] to [java.util.Comparator].
+return new TreeMap().firstKey()
+=> runtime error at 20 in 0..31, no_such_element_exception
+return new TreeMap().firstEntry()
+=> null
+return [1, 2, 3, 4].stream().limit(0).count() + ',' + [1, 2, 3, 4].stream().skip(2).collect(Collectors.toList()) + ',' + [1, 2, 3].stream().limit(9).count()
+=> 0,[3, 4],3
+return [1, 2, 3, 4].stream().limit(-1).count()
+=> runtime error at 28 in 0..46, illegal_argument_exception: -1
+return [1, 2, 3, 4].stream().skip(-1).count()
+=> runtime error at 28 in 0..45, illegal_argument_exception: -1
+return [null, 1].stream().findFirst()
+=> runtime error at 25 in 0..37, null_pointer_exception
+return [null].stream().max((a, b) -> 0).isPresent()
+=> runtime error at 27 in 27..51, null_pointer_exception
+return [[1, 2], [3]].stream().flatMap(x -> x.stream()).collect(Collectors.toList())
+=> [1, 2, 3]
+return [[1, 2], [3]].stream().flatMap(x -> null).collect(Collectors.toList())
+=> []
+return IntStream.range(0, 3).flatMap(x -> IntStream.range(0, x)).sum()
+=> 1
+return new String(new char[] {(char) 65, (char) 66}) + ',' + String.copyValueOf(new char[] {(char) 65, (char) 66})
+=> compile error at 7 in 0..32, illegal_argument_exception: constructor [java.lang.String, <init>/1] not found
+return String.join('-', ['a', 'b']) + ',' + String.join('-', new String[] {'c', 'd'})
+=> compile error at 61 in 36..85, class_cast_exception: Cannot cast from [java.lang.String[]] to [java.lang.Iterable].
+List l = [1]; char c = (char) l; return c
+=> compile error at 30 in 5..41, class_cast_exception: Cannot cast from [java.util.List] to [char].
+int[][] a = new int[2][3]; return a.length + ',' + a[0].length
+=> 2,3
+def a = new int[][] {new int[] {1}}; return a[0][0]
+=> compile error at 17 in 0..42, illegal_argument_exception: invalid sequence of tokens near ['['].
+List[] a = new List[2]; Object[] b = a; return b.length
+=> 2
+int[] a = new int[2]; Object[] b = a; return b.length
+=> compile error at 35 in 10..53, class_cast_exception: Cannot cast from [int[]] to [java.lang.Object[]].
+String[] a = new String[] {'x'}; Object[] b = a; Object c = a; return b[0]
+=> x
+Object[] a = new Object[] {'x'}; String[] b = a; return b[0]
+=> compile error at 46 in 21..60, class_cast_exception: Cannot cast from [java.lang.Object[]] to [java.lang.String[]].
+Object[] a = new String[] {'x'}; String[] b = (String[]) a; return b[0]
+=> x
+def a = new String[] {'x'}; String[] b = a; Object[] c = a; return b[0] + c[0]
+=> xx
+return [new HashSet([1, 2]).equals(new HashSet([2, 1])), new TreeSet([1, 2]).equals(new HashSet([2, 1])), new HashSet([1]).equals([1]), new HashSet([1, 2]).equals(new HashSet([2, 3])), new HashSet([1]).equals(new HashSet([1, 2])), [1: 2].keySet().equals(new HashSet([1]))]
+=> compile error at 69 in 44..94, class_cast_exception: Cannot cast from [java.util.ArrayList] to [java.util.Comparator].
+return ['ab'.equals('abc'), 'ab'.equals('ac'), 'ab' == 'ab', 'ab'.equals(null), [1, 2].equals([1]), [1: 2].equals([1: 3]), [1: 2].equals([2: 2]), [1: null].equals([2: null])]
+=> [false, false, true, false, false, false, false, false]
+def l = [true, false, true]; Collections.sort(l); return l
+=> [false, true, true]
+def l = [1, 'a']; l.sort(null); return l
+=> runtime error at 19 in 18..32, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
+def l = [1, 2L]; l.sort(null); return l
+=> runtime error at 18 in 17..31, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.Long (java.lang.Integer and java.lang.Long are in module java.base of loader 'bootstrap')
+def l = [[1], [2]]; l.sort(null); return l
+=> runtime error at 21 in 20..34, class_cast_exception: class java.util.ArrayList cannot be cast to class java.lang.Comparable (java.util.ArrayList and java.lang.Comparable are in module java.base of loader 'bootstrap')
+return [1e7, 1e-3, 1.0E-4, 1.5E10, 1e21, 1e22, 123456789.125, 2e-323, 1.0E23, 9.999e-4, 4.9e-324, 2e23]
+=> [1.0E7, 0.001, 1.0E-4, 1.5E10, 1.0E21, 1.0E22, 1.23456789125E8, 2.0E-323, 1.0E23, 9.999E-4, 4.9E-324, 2.0E23]
+return [1e7f, 1e-3f, 1.0E-4f, 1.5E10f, 3.4e38f, 1.4e-45f, 16777216f, 0.1f, 2e-44f]
+=> [1.0E7, 0.001, 1.0E-4, 1.5E10, 3.4E38, 1.4E-45, 1.6777216E7, 0.1, 2.0E-44]
+def m = new ArrayDeque([1, 2, 3]); def i = m.iterator(); def r = []; while (i.hasNext()) { r.add(i.next()) } return r
+=> [1, 2, 3]
+def m = new ArrayDeque([1, 2]); def i = m.iterator(); m.add(3); return i.next()
+=> runtime error at 72 in 64..79, concurrent_modification_exception
+def m = new ArrayDeque([1]); def i = m.iterator(); i.next(); m.add(3); return i.hasNext()
+=> false
+def m = [1]; def i = m.iterator(); i.next(); m.add(3); return i.hasNext()
+=> true
+def m = [1]; def i = m.iterator(); m.add(3); return i.next()
+=> runtime error at 53 in 45..60, concurrent_modification_exception
+def m = [1]; def i = m.iterator(); i.next(); return i.next()
+=> runtime error at 53 in 45..60, no_such_element_exception
+def m = [1]; def i = m.iterator(); i.remove(); return m
+=> runtime error at 36 in 35..47, illegal_state_exception
+def m = new ArrayDeque([1]); def i = m.iterator(); i.next(); return i.next()
+=> runtime error at 69 in 61..76, no_such_element_exception
+def m = new HashMap([1: 2, 3: 4, 5: 6]); def i = m.entrySet().iterator(); i.next(); i.remove(); return m
+=> {5=6, 3=4}
+def m = new HashMap(); for (int i = 0; i < 200; i++) { m.put(i, i) } for (int i = 0; i < 190; i++) { m.remove(i) } return m
+=> {190=190, 191=191, 192=192, 193=193, 194=194, 195=195, 196=196, 197=197, 198=198, 199=199}
+def m = new LinkedHashMap(); for (int i = 0; i < 200; i++) { m.put(i * 7 % 200, i) } for (int i = 0; i < 190; i++) { m.remove(i) } m.put(3, 3); return m
+=> {196=28, 192=56, 199=57, 195=85, 191=113, 198=114, 194=142, 190=170, 197=171, 193=199, 3=3}
+def m = new HashMap(); for (int i = 0; i < 200; i++) { m.put(i * 7 % 200, i) } for (int i = 0; i < 190; i++) { m.remove(i) } for (int i = 0; i < 20; i++) { m.put(i, 1) } return m
+=> {0=1, 1=1, 2=1, 3=1, 4=1, 5=1, 6=1, 7=1, 8=1, 9=1, 10=1, 11=1, 12=1, 13=1, 14=1, 15=1, 16=1, 17=1, 18=1, 19=1, 190=170, 191=113, 192=56, 193=199, 194=142, 195=85, 196=28, 197=171, 198=114, 199=57}
+def s = new HashSet(); for (int i = 0; i < 40; i++) { s.add(i * 37 % 1000) } return s
+=> [0, 962, 258, 259, 518, 777, 73, 74, 332, 333, 592, 851, 147, 148, 406, 407, 666, 925, 221, 222, 481, 740, 36, 37, 999, 295, 296, 555, 814, 110, 111, 369, 370, 629, 888, 184, 185, 443, 444, 703]
+def l = []; for (int i = 0; i < 20; i++) { l.add(i * 37 % 1000) } return new HashSet(l)
+=> [0, 481, 259, 37, 518, 296, 74, 555, 333, 111, 592, 370, 148, 629, 407, 185, 666, 444, 222, 703]
+def l = []; for (int i = 0; i < 100; i++) { l.add(i * 37 % 10000) } return new HashSet(l)
+=> [0, 3330, 259, 3589, 518, 777, 1036, 1295, 1554, 1813, 2072, 2331, 2590, 2849, 3108, 37, 3367, 296, 3626, 555, 814, 1073, 1332, 1591, 1850, 2109, 2368, 2627, 2886, 3145, 74, 3404, 333, 3663, 592, 851, 1110, 1369, 1628, 1887, 2146, 2405, 2664, 2923, 3182, 111, 3441, 370, 629, 888, 1147, 1406, 1665, 1924, 2183, 2442, 2701, 2960, 3219, 148, 3478, 407, 666, 925, 1184, 1443, 1702, 1961, 2220, 2479, 2738, 2997, 3256, 185, 3515, 444, 703, 962, 1221, 1480, 1739, 1998, 2257, 2516, 2775, 3034, 3293, 222, 3552, 481, 740, 999, 1258, 1517, 1776, 2035, 2294, 2553, 2812, 3071]
+def l = [:]; for (int i = 0; i < 20; i++) { l.put(i * 37 % 1000, i) } return new HashMap(l)
+=> {0=0, 481=13, 259=7, 37=1, 518=14, 296=8, 74=2, 555=15, 333=9, 111=3, 592=16, 370=10, 148=4, 629=17, 407=11, 185=5, 666=18, 444=12, 222=6, 703=19}
+java.util.Nope l = [1]; return l
+=> compile error at 15 in 0..32, illegal_argument_exception: invalid declaration: cannot resolve type [java.util.Nope]
+Map.Entry e = null; return e
+=> null
+int [] a = new int[] {1}; return a[0]
+=> 1
+int[ ] a = new int[1]; return a[0]
+=> 0
+try { def l = [1]; l.get(5) } catch (IndexOutOfBoundsException e) { return e.getMessage() + ',' + e }
+=> Index 5 out of bounds for length 1,java.lang.IndexOutOfBoundsException: Index 5 out of bounds for length 1
+return [1, 2] instanceof List && ![1] instanceof Map
+=> compile error at 34 in 9..52, class_cast_exception: Cannot cast from [java.util.ArrayList] to [boolean].
+def a = new int[1]; return (a instanceof int[]) + ',' + (a instanceof Object) + ',' + (a instanceof List) + ',' + (new Object() instanceof Object)
+=> compile error at 115 in 90..140, illegal_argument_exception: constructor [java.lang.Object, <init>/0] not found
+return [1, 2].hashCode() + ',' + 'ab'.hashCode() + ',' + [1: 2].hashCode() + ',' + new HashSet([1, 2]).hashCode() + ',' + 1.5.hashCode() + ',' + 5000000000L.hashCode() + ',' + true.hashCode() + ',' + false.hashCode()
+=> 994,3105,3,3,1073217536,705032705,1231,1237
+return Arrays.deepHashCode(new def[] {1, null, new int[] {2}})
+=> 30785
+return Arrays.asList(new def[] {1, 2}) + ',' + Arrays.hashCode(new int[] {1, 2}) + ',' + Arrays.toString(new double[] {1, 2}) + ',' + Arrays.equals(new int[] {1}, new int[] {1})
+=> compile error at 53 in 28..78, illegal_argument_exception: static method [java.util.Arrays, hashCode/1] not found
+List l = [1]; return l.get(-1)
+=> runtime error at 22 in 14..30, index_out_of_bounds_exception: Index -1 out of bounds for length 1
+List l = [1]; return l.get(- 1)
+=> runtime error at 22 in 14..31, index_out_of_bounds_exception: Index -1 out of bounds for length 1
+List l = [1]; return l.get((int) 5L)
+=> runtime error at 22 in 14..36, index_out_of_bounds_exception: Index 5 out of bounds for length 1
+List l = [1]; return l.get(5)
+=> runtime error at 22 in 14..29, index_out_of_bounds_exception: Index 5 out of bounds for length 1
+List l = [1]; int i = 7; return l.get(-i)
+=> runtime error at 38 in 25..41, index_out_of_bounds_exception: Index -7 out of bounds for length 1
+List l = [1]; int i = 7; return l.get(i + 1)
+=> runtime error at 38 in 25..44, index_out_of_bounds_exception: Index 8 out of bounds for length 1
+List l = [1]; return l.get(3 + 4)
+=> runtime error at 22 in 14..33, index_out_of_bounds_exception: Index 7 out of bounds for length 1
+List l = [1]; return l.get('abcd'.length())
+=> runtime error at 33 in 14..43, index_out_of_bounds_exception: Index 4 out of bounds for length 1
+List l = [1]; return l.get(Integer.parseInt('9'))
+=> runtime error at 34 in 14..49, index_out_of_bounds_exception: Index 9 out of bounds for length 1
+def l = [1]; return l.get(-1)
+=> runtime error at 21 in 13..29, index_out_of_bounds_exception: Index -1 out of bounds for length 1
+def l = [1]; return l.get('abcd'.length())
+=> runtime error at 32 in 13..42, index_out_of_bounds_exception: Index 4 out of bounds for length 1
+return new ArrayList([1]).get(-1)
+=> runtime error at 25 in 0..33, index_out_of_bounds_exception: Index -1 out of bounds for length 1
+return new HashMap([1: 2, 3: 4, 5: 6])
+=> {1=2, 5=6, 3=4}
+return new HashMap([1: 2, 3: 4, 5: 6, 9: 1]).clone()
+=> {1=2, 9=1, 3=4, 5=6}
+return new HashMap([1: 2])
+=> {1=2}
+def m = new HashMap([5: 2]); m.put(3, 1); m.put(1, 1); m.put(17, 1); return m
+=> {1=1, 17=1, 3=1, 5=2}
+def m = new HashMap([5: 2, 7: 1]); m.put(3, 1); m.put(1, 1); m.put(17, 1); m.put(9, 1); return m
+=> {1=1, 17=1, 9=1, 3=1, 5=2, 7=1}
+def m = new HashMap([5: 2, 7: 1]); m.clear(); m.put(9, 1); m.put(1, 2); return m
+=> {9=1, 1=2}
+def m = new HashMap(new HashMap()); m.put(17, 1); m.put(5, 2); m.put(1, 2); return m
+=> {17=1, 1=2, 5=2}
+def m = ['b': 1, 'a': 2, 'q': 3]; return new HashMap(m) + ',' + m.clone() + ',' + m
+=> {a=2, q=3, b=1},{a=2, q=3, b=1},{a=2, q=3, b=1}
+def m = new ArrayDeque([1, 2]); def i = m.iterator(); i.next(); i.remove(); return i.hasNext() + ',' + i.next() + ',' + i.hasNext() + ',' + m
+=> true,2,false,[2]
+def m = new ArrayDeque([1, 2]); def i = m.iterator(); i.next(); m.removeLast(); return i.hasNext()
+=> true
+def m = new ArrayDeque([1, 2, 3]); def i = m.iterator(); i.next(); m.clear(); return i.next()
+=> runtime error at 86 in 78..93, concurrent_modification_exception
+def m = new ArrayDeque([1, 2, 3]); def i = m.iterator(); m.add(4); return i.next() + ',' + i.next() + ',' + i.next() + ',' + i.hasNext()
+=> runtime error at 75 in 67..136, concurrent_modification_exception
+def m = new ArrayDeque([1, 2, 3]); for (def x : m) { m.add(1) } return m
+=> runtime error at 8 in 4..35, concurrent_modification_exception
+def l = new Vector([1, 2]); l.setElementAt(5, 1); l.removeElementAt(0); l.insertElementAt(7, 1); l.insertElementAt(8, 0); return l
+=> [8, 5, 7]
+def l = new Vector([1, 2]); l.insertElementAt(7, 5); return l
+=> runtime error at 29 in 28..53, array_index_out_of_bounds_exception: 5 > 2
+def l = new Vector([1, 2]); return l.removeElement(2) + ',' + l.removeElement(5) + ',' + l
+=> true,false,[1]
+def l = new Vector(5); return l
+=> compile error at 19 in 0..31, class_cast_exception: Cannot cast from [int] to [java.util.Collection].
+return new Stack().search(1)
+=> -1
+def l = new Stack(); l.push(1); l.push(2); return l.search(1) + ',' + l.search(5) + ',' + l.empty()
+=> 2,-1,false

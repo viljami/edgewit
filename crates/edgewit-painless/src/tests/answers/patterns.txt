@@ -318,3 +318,45 @@ return /(?i)\u0041/.matcher('a').matches() + ',' + /\x{1F600}/.matcher('a').matc
 => true,false
 return /^(?<y>\d{4})-(?<m>\d\d)$/.matcher('2024-05').matches()
 => true
+return Pattern.CASE_INSENSITIVE + ',' + /a/iU.flags() + ',' + /a/ims.flags() + ',' + /a/cdmsuxUl.flags()
+=> compile error at 89 in 64..104, illegal_argument_exception: unexpected token ['dmsuxUl'] was expecting one of [{<EOF>, ';'}].
+return 'a' =~ /b
+=> compile error at 14 in 0..16, illegal_argument_exception: unexpected character [/b].
+return /a
+=> compile error at 7 in 0..9, illegal_argument_exception: unexpected character [/a].
+return /[a-\x63]+/i.matcher('ABC').matches() + ',' + /[a-c&&[^b]]/i.matcher('B').find() + ',' + /(?<n>a)\k<n>/i.matcher('Aa').matches() + ',' + /[\]a]/i.matcher(']').matches() + ',' + /x[a-\d]?/i.flags()
+=> compile error at 190 in 165..203, illegal_argument_exception: invalid regular expression: could not compile regex constant [x[a-\d]?] with flags [i]
+return /(?<name>A)b/i.matcher('aB').matches() + ',' + /(?i)a(?-i)b/.matcher('Ab').matches() + ',' + /(?i:a)b/.matcher('AB').matches() + ',' + /[(]a/i.matcher('(A').matches() + ',' + /[a[bc]d]+/i.matcher('ABCD').matches()
+=> true,true,false,true,true
+return /\D+/.matcher('ab').matches() + ',' + /\D/.matcher('5').find() + ',' + /\s\S/.matcher(' a').matches() + ',' + /\s/.matcher('a').find() + ',' + /\S/.matcher(' ').find() + ',' + /[\b]?/.flags()
+=> compile error at 186 in 161..198, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\b]?] with flags []
+return /\e/.matcher('e').find() + ',' + /\D/.matcher('٣').find() + ',' + /\s/.matcher('\\u00a0').find() + ',' + /\d/U.matcher('٣').find() + ',' + /\w/U.matcher('é').find() + ',' + /\w/.matcher('é').find() + ',' + /\bé/.matcher('é').find()
+=> false,true,false,true,true,false,false
+return /\ca/.matcher('!').find() + ',' + /\c!/.matcher('a').find() + ',' + /\c@/.matcher('a').find()
+=> true,true,false
+return /a b # c/x.matcher('ab').matches() + ',' + /a\ b/x.matcher('a b').matches()
+=> true,true
+return /[\f-\t]/.matcher('x').find()
+=> compile error at 13 in 0..36, illegal_argument_exception: invalid regular expression: could not compile regex constant [[\f-\t]] with flags []
+return /[z-a]/.matcher('x').find()
+=> compile error at 11 in 0..34, illegal_argument_exception: invalid regular expression: could not compile regex constant [[z-a]] with flags []
+return /[a-é]/.matcher('b').find() + ',' + /[é-ö]/.matcher('ë').find()
+=> true,true
+return /[é-a]/.matcher('b').find()
+=> compile error at 11 in 0..34, illegal_argument_exception: invalid regular expression: could not compile regex constant [[é-a]] with flags []
+return /[a-/.matcher('b').find()
+=> compile error at 11 in 0..32, illegal_argument_exception: invalid regular expression: could not compile regex constant [[a-] with flags []
+return /\p{Lu/.matcher('b').find()
+=> compile error at 13 in 0..34, illegal_argument_exception: invalid regular expression: could not compile regex constant [\p{Lu] with flags []
+return /\x{}/.matcher('b').find()
+=> compile error at 10 in 0..33, illegal_argument_exception: invalid regular expression: could not compile regex constant [\x{}] with flags []
+return /\x{41/.matcher('b').find()
+=> compile error at 13 in 0..34, illegal_argument_exception: invalid regular expression: could not compile regex constant [\x{41] with flags []
+return /\N{/.matcher('b').find()
+=> compile error at 11 in 0..32, illegal_argument_exception: invalid regular expression: could not compile regex constant [\N{] with flags []
+return /[a[b]/.matcher('b').find()
+=> compile error at 12 in 0..34, illegal_argument_exception: invalid regular expression: could not compile regex constant [[a[b]] with flags []
+return /[a&b]+/.matcher('a&b').matches() + ',' + /[a&&b]/.matcher('a').find() + ',' + /[a-c&&b-d]+/.matcher('bc').matches()
+=> true,false,true
+return (/(a)(?=b)(c)?\2/.matcher('ab').find()) + ',' + /(a)(?<!b)(c)\2/.matcher('acc').find() + ',' + /(a)(?<x>c)\2/.matcher('acc').find() + ',' + /[(](a)\1/.matcher('(aa').find()
+=> false,true,true,true
