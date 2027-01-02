@@ -1,22 +1,32 @@
-//! The detectors, kept in `<data_dir>/_anomaly_detection/detectors.json`, replaced atomically on every change and
-//! published to the cluster. Each has the user it searches as, so only this process's user may read the directory.
+//! The detectors, kept in `<data_dir>/_anomaly_detection/detectors.json`, and the forecasters in
+//! `<data_dir>/_forecast/forecasters.json`, replaced atomically on every change and published to the cluster. Each has the user it searches as, so only this process's user may read the directory.
 
 use std::{collections::BTreeMap, io, path::Path, sync::Arc};
 
 use edgewit_core::{atomic_file, engine::Engine};
-use edgewit_detector::{Refusal, definition::Definition, task::Task};
+use edgewit_detector::{
+    Refusal,
+    definition::{Definition, Purpose},
+    task::Task,
+};
 use edgewit_security::user::User;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{access::Access, held};
+use super::{Detectors, access::Access, held};
 use crate::{
     cluster::route::changing_state, error::OpenSearchError, indices::blocking, node::Node,
     state::AppState,
 };
 
-/// The file, below `data_dir`.
-pub const FILE: &str = "_anomaly_detection/detectors.json";
+/// The file of those of a purpose, below `data_dir`.
+#[must_use]
+pub const fn file(purpose: Purpose) -> &'static str {
+    match purpose {
+        Purpose::Detect => "_anomaly_detection/detectors.json",
+        Purpose::Forecast => "_forecast/forecasters.json",
+    }
+}
 
 /// The most bytes that all detectors have together: the job reads them every second.
 const MAX_BYTES: usize = 10 * 1024 * 1024;
@@ -54,13 +64,26 @@ pub struct Job {
 }
 
 impl Entry {
+    /// Which of the two it is.
+    #[must_use]
+    pub fn purpose(&self) -> Purpose {
+        Purpose::of(&self.detector)
+    }
+
+    /// Whether it has categories.
+    #[must_use]
+    pub fn is_parted(&self) -> bool {
+        let categories = self.detector["category_field"].as_array();
+        categories.is_some_and(|categories| !categories.is_empty())
+    }
+
     /// What it does.
     ///
     /// # Errors
     ///
     /// The file was written by a release that knows more.
     pub fn definition(&self) -> Result<Definition, Refusal> {
-        Definition::parse(&self.detector)
+        Definition::of(self.purpose(), &self.detector)
     }
 
     /// When it was turned on, if it is on.
@@ -81,7 +104,7 @@ impl Entry {
     #[must_use]
     pub fn show_job(&self, id: &str) -> Option<Value> {
         let job = self.job.as_ref()?;
-        let interval = &self.detector["detection_interval"]["period"];
+        let interval = &self.detector[self.purpose().interval()]["period"];
         let lock = self
             .definition()
             .map_or(0, |detector| detector.interval.millis() / 1000);
@@ -95,7 +118,10 @@ impl Entry {
             "enabled_time": job.enabled,
             "last_update_time": job.disabled.unwrap_or(job.enabled),
             "lock_duration_seconds": lock,
-            "type": "AD",
+            "type": match self.purpose() {
+                Purpose::Detect => "AD",
+                Purpose::Forecast => "FORECAST",
+            },
         });
         if let Some(disabled) = job.disabled {
             shown["disabled_time"] = json!(disabled);
@@ -150,10 +176,11 @@ impl Stored {
 /// # Errors
 ///
 /// The file cannot be read, or holds something else.
-pub fn load(data_dir: &Path) -> io::Result<Stored> {
-    match atomic_file::read(&data_dir.join(FILE)) {
+pub fn load(data_dir: &Path, purpose: Purpose) -> io::Result<Stored> {
+    let file = file(purpose);
+    match atomic_file::read(&data_dir.join(file)) {
         Ok(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|err| io::Error::other(format!("{FILE} is damaged: {err}"))),
+            .map_err(|err| io::Error::other(format!("{file} is damaged: {err}"))),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Stored::default()),
         Err(err) => Err(err),
     }
@@ -166,10 +193,11 @@ pub fn load(data_dir: &Path) -> io::Result<Stored> {
 /// Those of the file. Inside, those of `edit`, and a 400 when the detectors get too large.
 pub fn change<T>(
     node: &Node,
+    purpose: Purpose,
     edit: impl FnOnce(&mut Stored) -> Result<T, Refusal>,
 ) -> io::Result<Result<T, Refusal>> {
-    let _file = held(&node.detectors.file);
-    let before = load(&node.data_dir)?;
+    let _file = held(&Detectors::of(node, purpose).file);
+    let before = load(&node.data_dir, purpose)?;
     let mut stored = before.clone();
     let answer = match edit(&mut stored) {
         Ok(answer) => answer,
@@ -180,10 +208,14 @@ pub fn change<T>(
     }
     let bytes = serde_json::to_vec(&stored)?;
     if bytes.len() > MAX_BYTES && stored.detectors.len() > before.detectors.len() {
-        let reason = format!("All detectors together would have more than {MAX_BYTES} bytes");
+        let reason = format!(
+            "All {}s together would have more than {MAX_BYTES} bytes",
+            purpose.noun()
+        );
         return Ok(Err(Refusal::bad(reason)));
     }
-    let (dir, file) = FILE.split_once('/').unwrap_or(("", FILE));
+    let file = file(purpose);
+    let (dir, file) = file.split_once('/').unwrap_or(("", file));
     crate::security::store::write_private(&node.data_dir.join(dir), file, &bytes)?;
     Ok(Ok(answer))
 }
@@ -193,9 +225,9 @@ pub fn change<T>(
 /// # Errors
 ///
 /// Those of [`load`].
-pub async fn read(node: &Arc<Node>) -> Result<Stored, OpenSearchError> {
+pub async fn read(node: &Arc<Node>, purpose: Purpose) -> Result<Stored, OpenSearchError> {
     let node = Arc::clone(node);
-    blocking(move || Ok(load(&node.data_dir)?)).await
+    blocking(move || Ok(load(&node.data_dir, purpose)?)).await
 }
 
 /// [`change`] for a request, which publishes it to the cluster.
@@ -205,14 +237,15 @@ pub async fn read(node: &Arc<Node>) -> Result<Stored, OpenSearchError> {
 /// Those of [`change`].
 pub async fn edit<T: Send + 'static>(
     state: &AppState,
+    purpose: Purpose,
     edit: impl FnOnce(&mut Stored) -> Result<T, Refusal> + Send + 'static,
 ) -> Result<T, OpenSearchError> {
     let node = Arc::clone(&state.node);
     let change = async {
-        let answer = blocking(move || Ok(change(&node, edit)?)).await?;
+        let answer = blocking(move || Ok(change(&node, purpose, edit)?)).await?;
         answer.map_err(OpenSearchError::from)
     };
-    changing_state(state, super::PATH, change).await
+    changing_state(state, Detectors::path(purpose), change).await
 }
 
 /// Applies `edit` to the task `id`, stores it and publishes it to the cluster, for the job: without a request that would
@@ -223,12 +256,13 @@ pub async fn edit<T: Send + 'static>(
 /// The change cannot be stored or published.
 pub fn record(
     (engine, node): (&Engine, &Node),
+    purpose: Purpose,
     id: &str,
     edit: impl Fn(&mut Task),
 ) -> Result<bool, String> {
     let mut found = false;
     let mut store = || {
-        let changed = change(node, |stored| {
+        let changed = change(node, purpose, |stored| {
             let task = stored.task(id);
             found = task.is_some();
             task.into_iter().for_each(&edit);
@@ -255,7 +289,8 @@ pub(super) async fn record_from(
     edit: impl Fn(&mut Task) + Send + 'static,
 ) -> Result<bool, String> {
     let (engine, node) = (Arc::clone(&access.engine), Arc::clone(&access.node));
-    let recorded = blocking(move || Ok(record((&engine, &node), &id, edit)));
+    let purpose = access.purpose;
+    let recorded = blocking(move || Ok(record((&engine, &node), purpose, &id, edit)));
     recorded.await.map_err(|err| err.reason().to_owned())?
 }
 

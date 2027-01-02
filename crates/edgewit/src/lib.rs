@@ -37,6 +37,7 @@ pub mod favicon;
 pub mod field_caps;
 pub mod filter_path;
 pub mod flow;
+pub mod forecasters;
 pub mod forward;
 pub mod geojson;
 pub mod global_state;
@@ -382,6 +383,7 @@ fn copy_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 /// The cluster and node APIs (ADR 0019), the `_cat` APIs, and multi-get.
 fn cluster_routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    let router = forecasters::routes(router);
     let router = relevance::routes(ltr::routes(detectors::routes(decommission::routes(
         deployments::routes(bulk::stream::routes(weighted::routes(router))),
     ))));

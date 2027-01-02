@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::{definition::Definition, entity::Entity};
+use crate::{definition::Definition, entity::Entity, row::whole};
 
 /// How many intervals one search has at most, as OpenSearch's setting `batch_task_piece_size`.
 pub const MOST_ROWS: i64 = 1000;
@@ -48,14 +48,11 @@ pub fn times(detector: &Definition, entity: Option<&Entity>) -> Value {
 /// Those two in an answer to [`times`]; `None` without a document.
 #[must_use]
 pub fn found_times(answer: &Value) -> Option<(i64, i64)> {
-    let time = |name: &str| {
-        let time = answer["aggregations"][name]["value"].as_f64()?;
-        format!("{time:.0}").parse().ok()
-    };
+    let time = |name: &str| whole(answer["aggregations"][name]["value"].as_f64()?);
     Some((time("oldest")?, time("newest")?))
 }
 
-/// The features of each interval from `start` to before `end`.
+/// The features of each interval from `start` to before `end`, of those without documents too.
 #[must_use]
 pub fn rows(detector: &Definition, entity: Option<&Entity>, (start, end): (i64, i64)) -> Value {
     let every = detector.interval.millis();
@@ -63,7 +60,8 @@ pub fn rows(detector: &Definition, entity: Option<&Entity>, (start, end): (i64, 
         "field": detector.time_field,
         "fixed_interval": format!("{every}ms"),
         "offset": format!("{}ms", start.rem_euclid(every)),
-        "min_doc_count": 1,
+        "min_doc_count": 0,
+        "extended_bounds": {"min": start, "max": end - 1},
     });
     let aggregations =
         json!({"rows": {"date_histogram": histogram, "aggregations": features(detector)}});
@@ -72,7 +70,7 @@ pub fn rows(detector: &Definition, entity: Option<&Entity>, (start, end): (i64, 
 
 /// The features of all documents: whether each says something.
 #[must_use]
-pub fn whole(detector: &Definition) -> Value {
+pub fn everything(detector: &Definition) -> Value {
     body(&filter(detector, None, None), &json!(features(detector)))
 }
 

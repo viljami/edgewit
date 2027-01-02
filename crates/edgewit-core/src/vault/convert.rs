@@ -30,6 +30,7 @@ pub const PLAIN: &[&str] = &["node.json", super::keyring::FILE];
 const OWN: &[&str] = &[
     "_alerting",
     "_anomaly_detection",
+    "_forecast",
     "_flow",
     "_ml",
     "_notifications",

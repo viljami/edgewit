@@ -9,7 +9,7 @@ use axum::{
 use edgewit_core::search::now;
 use edgewit_detector::{
     Refusal,
-    definition::Definition,
+    definition::{Definition, Purpose},
     entity::Entity,
     model::Model,
     result::Of,
@@ -19,7 +19,12 @@ use edgewit_detector::{
 use serde_json::{Value, json};
 
 use super::{
-    Params, Who, access::Access, api::with_ids, check, checked, live::rows, parse, store, user,
+    Params, Who,
+    access::Access,
+    check, checked,
+    learning::{Empty, rows},
+    parse, store, user,
+    written::with_ids,
 };
 use crate::{error::OpenSearchError, indices::blocking, render, state::AppState};
 
@@ -101,7 +106,7 @@ async fn shown(
     let (mut detector, updated) = match (&id, &body["detector"]) {
         (_, detector @ Value::Object(_)) => (Definition::parse(detector)?, now()),
         (Some(id), _) => {
-            let stored = store::read(&state.node).await?;
+            let stored = store::read(&state.node, Purpose::Detect).await?;
             let entry = stored.detectors.get(id).ok_or_else(|| {
                 Refusal::status(404, format!("Can't find anomaly detector with id:{id}"))
             })?;
@@ -140,7 +145,7 @@ async fn shown(
     };
     let mut streams = Vec::new();
     for entity in entities {
-        let rows = rows(&access, &detector, entity.as_ref(), range).await?;
+        let rows = rows(&access, &detector, entity.as_ref(), range, Empty::Counted).await?;
         streams.push((entity, rows));
     }
     let shown = detector.render(updated);

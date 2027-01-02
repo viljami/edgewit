@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     blame::Blame,
+    caster::Ranges,
     numbers::{count, is_same, shift_in},
     points::Points,
     random::Random,
@@ -11,6 +12,9 @@ use crate::{
     tree::Tree,
     visit,
 };
+
+/// The part of the trees whose values a range ends with.
+const MOST: f64 = 0.9;
 
 /// How a forest grows.
 #[derive(Debug, Clone)]
@@ -182,6 +186,31 @@ impl Forest {
         filled
     }
 
+    /// What is likely to follow `point` in the next `rows`, and what most trees have it between.
+    pub(crate) fn next(&self, mut point: Vec<f32>, rows: usize) -> Ranges {
+        let newest = point.len() - self.step;
+        let is_missing: Vec<bool> = (0..point.len()).map(|at| at >= newest).collect();
+        let mut ranges = Ranges::default();
+        for _ in 0..rows {
+            point.copy_within(self.step.., 0);
+            let found = self
+                .trees()
+                .filter_map(|tree| visit::fill::filled(tree, &self.points, &point, &is_missing));
+            let found: Vec<Vec<f32>> = found.collect();
+            for (at, number) in point.iter_mut().enumerate().skip(newest) {
+                let mut values: Vec<f32> = found.iter().map(|point| point[at]).collect();
+                values.sort_by(f32::total_cmp);
+                let all = count(values.len());
+                let value = pick(&values, all / 2.0);
+                ranges.lower.push(pick(&values, all * (1.0 - MOST)));
+                ranges.upper.push(pick(&values, all * MOST));
+                ranges.values.push(value);
+                *number = value;
+            }
+        }
+        ranges
+    }
+
     /// The points that the trees have where `point` would be.
     #[must_use]
     pub fn near(&self, point: &[f32]) -> Vec<Near> {
@@ -205,6 +234,14 @@ impl Forest {
         }
         all
     }
+}
+
+/// The value of sorted `values` with so many up to it.
+fn pick(values: &[f32], up_to: f64) -> f32 {
+    let found = values.iter().zip(1_u32..);
+    let mut found = found.filter(|(_, number)| f64::from(*number) >= up_to);
+    let found = found.next().map(|(value, _)| value);
+    found.or(values.last()).copied().unwrap_or_default()
 }
 
 #[cfg(test)]

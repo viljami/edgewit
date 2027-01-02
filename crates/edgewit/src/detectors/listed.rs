@@ -6,14 +6,12 @@ use axum::{
     http::Uri,
     response::Response,
 };
+use edgewit_detector::definition::Purpose;
 use edgewit_find::{Entry, Finder};
 use serde_json::{Value, json};
 
-use super::{Params, api::INDEX, checked, parse, store};
+use super::{Params, checked, parse, store};
 use crate::{error::OpenSearchError, params, render, state::AppState};
-
-/// The index that OpenSearch keeps the tasks in, which its answers name.
-const TASKS: &str = ".opendistro-anomaly-detection-state";
 
 /// Handles `GET /_plugins/_anomaly_detection/detectors/_search`: searches the detectors.
 ///
@@ -35,21 +33,7 @@ pub async fn search(
     body: Bytes,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    let stored = store::read(&state.node).await?;
-    let entries = stored.detectors.iter().map(|(id, entry)| Entry {
-        id: id.clone(),
-        source: entry.detector.clone(),
-    });
-    let numbers = |id: &str| {
-        let entry = stored.detectors.get(id);
-        entry.map_or((1, 0), |entry| (entry.version, entry.seq_no))
-    };
-    let answer = found(
-        &body,
-        ("detectors", INDEX),
-        &entries.collect::<Vec<_>>(),
-        numbers,
-    )?;
+    let answer = all(&state, Purpose::Detect, &body).await?;
     Ok(render::json(&answer, pretty))
 }
 
@@ -96,23 +80,7 @@ pub async fn tasks(
     body: Bytes,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    let stored = store::read(&state.node).await?;
-    let entries = stored.detectors.iter().flat_map(|(id, entry)| {
-        let tasks = entry.live.iter().chain(&entry.past);
-        tasks.map(move |task| {
-            let mut source = task.render(id);
-            // The id of the document says it.
-            if let Some(fields) = source.as_object_mut() {
-                fields.remove("task_id");
-            }
-            Entry {
-                id: task.id.clone(),
-                source,
-            }
-        })
-    });
-    let entries: Vec<Entry> = entries.collect();
-    let answer = found(&body, ("tasks", TASKS), &entries, |_| (1, 0))?;
+    let answer = all_tasks(&state, Purpose::Detect, &body).await?;
     Ok(render::json(&answer, pretty))
 }
 
@@ -136,6 +104,72 @@ pub async fn tasks_post(
     body: Bytes,
 ) -> Result<Response, Response> {
     tasks(state, uri, query, body).await
+}
+
+/// What the search `body` finds in the definitions of this `purpose`.
+pub(crate) async fn all(
+    state: &AppState,
+    purpose: Purpose,
+    body: &Bytes,
+) -> Result<Value, OpenSearchError> {
+    let stored = store::read(&state.node, purpose).await?;
+    let entries = stored.detectors.iter().map(|(id, entry)| Entry {
+        id: id.clone(),
+        source: entry.detector.clone(),
+    });
+    let numbers = |id: &str| {
+        let entry = stored.detectors.get(id);
+        entry.map_or((1, 0), |entry| (entry.version, entry.seq_no))
+    };
+    let what = match purpose {
+        Purpose::Detect => "detectors",
+        Purpose::Forecast => "forecasters",
+    };
+    let entries: Vec<Entry> = entries.collect();
+    found(body, (what, purpose.indices().0), &entries, numbers)
+}
+
+/// What the search `body` finds in the tasks of those of this `purpose`.
+pub(crate) async fn all_tasks(
+    state: &AppState,
+    purpose: Purpose,
+    body: &Bytes,
+) -> Result<Value, OpenSearchError> {
+    let stored = store::read(&state.node, purpose).await?;
+    let entries = stored.detectors.iter().flat_map(|(id, entry)| {
+        let tasks = entry.live.iter().chain(&entry.past);
+        tasks.map(move |task| {
+            let mut source = task.render(id);
+            // The id of the document says it.
+            if let Some(fields) = source.as_object_mut() {
+                fields.remove("task_id");
+            }
+            Entry {
+                id: task.id.clone(),
+                source,
+            }
+        })
+    });
+    let entries: Vec<Entry> = entries.collect();
+    found(body, ("tasks", purpose.indices().1), &entries, |_| (1, 0))
+}
+
+/// How many there are of this `purpose`, as the API says it.
+pub(crate) async fn counted(state: &AppState, purpose: Purpose) -> Result<Value, OpenSearchError> {
+    let count = store::read(&state.node, purpose).await?.detectors.len();
+    Ok(json!({"count": count, "match": false}))
+}
+
+/// Whether there is one of this `purpose` with this `name`, as the API says it.
+pub(crate) async fn matched(
+    state: &AppState,
+    purpose: Purpose,
+    name: &str,
+) -> Result<Value, OpenSearchError> {
+    let stored = store::read(&state.node, purpose).await?;
+    let mut all = stored.detectors.values();
+    let is = all.any(|entry| entry.detector["name"] == name);
+    Ok(json!({"count": 0, "match": is}))
 }
 
 /// What the search `body` finds in `entries`, which are called `what` and shown as documents of `index`. `numbers` are
@@ -186,9 +220,8 @@ pub async fn count(
     Query(query): Params,
 ) -> Result<Response, Response> {
     let pretty = checked(&uri, &query, &[])?;
-    let count = store::read(&state.node).await?.detectors.len();
     Ok(render::json(
-        &json!({"count": count, "match": false}),
+        &counted(&state, Purpose::Detect).await?,
         pretty,
     ))
 }
@@ -213,10 +246,6 @@ pub async fn matches(
     let Some(name) = params::last(&query, "name") else {
         return Err(OpenSearchError::illegal_argument("The parameter [name] is required").into());
     };
-    let stored = store::read(&state.node).await?;
-    let is = stored
-        .detectors
-        .values()
-        .any(|entry| entry.detector["name"] == name);
-    Ok(render::json(&json!({"count": 0, "match": is}), pretty))
+    let answer = matched(&state, Purpose::Detect, name).await?;
+    Ok(render::json(&answer, pretty))
 }

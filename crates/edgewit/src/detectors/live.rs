@@ -1,4 +1,4 @@
-//! A detector that watches documents come in: at each of its times it looks at the interval before, and at those that it
+//! A detector or a forecaster that watches documents come in: at each of its times it looks at the interval before, and at those that it
 //! missed. What it knows is in memory, and now and then in an index, from where another node goes on.
 
 use std::{
@@ -11,16 +11,20 @@ use std::{
 
 use edgewit_core::search::now;
 use edgewit_detector::{
-    definition::{Definition, FEWEST_ROWS},
+    definition::{Definition, FEWEST_ROWS, Purpose},
     entity::Entity,
-    model::{self, Model, model_id},
-    result::{NO_DATA, Of},
+    learner::Learner,
+    model::{self, model_id},
+    result::{Of, no_data},
     row::{self, Row},
     search,
 };
 use serde_json::{Value, json};
 
-use super::access::Access;
+use super::{
+    access::Access,
+    learning::{Empty, Results, Whose, judge, learn, rows},
+};
 use crate::{indices::blocking, internal::Failed};
 
 /// How often a model is kept in the index. After a crash, it catches up on what came since.
@@ -34,9 +38,6 @@ const MOST_MISSED: i64 = 1000;
 
 /// The same for one with categories, which needs a search for each.
 const MOST_MISSED_PARTED: i64 = 10;
-
-/// The results of some rows, with their ids.
-pub(super) type Results = Vec<(String, Value)>;
 
 /// What a detector knows.
 #[derive(Debug, Default)]
@@ -52,7 +53,7 @@ pub struct Watch {
 
 #[derive(Debug)]
 struct Known {
-    model: Model,
+    model: Learner,
     /// When it was last kept in the index, and last used.
     kept: i64,
     used: i64,
@@ -133,9 +134,12 @@ impl Look<'_> {
             }
         } else if start < end {
             let rows = self.rows(None, (start, end)).await?;
-            if rows.last().is_some_and(|row| !row.is_whole()) && self.detector.imputation.is_none()
+            let last = rows.last().filter(|row| !row.is_whole());
+            if let Some(row) = last
+                && self.detector.imputation.is_none()
             {
-                error = Some(NO_DATA.to_owned());
+                let times = (row.start, row.end);
+                error = Some(no_data(self.detector.purpose, self.id, times));
             }
             self.take(watch, vec![(None, rows)]).await?;
             watch.covered = end;
@@ -201,7 +205,7 @@ impl Look<'_> {
 
     /// Whether there is memory for one more model after `new` others.
     fn has_room(&self, new: usize) -> bool {
-        let detectors = &self.access.node.detectors;
+        let detectors = &self.access.detectors();
         let used = detectors.used.load(Ordering::Relaxed);
         let wanted = (new + 1) * model::bytes(self.detector);
         used + wanted <= detectors.budget
@@ -213,7 +217,27 @@ impl Look<'_> {
         entity: Option<&Entity>,
         (start, end): (i64, i64),
     ) -> Result<Vec<Row>, Failed> {
-        rows(self.access, self.detector, entity, (start, end)).await
+        rows(
+            self.access,
+            self.detector,
+            entity,
+            (start, end),
+            Empty::Counted,
+        )
+        .await
+    }
+
+    /// The rows of `entity` before `start` that `model` has not seen.
+    async fn missed(
+        &self,
+        entity: Option<&Entity>,
+        model: &Learner,
+        start: i64,
+    ) -> Result<Vec<Row>, Failed> {
+        let every = self.detector.interval.millis();
+        let missed = (start - model.until()).div_euclid(every);
+        let from = start - missed.clamp(0, MOST_MISSED) * every;
+        self.rows(entity, (from, start)).await
     }
 
     /// The model of `entity`, which has to look at a row that begins at `start`, and the rows before that it has to see
@@ -222,30 +246,29 @@ impl Look<'_> {
         &self,
         entity: Option<&Entity>,
         start: i64,
-    ) -> Result<(Model, Vec<Row>), Failed> {
+    ) -> Result<(Learner, Vec<Row>), Failed> {
         let every = self.detector.interval.millis();
         let id = model_id(self.id, entity);
         let kept = self.access.kept(&id).await?;
         let kept = kept.filter(|kept| kept["since"] == self.since);
-        let kept = kept.and_then(|kept| match Model::read(kept["model"].as_str()?) {
-            Ok(model) => Some(model),
-            Err(reason) => {
-                self.access
-                    .node
-                    .detectors
-                    .counts
-                    .damaged
-                    .fetch_add(1, Ordering::Relaxed);
-                tracing::warn!("the model [{id}] cannot be read, a new one is made: {reason}");
-                None
-            }
-        });
+        let purpose = self.detector.purpose;
+        let kept = kept.and_then(
+            |kept| match Learner::read(purpose, kept["model"].as_str()?) {
+                Ok(model) => Some(model),
+                Err(reason) => {
+                    self.access
+                        .detectors()
+                        .counts
+                        .damaged
+                        .fetch_add(1, Ordering::Relaxed);
+                    tracing::warn!("the model [{id}] cannot be read, a new one is made: {reason}");
+                    None
+                }
+            },
+        );
         if let Some(mut model) = kept {
             model.follow(self.detector);
-            let missed = (start - model.until)
-                .div_euclid(every)
-                .clamp(0, MOST_MISSED);
-            let rows = self.rows(entity, (start - missed * every, start)).await?;
+            let rows = self.missed(entity, &model, start).await?;
             return Ok((model, rows));
         }
         let wanted = self.detector.history.max(FEWEST_ROWS);
@@ -260,7 +283,18 @@ impl Look<'_> {
             let first = rows.iter().position(Row::is_whole);
             rows.drain(..first.unwrap_or(rows.len()));
         }
-        Ok((Model::new(self.detector, &id), rows))
+        let learner = Learner::new(self.detector, &id);
+        if purpose == Purpose::Forecast {
+            // Each row has many forecasts.
+            let whose = Whose {
+                id: self.id,
+                entity,
+                task: None,
+            };
+            let (learner, _) = learn(self.access, self.detector, whose, (learner, rows)).await?;
+            return Ok((learner, Vec::new()));
+        }
+        Ok((learner, rows))
     }
 
     /// Gives the models the `rows` of their entities, and writes what they say.
@@ -275,17 +309,15 @@ impl Look<'_> {
                 continue;
             };
             if let Some(known) = watch.models.remove(&entity) {
-                work.push((entity, known, Vec::new(), rows));
+                let before = self.missed(entity.as_ref(), &known.model, first).await?;
+                work.push((entity, known, before, rows));
             } else {
                 let (model, before) = self.model(entity.as_ref(), first).await?;
                 let known = Known {
                     model,
                     kept: 0,
                     used: 0,
-                    _room: Room::new(
-                        &self.access.node.detectors.used,
-                        model::bytes(self.detector),
-                    ),
+                    _room: Room::new(&self.access.detectors().used, model::bytes(self.detector)),
                 };
                 work.push((entity, known, before, rows));
             }
@@ -330,7 +362,7 @@ impl Look<'_> {
         let idle = (IDLE.0 * self.detector.interval.millis()).max(IDLE.1);
         let gone = watch
             .models
-            .extract_if(|_, known| end - known.model.until > idle);
+            .extract_if(|_, known| end - known.model.until() > idle);
         let gone: Vec<_> = gone.collect();
         self.keep_all(gone).await
     }
@@ -380,7 +412,7 @@ impl Watch {
     pub(super) fn models(&self) -> impl Iterator<Item = Shown<'_>> {
         self.models.iter().map(|(entity, known)| Shown {
             entity: entity.as_ref(),
-            until: known.model.until,
+            until: known.model.until(),
             used: known.used,
             kept: known.kept,
             needs: known.model.needs(),
@@ -399,48 +431,4 @@ pub(super) struct Shown<'a> {
     pub used: i64,
     pub kept: i64,
     pub needs: u64,
-}
-
-/// Gives `model` the `rows` and puts the results to `results`. With `with_missing`, rows without documents have one too.
-pub(super) fn judge(
-    of: &Of,
-    model: &mut Model,
-    rows: &[Row],
-    with_missing: bool,
-    results: &mut Results,
-) {
-    // Looking at the same rows again writes the same documents.
-    let whose: Vec<&str> = of.task.into_iter().chain(of.model).collect();
-    let whose = whose.join(":");
-    for row in rows {
-        let judged = model.take(of.detector, row);
-        let at = now();
-        let result = match &judged {
-            Some(judged) => of.result(row, judged, at),
-            None if with_missing => of.error(row, NO_DATA, at),
-            _ => continue,
-        };
-        results.push((format!("{whose}:{}", row.end), result));
-    }
-}
-
-/// The rows of `entity` from `start` to before `end`, in as many searches as it takes.
-pub(super) async fn rows(
-    access: &Access,
-    detector: &Definition,
-    entity: Option<&Entity>,
-    (start, end): (i64, i64),
-) -> Result<Vec<Row>, Failed> {
-    let piece = search::MOST_ROWS * detector.interval.millis();
-    let mut rows = Vec::new();
-    let mut at = start;
-    while at < end {
-        let to = end.min(at + piece);
-        let answer = access
-            .search(detector, &search::rows(detector, entity, (at, to)))
-            .await?;
-        rows.extend(row::rows(detector, &answer, (at, to)));
-        at = to;
-    }
-    Ok(rows)
 }

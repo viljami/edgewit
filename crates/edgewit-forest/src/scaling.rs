@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    caster::Ranges,
     deviation::Deviation,
     numbers::{count, narrow},
 };
@@ -21,6 +22,9 @@ struct Usual {
     spread: Deviation,
     /// Of the deviations of `change`.
     noise: Deviation,
+    /// Of the means of `change`. Detectors were kept without it.
+    #[serde(skip)]
+    drift: Deviation,
 }
 
 impl Usual {
@@ -30,6 +34,7 @@ impl Usual {
             change: Some(Deviation::new(decay)),
             spread: Deviation::new(decay),
             noise: Deviation::new(slow),
+            drift: Deviation::new(slow),
         }
     }
 
@@ -49,6 +54,8 @@ impl Usual {
             known.deviation()
         });
         self.noise.update(deviation);
+        let mean = self.change.as_ref().map_or(0.0, Deviation::mean);
+        self.drift.update(mean);
     }
 
     fn scale(&self) -> f64 {
@@ -109,6 +116,19 @@ impl Scaling {
         plain.collect()
     }
 
+    /// The `ranges` of scaled values as those of plain ones.
+    pub fn place(&self, ranges: &mut Ranges) {
+        for (row, start) in (0..ranges.values.len())
+            .step_by(self.streams.len())
+            .enumerate()
+        {
+            for (at, usual) in self.streams.iter().enumerate() {
+                let shift = usual.value.mean() + count(row) * usual.drift.mean();
+                ranges.place(start + at, narrow(usual.scale()), narrow(shift));
+            }
+        }
+    }
+
     /// How much one is in each stream.
     pub fn scales(&self) -> Vec<f64> {
         self.streams.iter().map(Usual::scale).collect()
@@ -120,6 +140,26 @@ impl Scaling {
             .iter()
             .map(|usual| usual.value.mean())
             .collect()
+    }
+
+    /// How much the values vary.
+    pub fn spreads(&self) -> Vec<f64> {
+        let spreads = self.streams.iter();
+        spreads.map(|usual| usual.spread.mean().abs()).collect()
+    }
+
+    /// How much more a value is than the one before it, for the most part.
+    pub fn drifts(&self) -> Vec<Deviation> {
+        self.streams
+            .iter()
+            .map(|usual| usual.drift.clone())
+            .collect()
+    }
+
+    pub fn set_drifts(&mut self, drifts: &[Deviation]) {
+        for (usual, drift) in self.streams.iter_mut().zip(drifts) {
+            usual.drift.clone_from(drift);
+        }
     }
 
     /// How much the change from one value to the next varies.

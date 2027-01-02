@@ -86,11 +86,6 @@ impl Period {
 
 impl std::fmt::Display for Period {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{{interval={}, unit={}}}",
-            self.interval,
-            self.unit_name()
-        )
+        write!(f, "{} {}", self.interval, self.unit_name().to_lowercase())
     }
 }

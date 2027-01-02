@@ -1,22 +1,27 @@
 //! Anomaly detection (ADR 0346): `_plugins/_anomaly_detection`, as OpenSearch's plugin answers it. What a detector is,
 //! searches and says is `edgewit-detector`; here are the API ([`api`], [`jobs`], [`validate`], [`preview`], [`listed`],
-//! [`results`], [`profile`]), the file of the detectors ([`store`]), their requests to the cluster ([`access`]), the job
+//! [`results`], [`profile`], [`stats`]), the file of the detectors ([`store`]), their requests to the cluster ([`access`]), the job
 //! that starts what is due ([`job`]), one detector that watches documents come in ([`live`]) and one that looks at old
 //! ones ([`past`]).
 
-mod access;
+pub(crate) mod access;
+pub mod advise;
 pub mod api;
 mod check;
 pub mod job;
 pub mod jobs;
+mod learning;
 pub mod listed;
 mod live;
 mod past;
 pub mod preview;
 pub mod profile;
 pub mod results;
+pub mod stats;
 pub mod store;
+mod trial;
 pub mod validate;
+pub(crate) mod written;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -29,6 +34,7 @@ use axum::{
     http::{Method, Uri},
 };
 use edgewit_core::{error::IndexError, search::request};
+use edgewit_detector::definition::Purpose;
 use edgewit_security::user::User;
 use serde_json::Value;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -40,9 +46,10 @@ use crate::{
 
 /// The start of the paths.
 pub const PATH: &str = "/_plugins/_anomaly_detection";
+pub const FORECAST_PATH: &str = "/_plugins/_forecast";
 
-type Params = Query<Vec<(String, String)>>;
-type Who = Option<Extension<Caller>>;
+pub(crate) type Params = Query<Vec<(String, String)>>;
+pub(crate) type Who = Option<Extension<Caller>>;
 
 /// What the node keeps for its detectors between requests and runs.
 #[derive(Debug, Default)]
@@ -53,7 +60,7 @@ pub struct Detectors {
     running: Mutex<HashSet<String>>,
     /// What the detectors that watch know, by their ids. Only the cluster manager has some.
     watches: Mutex<HashMap<String, Arc<tokio::sync::Mutex<live::Watch>>>>,
-    counts: profile::Counts,
+    counts: stats::Counts,
     /// The bytes that the models may take in memory, and those that they take.
     budget: usize,
     used: Arc<AtomicUsize>,
@@ -86,6 +93,23 @@ impl Detectors {
         }
     }
 
+    /// Those of `node` that have this `purpose`.
+    #[must_use]
+    pub const fn of(node: &Node, purpose: Purpose) -> &Arc<Self> {
+        match purpose {
+            Purpose::Detect => &node.detectors,
+            Purpose::Forecast => &node.forecasters,
+        }
+    }
+
+    /// The start of the paths of those with this `purpose`.
+    const fn path(purpose: Purpose) -> &'static str {
+        match purpose {
+            Purpose::Detect => PATH,
+            Purpose::Forecast => FORECAST_PATH,
+        }
+    }
+
     /// Marks `id` as running until the result is dropped; `None` when it runs already.
     fn run(self: &Arc<Self>, id: &str) -> Option<Running> {
         held(&self.running).insert(id.to_owned()).then(|| Running {
@@ -115,10 +139,10 @@ impl Drop for Running {
     }
 }
 
-const GET: [Method; 1] = [Method::GET];
-const POST: [Method; 1] = [Method::POST];
-const READ: [Method; 2] = [Method::GET, Method::POST];
-const ONE: [Method; 3] = [Method::GET, Method::PUT, Method::DELETE];
+pub(crate) const GET: [Method; 1] = [Method::GET];
+pub(crate) const POST: [Method; 1] = [Method::POST];
+pub(crate) const READ: [Method; 2] = [Method::GET, Method::POST];
+pub(crate) const ONE: [Method; 3] = [Method::GET, Method::PUT, Method::DELETE];
 
 /// The routes.
 pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
@@ -146,6 +170,7 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(documented(&READ, routes!(results::top, results::top_post)))
         .routes(documented(&POST, routes!(validate::validate)))
         .routes(documented(&POST, routes!(validate::validate_part)))
+        .routes(documented(&POST, routes!(advise::suggest)))
         .routes(documented(&POST, routes!(preview::preview)))
         .routes(documented(&POST, routes!(preview::preview_stored)))
         .routes(documented(
@@ -162,12 +187,14 @@ pub(crate) fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             &READ,
             routes!(profile::profile_part, profile::profile_part_post),
         ))
-        .routes(documented(&GET, routes!(profile::stats)))
-        .routes(documented(&GET, routes!(profile::stats_part)))
+        .routes(documented(&GET, routes!(stats::stats)))
+        .routes(documented(&GET, routes!(stats::stats_part)))
+        .routes(documented(&GET, routes!(stats::stats_of)))
+        .routes(documented(&GET, routes!(stats::stats_part_of)))
 }
 
 /// Checks that `query` has no parameter that is not in `allowed`, and says whether the answer is to be pretty.
-fn checked(
+pub(crate) fn checked(
     uri: &Uri,
     query: &[(String, String)],
     allowed: &[&str],
@@ -195,7 +222,7 @@ pub(crate) fn parse(body: &[u8]) -> Result<Value, OpenSearchError> {
 }
 
 /// The caller, as whom a detector searches. None when security is off.
-fn user(node: &Node, caller: Who) -> Result<Option<User>, OpenSearchError> {
+pub(crate) fn user(node: &Node, caller: Who) -> Result<Option<User>, OpenSearchError> {
     if !node.forwarder.secured {
         return Ok(None);
     }

@@ -12,6 +12,7 @@ pub(super) fn action(method: &str, path: &[&str]) -> Access {
         ["_transform", rest @ ..] => transforms(method, rest),
         ["_sm", "policies", rest @ ..] => snapshot_management(method, rest),
         ["_anomaly_detection", rest @ ..] => anomaly_detection(method, rest),
+        ["_forecast", rest @ ..] => forecasts(method, rest),
         ["_alerting", rest @ ..] => alerting(method, rest),
         ["_security_analytics", rest @ ..] => security_analytics::action(method, rest),
         ["_notifications", rest @ ..] => notifications(method, rest),
@@ -162,6 +163,7 @@ fn anomaly_detection(method: &str, rest: &[&str]) -> Access {
             (["count" | "match"], _) => "cluster:admin/opendistro/ad/detector/info",
             (["_search"], _) => "cluster:admin/opendistro/ad/detector/search",
             (["_validate", ..], _) => "cluster:admin/opendistro/ad/detector/validate",
+            (["_suggest", _], _) => "cluster:admin/opendistro/ad/detector/suggest",
             (["_preview"] | [_, "_preview"], _) => "cluster:admin/opendistro/ad/detector/preview",
             (["tasks", "_search"], _) => "cluster:admin/opendistro/ad/tasks/search",
             (["results"], "DELETE") => "cluster:admin/opendistro/ad/results/delete",
@@ -384,3 +386,32 @@ pub(super) fn forwarding(method: &str, rest: &[&str]) -> &'static str {
 
 #[cfg(test)]
 mod tests;
+
+/// What a request to `/_plugins/_forecast` and the segments `rest` needs.
+fn forecasts(method: &str, rest: &[&str]) -> Access {
+    let action = match (rest, method) {
+        (["stats", ..] | [_, "stats", ..], _) => "cluster:admin/plugin/forecast/forecaster/stats",
+        (["forecasters", rest @ ..], method) => match (rest, method) {
+            ([], "POST") | ([_], "PUT") => "cluster:admin/plugin/forecast/forecaster/write",
+            (["count" | "match"], _) => "cluster:admin/plugin/forecast/forecaster/info",
+            (["_search"], _) => "cluster:admin/plugin/forecast/forecasters/search",
+            (["_validate", ..], _) => "cluster:admin/plugin/forecast/forecaster/validate",
+            (["_suggest", _], _) => "cluster:admin/plugin/forecast/forecaster/suggest",
+            (["tasks", "_search"], _) => "cluster:admin/plugin/forecast/tasks/search",
+            ([_, "results", "_topForecasts"], _) => {
+                "cluster:admin/plugin/forecast/result/topForecasts"
+            }
+            ([_, "_start" | "_stop"], _) => {
+                "cluster:admin/plugin/forecast/forecaster/jobmanagement"
+            }
+            ([_, "_run_once"], _) => "cluster:admin/plugin/forecast/forecaster/runOnce",
+            ([_], "GET" | "HEAD") | ([_, "_profile", ..], _) => {
+                "cluster:admin/plugin/forecast/forecasters/get"
+            }
+            ([_], "DELETE") => "cluster:admin/plugin/forecast/forecaster/delete",
+            _ => UNCLASSIFIED,
+        },
+        _ => UNCLASSIFIED,
+    };
+    cluster(&[action])
+}
