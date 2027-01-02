@@ -8,7 +8,7 @@
 
 
 
-| Field types | sorting and `docvalue_fields` on ranges such as `date_range`, which OpenSearch answers with the bytes it stores or a 500; `semantic`, `sparse_vector`, `star_tree` |
+| Field types | sorting and `docvalue_fields` on ranges such as `date_range`, which OpenSearch answers with the bytes it stores or a 500; `sparse_vector`, `star_tree` |
 
 | Mapping parameters | `recovery_source_enabled` and `recovery_source_excludes` in `_source`; a `fielddata_frequency_filter` that leaves words out; `index_options: freqs` on `keyword` |
 
@@ -31,7 +31,7 @@
 | Notifications to Amazon SNS and SES | `sns`, `ses_account` (406); the other [channels](../../guides/notifications/) work |
 
 | Alerting | Destinations; the other [monitors](../../guides/alerting/) work |
-| Neural search | the processor `text_image_embedding`, `sparse_vector` and `semantic` fields, the analyzer `mbert-uncased`; [search by meaning](../../guides/semantic-search/) and [`neural_sparse`](../../guides/sparse-search/) work |
+| Neural search | the processor `text_image_embedding`, `sparse_vector` fields, the analyzer `mbert-uncased`; [search by meaning](../../guides/semantic-search/) and [`neural_sparse`](../../guides/sparse-search/) work |
 
 | ML Commons | models in the node other than [embedding models like BERT](../../guides/models-inside-edgewit/), `_batch_predict`; `_execute/metrics_correlation`, which needs PyTorch; [algorithms that learn from rows](../../guides/learn-from-rows/) work; `output_processors` and `mcp_connectors` of [agents](../../guides/agents/); [models over the network](../../guides/models/) work |
 | [Anomaly detection](../../guides/anomaly-detection/) | `_suggest`, insights, `source_type: PPL`, indices of other clusters, `flatten_custom_result_index`, the settings `plugins.anomaly_detection.*`; forecasting |

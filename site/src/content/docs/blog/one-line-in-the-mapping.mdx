@@ -1,0 +1,59 @@
+---
+title: 'One line in the mapping'
+description: 'The field type semantic embeds its own text. What used to take a pipeline, a vector field and a model in every query is a model_id in the mapping.'
+date: 2027-01-02T12:00:00+02:00
+authors: edgewit
+tags: [release]
+excerpt: 'Search by meaning used to take four things that had to agree with each other. Now it takes one.'
+---
+
+Search by meaning works in Edgewit since 22.7.0, and it takes four things. A pipeline that has a model embed the text. A vector field with the length of that model's vectors. An index setting that names the pipeline. And the model once more, in every
+query. Forget the setting, and documents come in without vectors. Nobody notices until somebody asks.
+
+Since vNEXT it takes this:
+
+```json
+{ "mappings": { "properties": {
+  "note": { "type": "semantic", "model_id": "embedder" }
+} } }
+```
+
+You write notes and you ask for them:
+
+```json
+{ "query": { "neural": { "note": { "query_text": "engine is overheating" } } } }
+```
+
+It finds "Motor too hot to touch after an hour".
+
+## What Edgewit does with that line
+
+It asks what the model is. One that makes vectors gets a vector field of the right length, one that finds words a field for words with weights. `GET /notes/_mapping` shows it beside the note, as `note_semantic_info`.
+
+Each document has its text embedded after all pipelines ran, so a pipeline that cleans the text still works. Ten documents go into one request to the model, and a setting changes that.
+
+The note is still a text. `match` finds its words, `highlight` marks them, and a `hybrid` query takes both ways at once.
+
+## Manuals are longer than notes
+
+A model reads a few hundred words. `"chunking": true` cuts a text, embeds each part, and finds the document by its best one. The query stays the same:
+
+```json
+{ "manual": { "type": "semantic", "model_id": "embedder", "chunking": true } }
+```
+
+Before, this was a second processor, a nested field and a nested query.
+
+## Two things we did differently
+
+The type is OpenSearch's, and we compared the two servers with the same stand-in for a model: 84 mappings, 30 writes, 75 searches. Two answers we did not copy.
+
+When one text of a `_bulk` is a number, or the model refuses it, OpenSearch fails the whole request. Edgewit fails that document, and those that went to the model in the same request, and writes the others.
+
+And a search over several indices can have one that cuts its texts, one that does not, and one without the field. Each gets the query that fits it. An index that you may not read is not part of this at all: the model comes from its mapping, so Edgewit
+looks only at the mappings of indices that are yours to search.
+
+## When to keep the pipeline
+
+When you want two vectors of one text, or a vector field with settings of its own, or the text of several fields embedded as one. [Search by meaning](../../guides/semantic-search/) has both ways. Existing pipelines and `neural` queries on vector fields
+work as they did.
