@@ -656,3 +656,11 @@ Map d = new TreeMap(); d[1] = 1; d['x'] = 5
 => runtime error at 34 in 33..43, class_cast_exception: class java.lang.Integer cannot be cast to class java.lang.String (java.lang.Integer and java.lang.String are in module java.base of loader 'bootstrap')
 Map d = new TreeMap(); d['x'] = 1; d[1] = 5
 => runtime error at 36 in 35..43, class_cast_exception: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+Vector v = new Vector(); v.add(1); return v
+=> [1]
+Vector v = new Vector([1, 2]); List l = v; return l.size()
+=> 2
+TreeMap m = new TreeMap(); m.put('b', 1); m.put('a', 2); def c = m.clone(); m.put('c', 3); return c
+=> {a=2, b=1}
+BigInteger.valueOf(3).modPow(BigInteger.valueOf(5), BigInteger.valueOf(7))
+=> 5

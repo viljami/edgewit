@@ -692,3 +692,19 @@ def a = 1.5; def b = a; return a === b
 => true
 def a = 1.5; return a === a
 => true
+int i = 1; def d = 2; byte b = i << d; return b
+=> runtime error at 31 in 27..39, class_cast_exception: Cannot cast from: int to byte
+int i = 1; def d = 2; def x = i >> d; return x
+=> 0
+int i = 1; def d = 2L; return i << d
+=> 4
+def x = 1; -x; return 1
+=> compile error at 11 in 0..23, illegal_argument_exception: not a statement: result not used from subtraction operation [-]
+def x = 1; x + 1; return 1
+=> compile error at 11 in 0..26, illegal_argument_exception: not a statement: result not used from addition operation [+]
+def x = 1; x == 1 ? 1 : 2; return 1
+=> compile error at 11 in 0..35, illegal_argument_exception: not a statement: result not used from conditional operation [?:]
+int i = 1; byte b = i + i; return b
+=> compile error at 20 in 0..35, class_cast_exception: Cannot cast from [int] to [byte].
+int i = 1; int j = 2; byte b = i << j; return b
+=> compile error at 31 in 6..47, class_cast_exception: Cannot cast from [int] to [byte].

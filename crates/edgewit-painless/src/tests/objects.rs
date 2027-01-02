@@ -14,7 +14,7 @@ use crate::{
     },
     run::Limits,
     types::Type,
-    value::{Object, Value, show},
+    value::{Object, Value, equal, show},
 };
 
 fn facts(class: &'static str, of: Vec<Value>) -> Value {
@@ -133,4 +133,18 @@ fn only_conditions_have_monitors() {
         "invalid declaration: cannot resolve type [org.opensearch.commons.alerting.model.Monitor]"
     );
     assert_eq!(told(Some("trigger"), CTX, watched(), script), "null");
+}
+
+#[test]
+fn a_number_falls_with_its_distance_beyond_the_offset() {
+    let fallen = |script| told(Some("score"), "Map", Value::Null, script);
+    assert_eq!(fallen("decayNumericLinear(1, 4, 2, 0.5, 7)"), "0.5");
+    assert_eq!(fallen("decayNumericLinear(1, 4, 2, 0.5, 2.5)"), "1.0");
+}
+
+#[test]
+fn bytes_are_equal_when_each_is() {
+    let bytes = |of: &[u8]| Value::object(Object::Bytes(of.into()));
+    assert!(equal(&bytes(b"ab"), &bytes(b"ab")));
+    assert!(!equal(&bytes(b"ab"), &bytes(b"ac")));
 }

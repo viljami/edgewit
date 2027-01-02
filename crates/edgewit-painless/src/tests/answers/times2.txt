@@ -164,3 +164,39 @@ def r = []; for (f in [ChronoField.NANO_OF_SECOND, ChronoField.NANO_OF_DAY, Chro
 => [[NanoOfSecond, false, true, Nanos, Seconds, -15], [NanoOfDay, false, true, Nanos, Days, -14], [MicroOfSecond, false, true, Micros, Seconds, -13], [MicroOfDay, false, true, Micros, Days, -12], [MilliOfSecond, false, true, Millis, Seconds, -11], [MilliOfDay, false, true, Millis, Days, -10], [SecondOfMinute, false, true, Seconds, Minutes, -9], [SecondOfDay, false, true, Seconds, Days, -8], [MinuteOfHour, false, true, Minutes, Hours, -7], [MinuteOfDay, false, true, Minutes, Days, -6], [HourOfAmPm, false, true, Hours, HalfDays, -5], [ClockHourOfAmPm, false, true, Hours, HalfDays, -4], [HourOfDay, false, true, Hours, Days, -3], [ClockHourOfDay, false, true, Hours, Days, -2], [AmPmOfDay, false, true, HalfDays, Days, -1], [DayOfWeek, true, false, Days, Weeks, 0], [AlignedDayOfWeekInMonth, true, false, Days, Weeks, 1], [AlignedDayOfWeekInYear, true, false, Days, Weeks, 2], [DayOfMonth, true, false, Days, Months, 3], [DayOfYear, true, false, Days, Years, 4], [EpochDay, true, false, Days, Forever, 5], [AlignedWeekOfMonth, true, false, Weeks, Months, 6], [AlignedWeekOfYear, true, false, Weeks, Years, 7], [MonthOfYear, true, false, Months, Years, 8], [ProlepticMonth, true, false, Months, Forever, 9], [YearOfEra, true, false, Years, Forever, 10], [Year, true, false, Years, Forever, 11], [Era, true, false, Eras, Forever, 12], [InstantSeconds, false, false, Seconds, Forever, 13], [OffsetSeconds, false, false, Seconds, Forever, 14]]
 def r = []; for (s in ["2024-02-29T12:34:00+02", "2024-02-29T12:34:00+02:3", "2024-02-29T12:34:00+02:", "2024-02-29T12:34:00+2", "2024-02-29T12:34:00+02:30:1", "2024-02-29T12:34:00+02:30:15", "2024-02-29T12:34:00+0230", "2024-02-29T12:34:00+02:00", "2024-02-29T12:34:00+00", "2024-02-29T12:34:00+02:30:"]) { try { r.add("" + Instant.parse(s)) } catch (Exception e) { r.add(e.getMessage()) } try { r.add("" + OffsetDateTime.parse(s)) } catch (Exception e) { r.add(e.getMessage()) } try { r.add("" + ZonedDateTime.parse(s)) } catch (Exception e) { r.add(e.getMessage()) } } return r
 => [Text '2024-02-29T12:34:00+02' could not be parsed at index 19, 2024-02-29T12:34+02:00, 2024-02-29T12:34+02:00, Text '2024-02-29T12:34:00+02:3' could not be parsed at index 19, Text '2024-02-29T12:34:00+02:3' could not be parsed, unparsed text found at index 22, Text '2024-02-29T12:34:00+02:3' could not be parsed, unparsed text found at index 22, Text '2024-02-29T12:34:00+02:' could not be parsed at index 19, Text '2024-02-29T12:34:00+02:' could not be parsed, unparsed text found at index 22, Text '2024-02-29T12:34:00+02:' could not be parsed, unparsed text found at index 22, Text '2024-02-29T12:34:00+2' could not be parsed at index 19, Text '2024-02-29T12:34:00+2' could not be parsed at index 19, Text '2024-02-29T12:34:00+2' could not be parsed at index 19, Text '2024-02-29T12:34:00+02:30:1' could not be parsed, unparsed text found at index 25, Text '2024-02-29T12:34:00+02:30:1' could not be parsed, unparsed text found at index 25, Text '2024-02-29T12:34:00+02:30:1' could not be parsed, unparsed text found at index 25, 2024-02-29T10:03:45Z, 2024-02-29T12:34+02:30:15, 2024-02-29T12:34+02:30:15, Text '2024-02-29T12:34:00+0230' could not be parsed at index 19, Text '2024-02-29T12:34:00+0230' could not be parsed, unparsed text found at index 22, Text '2024-02-29T12:34:00+0230' could not be parsed, unparsed text found at index 22, 2024-02-29T10:34:00Z, 2024-02-29T12:34+02:00, 2024-02-29T12:34+02:00, Text '2024-02-29T12:34:00+00' could not be parsed at index 19, 2024-02-29T12:34Z, 2024-02-29T12:34Z, Text '2024-02-29T12:34:00+02:30:' could not be parsed, unparsed text found at index 25, Text '2024-02-29T12:34:00+02:30:' could not be parsed, unparsed text found at index 25, Text '2024-02-29T12:34:00+02:30:' could not be parsed, unparsed text found at index 25]
+LocalDate.of(-5, 2, 1).with(ChronoField.YEAR_OF_ERA, 3).toString()
+=> -0002-02-01
+LocalDate.of(1, 2, 1).with(ChronoField.YEAR_OF_ERA, 3).toString()
+=> 0003-02-01
+LocalDate.of(2024, 1, 1).with(ChronoField.YEAR_OF_ERA, 0)
+=> runtime error at 41 in 0..57, date_time_exception: Invalid value for YearOfEra (valid values 1 - 999999999/1000000000): 0
+LocalDate.of(2024, 7, 17).with(IsoFields.WEEK_BASED_YEAR, 2021).toString()
+=> 2021-07-21
+LocalDate.of(2020, 12, 31).with(IsoFields.WEEK_BASED_YEAR, 2021).toString()
+=> 2021-12-30
+LocalDate.of(2024, 1, 1).with(IsoFields.WEEK_BASED_YEAR, 1000000000)
+=> runtime error at 39 in 0..68, date_time_exception: Invalid value for WeekBasedYear (valid values -999999999 - 999999999): 1000000000
+ZoneOffset.of('02')
+=> runtime error at 10 in 0..19, date_time_exception: Invalid ID for ZoneOffset, plus/minus not found when expected: 002
+ZoneOffset.of('02:00')
+=> runtime error at 10 in 0..22, date_time_exception: Invalid ID for ZoneOffset, non numeric characters found: 02:00
+ZoneOffset.of('0200')
+=> runtime error at 10 in 0..21, date_time_exception: Invalid ID for ZoneOffset, invalid format: 0200
+ZoneOffset.of('x')
+=> runtime error at 10 in 0..18, date_time_exception: Invalid ID for ZoneOffset, invalid format: x
+ZoneOffset.of('0a')
+=> runtime error at 10 in 0..19, date_time_exception: Invalid ID for ZoneOffset, non numeric characters found: 00a
+ZoneOffset.of('+a')
+=> runtime error at 10 in 0..19, date_time_exception: Invalid ID for ZoneOffset, non numeric characters found: +0a
+ZoneOffset.of('0203040')
+=> runtime error at 10 in 0..24, date_time_exception: Invalid ID for ZoneOffset, plus/minus not found when expected: 0203040
+ZoneOffset.of('02:03:04x')
+=> runtime error at 10 in 0..26, date_time_exception: Invalid ID for ZoneOffset, non numeric characters found: 02:03:04x
+ZoneOffset.of('+02-03')
+=> runtime error at 10 in 0..23, date_time_exception: Invalid ID for ZoneOffset, colon not found when expected: +02-03
+ZoneOffset.of('+2:003')
+=> runtime error at 10 in 0..23, date_time_exception: Invalid ID for ZoneOffset, non numeric characters found: +2:003
+ZoneOffset.of('+02:03-04')
+=> runtime error at 10 in 0..26, date_time_exception: Invalid ID for ZoneOffset, colon not found when expected: +02:03-04
+ZoneOffset.of('+2').toString() + ZoneOffset.of('-0230') + ZoneOffset.of('+02:00:30') + ZoneOffset.of('+020030') + ZoneOffset.of('-02:30')
+=> +02:00-02:30+02:00:30+02:00:30-02:30
