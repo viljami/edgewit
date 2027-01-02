@@ -110,7 +110,9 @@
 
 | `PUT /_plugins/_query/settings` | [Switches SQL or PPL off](../../guides/sql/#switch-a-language-off) (25.6.0) |
 
-| `GET /_plugins/_query/_datasources`, `GET`, `DELETE …/{name}` | An empty list: SQL and PPL read indices only (25.6.0) |
+| `GET`, `POST`, `PUT`, `PATCH /_plugins/_query/_datasources`, `GET`, `DELETE …/{name}` | [Prometheus servers whose metrics PPL reads](../../guides/prometheus-in-ppl/) (vNEXT) |
+
+| `POST /_plugins/_directquery/_query/{source}`, `GET`, `POST`, `DELETE /_plugins/_directquery/_resources/{source}/{path}` | [PromQL, and the labels, rules, alerts and silences](../../guides/prometheus-in-ppl/#ask-in-promql) of a data source (vNEXT) |
 
 | `GET`, `POST [/{index}]/_validate/query` | Whether a query is valid; with `explain`, each index's query [as Lucene shows it](../../guides/how-a-query-is-read/) (`multi_match`, dates and missing fields as in OpenSearch since 19.2.0), without the `dls` filter of the user's roles (3.55.0). In a cluster too, on the shards' nodes (3.45.0) |
 

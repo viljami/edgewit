@@ -5,7 +5,7 @@
 		"date": "2026-12-26"
 	},
 	"total": 774,
-	"served": 762,
+	"served": 764,
 	"areas": [
 		{
 			"area": "core",
@@ -154,11 +154,8 @@
 		{
 			"area": "query",
 			"total": 5,
-			"served": 3,
-			"missing": [
-				"POST /_plugins/_query/_datasources",
-				"PUT /_plugins/_query/_datasources"
-			]
+			"served": 5,
+			"missing": []
 		},
 		{
 			"area": "remote_store",
