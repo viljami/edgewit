@@ -41,8 +41,8 @@ and takes away what it made. Its code (Apache 2.0) was read, and its answers wer
 - **Not shown:** `user` in a template, `provisioned_by` in what a workflow made. `filter_by_backend_roles` is not there.
 - **The names of models and groups are checked when the step is carried out,** not when the template is kept.
 - **Left out:** the templates for `multimodal_search` and `multimodal_search_with_bedrock_titan` (Edgewit has no `text_image_embedding`
-  processor), and for `agentic_search_with_flow_agent`, `agentic_search_with_conversational_agent` and `conversational-search-with-bedrock-rag-tool`
-  (there is no agentic search, and the last one needs a retired model).
+  processor), and for `conversational-search-with-bedrock-rag-tool`, which needs a retired model. Those for agentic search came with
+  [ADR 0506](0506-searches-that-an-agent-writes.md).
 
 ## Alternatives
 

@@ -603,6 +603,8 @@ answer calls one, `prompt` writes what the model reads, `chat` goes from an answ
 and `output` read a tool's parameters and write what it found. `edgewit-ml` keeps the agents (`agent`, `registry::agents`). In
 `crates/edgewit`, `ml::agents::run` goes through the tools, `plan` lets another agent do each step, `tools` runs each as the user who asks, with requests to the node's own API,
 `talk` keeps the conversation (`ml::memory::chat`), and `execute` answers at once or leaves the answer in a task.
+For agentic search (ADR 0506), `edgewit_agents::planner` has the tool that writes a query and `searching` reads what an agent answers, `search_pipeline::request::agentic` in the core puts the query in the
+place of the question, and `ml::agents::searching` runs the agent in between.
 The MCP server (ADR 0352) lends the same tools to other programs: `edgewit_agents::mcp` reads and writes its messages, `edgewit-ml` keeps
 what is served (`served`), and `ml::agents::server` answers.
 
