@@ -41,7 +41,7 @@ fn named(names: &[&str]) -> BTreeMap<String, Alias> {
 fn run(indices: &mut Indices, actions: &Value) -> Result<Vec<String>, IndexError> {
     let body = json!({ "actions": actions }).to_string();
     let actions = parse_actions(body.as_bytes()).expect("actions");
-    let deleted = apply(indices, &actions, |_| Ok(()))?;
+    let deleted = apply(indices, &actions, |_| Ok(()), |_| Ok(()))?;
     Ok(deleted.into_iter().map(|meta| meta.name).collect())
 }
 

@@ -21,3 +21,46 @@ fn a_dotted_encryption_setting(#[case] name: &str, #[case] raw: &str, #[case] ex
     apply(&[var], &mut table).unwrap();
     assert_eq!(table["encryption"][name], expected);
 }
+
+/// Names keep their dots, and their case where the variable keeps it. A variable wins over the file.
+#[test]
+fn whom_a_user_may_act_as() {
+    let mut table: Table = toml::from_str(
+        "[security.authcz.rest_impersonation_user]\nboss = [\"old\"]\n\"o.p\" = [\"kept\"]\n",
+    )
+    .unwrap();
+    let vars = [
+        (
+            "plugins.security.authcz.rest_impersonation_user.Jo.Doe",
+            "ann, team-*",
+        ),
+        (
+            "EDGEWIT_SECURITY__AUTHCZ__REST_IMPERSONATION_USER__BOSS",
+            "bob",
+        ),
+    ];
+
+    apply(
+        &vars.map(|(name, raw)| (name.to_owned(), raw.to_owned())),
+        &mut table,
+    )
+    .unwrap();
+
+    let expected: Table = toml::from_str(
+        "boss = [\"bob\"]\n\"o.p\" = [\"kept\"]\n\"Jo.Doe\" = [\"ann\", \"team-*\"]\n",
+    )
+    .unwrap();
+    assert_eq!(
+        table["security"]["authcz"]["rest_impersonation_user"],
+        Value::Table(expected)
+    );
+}
+
+#[test]
+fn without_a_variable_nobody_acts_as_another() {
+    let mut table = Table::new();
+
+    apply(&[], &mut table).unwrap();
+
+    assert!(table.is_empty());
+}

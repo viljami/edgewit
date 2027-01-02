@@ -90,6 +90,25 @@ async fn a_user_of_the_directory_signs_in(
     assert_eq!(found.as_deref(), expected);
 }
 
+/// Without a password: for somebody who may act as the user.
+#[rstest]
+#[case::one("users", "ann", json!({}), Some("ann"))]
+#[case::unknown("users", "nobody", json!({}), None)]
+#[case::no_such_domain("others", "ann", json!({}), None)]
+#[case::away("users", "ann", json!({"password": "wrong"}), None)]
+#[tokio::test]
+async fn a_user_is_found_by_name(
+    #[case] domain: &str,
+    #[case] name: &str,
+    #[case] more: Value,
+    #[case] expected: Option<&str>,
+) {
+    let host = format!("127.0.0.1:{}", fake_port().await);
+    let directories = there(&settings(&host, &more), None);
+    let found = directories.find(domain, name).await;
+    assert_eq!(found.map(|user| user.name).as_deref(), expected);
+}
+
 async fn fake_port() -> u16 {
     Fake::start(None, false).await.port
 }

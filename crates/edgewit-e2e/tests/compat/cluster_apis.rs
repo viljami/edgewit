@@ -5,6 +5,7 @@
 
 use edgewit_e2e::opensearch_version;
 use reqwest::StatusCode;
+use rstest::rstest;
 use serde_json::{Value, json};
 
 use crate::{
@@ -128,6 +129,27 @@ async fn cluster_settings_are_set_shown_and_removed() {
             "persistent setting [edgewit.no_such_setting], not recognized".to_owned()
         )
     );
+}
+
+/// Those of OpenSearch's security plugin are unknown to a node without it.
+#[rstest]
+#[case::lifting("plugins.security.dfm_empty_overrides_all")]
+#[case::blocking("plugins.security.dls.write_blocked")]
+#[tokio::test]
+async fn settings_of_security_are_unknown_without_it(#[case] name: &str) {
+    let body = json!({"transient": {name: true}}).to_string();
+
+    let (status, answer) = call("PUT", "/_cluster/settings", Some(&body)).await;
+    let all = "/_cluster/settings?include_defaults=true&flat_settings=true";
+    let (_, shown) = call("GET", all, None).await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        answer["error"]["reason"],
+        format!("transient setting [{name}], not recognized")
+    );
+    let defaults = shown["defaults"].as_object().expect("defaults");
+    assert!(!defaults.is_empty() && !defaults.contains_key(name));
 }
 
 /// One node cannot assign a replica, so a wait for green ends with the timeout: 408 and `timed_out`.

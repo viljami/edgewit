@@ -2,7 +2,7 @@
 
 use rstest::rstest;
 
-use super::{Policy, Refusal, Strength, hash, is_supported, sign, verify};
+use super::{Policy, Refusal, Shape, Strength, hash, is_supported, sign, verify};
 use crate::fixtures::{HASH, PASSWORD};
 
 #[test]
@@ -55,6 +55,7 @@ fn a_minimum_length_and_a_maximum_apply() {
     let policy = Policy {
         min_length: Some(30),
         strength: Strength::Fair,
+        shape: None,
     };
 
     assert_eq!(
@@ -65,6 +66,39 @@ fn a_minimum_length_and_a_maximum_apply() {
         policy.check("kirk", &"x7".repeat(51)),
         Err(Refusal::TooLong)
     );
+}
+
+/// The shape is asked after the length and before the score.
+#[rstest]
+#[case::fitting("kirk", "Correct-Horse-Battery-9", Ok(()))]
+#[case::too_short("kirk", "", Err(Refusal::TooShort))]
+#[case::another_shape(
+    "kirk",
+    "correct-Horse-Battery-9",
+    Err(Refusal::Misshapen("must start with a C"))
+)]
+#[case::weak("kirk", "C", Err(Refusal::Weak))]
+fn a_password_has_the_asked_shape(
+    #[case] user: &str,
+    #[case] password: &str,
+    #[case] expected: Result<(), Refusal>,
+) {
+    let shape = Shape {
+        fits: Box::new(|password| password.starts_with('C')),
+        message: "must start with a C".to_owned(),
+    };
+    assert_eq!(format!("{shape:?}"), r#"Shape("must start with a C")"#);
+    let policy = Policy {
+        shape: Some(Box::leak(Box::new(shape))),
+        ..Policy::default()
+    };
+
+    let checked = policy.check(user, password);
+
+    assert_eq!(checked, expected);
+    if let Err(refusal @ Refusal::Misshapen(_)) = checked {
+        assert_eq!(refusal.to_string(), "must start with a C");
+    }
 }
 
 #[test]

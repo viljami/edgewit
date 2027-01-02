@@ -23,7 +23,7 @@ fn put(path: &str, body: &str) -> Result<Value, IndexError> {
     let kind = kind.unwrap();
     let index = kind.checked_sub(1).map(|at| parts[at]);
     let action = read(index, parts.get(kind + 1).copied(), body.as_bytes())?;
-    apply(&mut indices, &[action], |_| Ok(()))?;
+    apply(&mut indices, &[action], |_| Ok(()), |_| Ok(()))?;
     let with_aliases = indices.values().filter(|meta| !meta.aliases.is_empty());
     let shown = with_aliases.map(|meta| {
         let aliases = meta.aliases.iter();
