@@ -338,6 +338,7 @@ mod search_url;
 mod search_url_suggest;
 mod search_windows;
 mod searchable_snapshots;
+mod semantic_fields;
 mod settings_api;
 mod settings_defaults;
 mod shape_aggs;

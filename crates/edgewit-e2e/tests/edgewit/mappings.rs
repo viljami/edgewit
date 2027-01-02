@@ -33,9 +33,9 @@ async fn create_keeps_dynamic_on_object_field() {
 }
 
 #[rstest]
-#[case::semantic(
-    r#"{"mappings":{"properties":{"addr":{"type":"semantic"}}}}"#,
-    "type [semantic] on field [addr] is not supported by Edgewit"
+#[case::star_tree(
+    r#"{"mappings":{"properties":{"addr":{"type":"star_tree"}}}}"#,
+    "type [star_tree] on field [addr] is not supported by Edgewit"
 )]
 #[case::sparse_vector(
     r#"{"mappings":{"properties":{"addr":{"type":"sparse_vector"}}}}"#,
@@ -111,9 +111,9 @@ async fn put_mapping_rejects_unsupported_mapping() {
             "Could not convert [dynamic.dynamic] to boolean",
         ),
         (
-            json!({"properties": {"m": {"type": "semantic"}}}),
+            json!({"properties": {"m": {"type": "sparse_vector"}}}),
             "mapper_parsing_exception",
-            "type [semantic] on field [m] is not supported by Edgewit",
+            "type [sparse_vector] on field [m] is not supported by Edgewit",
         ),
         (
             json!({"properties": {"q": {"type": "keyword", "analyzer": "z"}}}),

@@ -63,3 +63,14 @@ fn settings_of_the_index(#[case] kind: &str, #[case] expected: Value) {
         expected
     );
 }
+
+/// As OpenSearch 3.10.1 shows it: with the parameters of its text.
+#[test]
+fn a_semantic_field_has_those_of_its_text() {
+    let definition = json!({
+        "type": "semantic", "model_id": "m", "raw_field_type": "text",
+        "dense_embedding_config": {"method": {"engine": "lucene"}},
+    });
+    let expected: Value = serde_json::from_str(include_str!("tests/semantic.json")).unwrap();
+    assert_eq!(filled(&definition, Skips::default()), expected);
+}

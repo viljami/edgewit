@@ -36,6 +36,17 @@ fn a_template_makes_a_search(#[case] body: Value, #[case] expected: Value) {
     assert_eq!(search(&body), Ok(expected));
 }
 
+/// The model is asked, and the document is read, on the way of the search to its indices.
+#[rstest]
+#[case::model(json!({"neural": {"v": {"query_text": "x", "model_id": "m"}}}))]
+#[case::model_of_the_field(json!({"neural": {"f": {"query_text": "x"}}}))]
+#[case::words(json!({"neural_sparse": {"v": {"query_text": "x", "model_id": "m"}}}))]
+#[case::terms_of_a_document(json!({"terms": {"k": {"index": "i", "id": "1", "path": "k"}}}))]
+fn what_a_query_still_needs_is_no_error(#[case] query: Value) {
+    let body = json!({"query": {"bool": {"must": [query]}}});
+    assert_eq!(search(&json!({"source": body})), Ok(body));
+}
+
 #[test]
 fn a_named_script_replaces_that_of_the_body() {
     let (_dir, scripts) = scripts();

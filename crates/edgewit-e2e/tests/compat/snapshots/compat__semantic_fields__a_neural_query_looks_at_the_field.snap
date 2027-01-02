@@ -1,0 +1,125 @@
+---
+source: crates/edgewit-e2e/tests/compat/semantic_fields.rs
+expression: shown
+---
+[
+  [
+    "PUT /P-a",
+    {
+      "mappings": {
+        "properties": {
+          "k": {
+            "type": "keyword"
+          },
+          "t": {
+            "type": "text"
+          },
+          "v": {
+            "dimension": 2,
+            "method": {
+              "engine": "lucene",
+              "name": "hnsw"
+            },
+            "type": "knn_vector"
+          }
+        }
+      },
+      "settings": {
+        "index.knn": true
+      }
+    },
+    [
+      200,
+      {
+        "acknowledged": true,
+        "index": "P-a",
+        "shards_acknowledged": true
+      }
+    ]
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "neural": {
+          "k": {
+            "query_text": "x"
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Failed to process the neural query against the field k because its type is not supported. It should be one of [semantic,knn_vector]"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "neural": {
+          "t": {
+            "model_id": "m",
+            "query_text": "x"
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Failed to process the neural query against the field t because its type is not supported. It should be one of [semantic,knn_vector]"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "neural": {
+          "v": {
+            "query_text": "x"
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Invalid neural query: model_id must be provided."
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "neural": {
+          "none": {
+            "query_text": "x"
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Invalid neural query: model_id must be provided."
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "neural": {
+          "v": {
+            "query_text": "x",
+            "query_tokens": {
+              "a": "x"
+            }
+          }
+        }
+      }
+    },
+    "400 Bad Request number_format_exception: For input string: \\x\\"
+  ],
+  [
+    "POST /P-a/_search",
+    {
+      "query": {
+        "neural": {
+          "v": {
+            "query_text": "x",
+            "query_tokens": {
+              "a": 1
+            }
+          }
+        }
+      }
+    },
+    "400 Bad Request illegal_argument_exception: Invalid neural query: model_id must be provided.; Target field is a KNN field using a dense model. query_tokens is not supported since it is for the sparse model."
+  ]
+]

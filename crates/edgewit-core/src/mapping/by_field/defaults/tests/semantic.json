@@ -1,0 +1,38 @@
+{
+  "analyzer": "default",
+  "boost": 1.0,
+  "chunking": null,
+  "dense_embedding_config": {
+    "method": {
+      "engine": "lucene"
+    }
+  },
+  "eager_global_ordinals": false,
+  "fielddata": false,
+  "fielddata_frequency_filter": {
+    "max": 2147483647.0,
+    "min": 0.0,
+    "min_segment_size": 0
+  },
+  "index": true,
+  "index_options": "positions",
+  "index_phrases": false,
+  "index_prefixes": null,
+  "meta": {},
+  "model_id": "m",
+  "model_selection": null,
+  "norms": true,
+  "position_increment_gap": -1,
+  "raw_field_type": "text",
+  "search_analyzer": "default",
+  "search_model_id": null,
+  "search_quote_analyzer": "default",
+  "semantic_field_search_analyzer": null,
+  "semantic_info_field_name": null,
+  "similarity": null,
+  "skip_existing_embedding": false,
+  "sparse_encoding_config": null,
+  "store": false,
+  "term_vector": "no",
+  "type": "semantic"
+}

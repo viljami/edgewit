@@ -27,6 +27,7 @@ mod refusals;
 mod remembering;
 mod rerank;
 mod retention;
+mod semantic;
 mod setup;
 mod sparse;
 mod stats;
