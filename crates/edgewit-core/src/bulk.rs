@@ -143,6 +143,7 @@ pub fn execute(
             && let Err(error) = meta
                 .settings
                 .allow_client(&meta.name, operation.action.level())
+                .and_then(|()| keep(engine, &meta.name, &mut operation))
         {
             items.push(item(&operation, id, 0, Err(error)));
             continue;
@@ -211,6 +212,22 @@ pub fn execute(
     }
     write(engine, batches.into_values(), (refresh, ready), &mut items)?;
     Ok(items)
+}
+
+/// Leaves every document of the index `name` as it is, when it is immutable: `operation` then only creates one.
+pub(crate) fn keep(
+    engine: &Engine,
+    name: &String,
+    operation: &mut Operation,
+) -> Result<(), IndexError> {
+    if engine.catalog().is_immutable(name) {
+        match operation.action {
+            Action::Index => operation.action = Action::Create,
+            Action::Create => {}
+            Action::Update | Action::Delete => return engine.catalog().check_mutable([name]),
+        }
+    }
+    Ok(())
 }
 
 /// The id of the document that `operation` is on, a new one if it has none.

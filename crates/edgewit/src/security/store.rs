@@ -387,7 +387,7 @@ fn add_admin(
     initial: &str,
 ) -> Result<(), String> {
     security
-        .policy()
+        .policy()?
         .check(ADMIN, initial)
         .map_err(|refusal| {
             format!("{INITIAL_ADMIN_PASSWORD} (or {OPENSEARCH_INITIAL_ADMIN_PASSWORD}) is refused: {refusal}")

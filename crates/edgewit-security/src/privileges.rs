@@ -9,6 +9,7 @@ use crate::{
     mask,
     model::{ActionGroup, Role, SecurityConfig},
     pattern::{Pattern, Patterns},
+    protection::{self, Protection},
     restriction::{self, Restriction},
     user::User,
 };
@@ -31,6 +32,16 @@ pub struct Privileges {
     roles: BTreeSet<String>,
     /// The salt and default algorithm of field masking.
     masking: mask::Config,
+    /// The protected indices that are for others.
+    closed: Patterns,
+}
+
+/// What holds for every user beside the roles.
+#[derive(Debug, Clone, Default)]
+pub struct Rules {
+    /// The salt and default algorithm of field masking.
+    pub masking: mask::Config,
+    pub protection: Protection,
 }
 
 /// One `index_permissions` entry: these actions on indices matching these patterns.
@@ -48,32 +59,26 @@ struct IndexGrant {
 
 impl Privileges {
     /// The privileges of `roles` in `config` for `user`, whose name and attributes fill the `${…}` variables of
-    /// index patterns, with `masking` for the fields they mask. Roles that do not exist add nothing.
+    /// index patterns, under `shared`. Roles that do not exist add nothing.
     #[must_use]
     pub fn compile(
         config: &SecurityConfig,
         roles: BTreeSet<String>,
         user: &User,
-        masking: &mask::Config,
+        shared: &Rules,
     ) -> Self {
         let found: Vec<&Role> = roles
             .iter()
             .filter_map(|name| config.roles.get(name))
             .collect();
-        Self::of(config, &found, roles, user, masking)
+        Self::of(config, &found, roles, user, shared)
     }
 
     /// The privileges of `role`, which no configuration names, such as an API key's, with the action groups of
     /// `config`. Its subject has no named roles.
     #[must_use]
-    pub fn of_role(config: &SecurityConfig, role: &Role, user: &User) -> Self {
-        Self::of(
-            config,
-            &[role],
-            BTreeSet::new(),
-            user,
-            &mask::Config::default(),
-        )
+    pub fn of_role(config: &SecurityConfig, role: &Role, user: &User, shared: &Rules) -> Self {
+        Self::of(config, &[role], BTreeSet::new(), user, shared)
     }
 
     fn of(
@@ -81,7 +86,7 @@ impl Privileges {
         found: &[&Role],
         roles: BTreeSet<String>,
         user: &User,
-        masking: &mask::Config,
+        shared: &Rules,
     ) -> Self {
         let mut cluster = Vec::new();
         let mut rest_admin = Vec::new();
@@ -139,8 +144,9 @@ impl Privileges {
             rest_admin: Patterns::new(rest_admin.iter().map(String::as_str)),
             indices,
             tenants,
+            closed: shared.protection.against(&roles),
             roles,
-            masking: masking.clone(),
+            masking: shared.masking.clone(),
         }
     }
 
@@ -187,38 +193,83 @@ impl Privileges {
 }
 
 impl Privileges {
-    /// Whether any grant sets document- or field-level security or field masking, on any index.
+    /// Whether the index `name` is protected from `action`, which others may run on it.
+    #[must_use]
+    pub fn forbids(&self, action: &str, name: &str) -> bool {
+        self.closed.matches(name) && protection::changes(action)
+    }
+
+    /// Whether any index is protected from this user.
+    #[must_use]
+    pub fn is_kept_out(&self) -> bool {
+        !self.closed.is_empty()
+    }
+
+    /// Whether any grant sets document- or field-level security or field masking, on any index, or an index is
+    /// protected from this user.
     #[must_use]
     pub fn restricts(&self) -> bool {
+        self.is_kept_out() || self.hides()
+    }
+
+    /// Whether any grant sets document- or field-level security or field masking, on any index.
+    #[must_use]
+    pub fn hides(&self) -> bool {
         self.indices
             .iter()
             .any(|grant| grant.dls.is_some() || !grant.fls.is_empty() || !grant.masked.is_empty())
     }
 
     /// What document- and field-level security and field masking leave of the index named by any of `names` (its own
-    /// name and its aliases), or `None` when they leave all of it. Every grant whose index patterns match one of the
-    /// names counts, whatever its actions, as in OpenSearch: their `dls` queries are joined with OR, their `fls` rules
+    /// name first, then its aliases), or `None` when they leave all of it. Every grant whose index patterns match one
+    /// of the names counts, whatever its actions, as in OpenSearch: their `dls` queries are joined with OR, their `fls` rules
     /// show a field any one of them shows, and a field any of their `masked_fields` names is masked. A grant without
-    /// them does not lift the restriction of another (`plugins.security.dfm_empty_overrides_all: false`, OpenSearch's
-    /// default).
+    /// one of these lifts it from the others only when `empty_lifts`
+    /// (`plugins.security.dfm_empty_overrides_all: true`): one without `dls` shows every document, but hides the fields
+    /// that its `fls` hides.
+    ///
+    /// A protected index that is for others has no documents.
     #[must_use]
-    pub fn restriction(&self, names: &[&str]) -> Option<Restriction> {
+    pub fn restriction(&self, names: &[&str], empty_lifts: bool) -> Option<Restriction> {
+        if names.first().is_some_and(|name| self.closed.matches(name)) {
+            return Some(Restriction {
+                queries: vec![restriction::MATCH_NONE.to_owned()],
+                ..Restriction::default()
+            });
+        }
         let mut out = Restriction {
             masking: self.masking.clone(),
             ..Restriction::default()
         };
+        let mut lifted = (false, false, false);
         for grant in self
             .indices
             .iter()
             .filter(|grant| names.iter().any(|name| grant.indices.matches(name)))
         {
-            out.queries.extend(grant.dls.clone());
-            if !grant.fls.is_empty() {
+            match &grant.dls {
+                Some(query) => out.queries.push(query.clone()),
+                None => lifted.0 = empty_lifts,
+            }
+            if grant.fls.is_empty() {
+                lifted.1 = empty_lifts;
+            } else {
                 out.fields.push(grant.fls.clone());
             }
-            if !grant.masked.is_empty() {
+            if grant.masked.is_empty() {
+                lifted.2 = empty_lifts;
+            } else {
                 out.masks.push(grant.masked.clone());
             }
+        }
+        if lifted.0 {
+            out.queries.clear();
+        }
+        if lifted.1 {
+            out.fields.clear();
+        }
+        if lifted.2 {
+            out.masks.clear();
         }
         (!out.is_empty()).then_some(out)
     }

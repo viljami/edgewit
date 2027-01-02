@@ -96,7 +96,8 @@ fn missing(
 ///
 /// OpenSearch's `security_exception`, a 403.
 pub fn allow_write(catalog: &Catalog, subject: &Subject, index: &str) -> Result<(), IndexError> {
-    allow(catalog, subject, (items::BULK_ITEM, true), index)
+    allow(catalog, subject, (items::BULK_ITEM, true), index)?;
+    super::restrictions::refuse_write(catalog, subject, index, "IndexRequest")
 }
 
 /// Refuses `subject` the `action` on a point in time over `indices` when it may not run it on one of them: the request

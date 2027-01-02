@@ -17,7 +17,10 @@ use edgewit_security::Subject;
 use serde_json::Value;
 
 use super::{Layer, items::refuse, missing, run};
-use crate::{error::OpenSearchError, security::audit};
+use crate::{
+    error::OpenSearchError,
+    security::{audit, restrictions::refuse_write},
+};
 
 /// The action of a change of aliases.
 const ALIASES: &str = "indices:admin/aliases";
@@ -54,10 +57,12 @@ pub async fn reindex(
         dest,
         true,
     ));
-    if lacking.is_empty() {
-        run(parts, bytes, next).await
-    } else {
-        refuse(subject, &lacking)
+    if !lacking.is_empty() {
+        return refuse(subject, &lacking);
+    }
+    match refuse_write(layer.engine.catalog(), subject, dest, "IndexRequest") {
+        Ok(()) => run(parts, bytes, next).await,
+        Err(refused) => OpenSearchError::from(refused).into_response(),
     }
 }
 

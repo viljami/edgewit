@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
-use super::{Operation, Payload, Target, decider, map_dynamic};
+use super::{Operation, Payload, Target, decider, keep, map_dynamic};
 use crate::{
     catalog::IndexMeta,
     engine::Engine,
@@ -32,7 +32,8 @@ pub fn write(
     let mut writes = Vec::with_capacity(operations.len());
     for mut operation in operations {
         let id = operation.id.clone().unwrap_or_default();
-        if let Err(error) = map_dynamic(engine, &mut target, &id, &operation) {
+        let kept = keep(engine, &target.meta.name, &mut operation);
+        if let Err(error) = kept.and_then(|()| map_dynamic(engine, &mut target, &id, &operation)) {
             results.push(Err(error));
             if stops {
                 break;

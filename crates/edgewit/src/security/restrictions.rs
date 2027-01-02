@@ -28,7 +28,7 @@ use edgewit_security::{
 };
 use serde_json::Value;
 
-use super::Caller;
+use super::{Caller, switches};
 use crate::error::OpenSearchError;
 
 /// OpenSearch's answer to an update of a document under document- or field-level security.
@@ -53,6 +53,9 @@ const APPLIED: &[&str] = &[
     // Each search of a point in time applies those of its own user.
     "indices:data/read/point_in_time/create",
 ];
+
+/// Makes an index of a snapshot again.
+const RESTORE: &str = "cluster:admin/snapshot/restore";
 
 /// Writes each document again as the user reads it, which would lose what the user's roles hide of it.
 const UPDATE_BY_QUERY: &str = "indices:data/write/update/byquery";
@@ -109,7 +112,7 @@ impl Reader {
         let Some(subject) = &self.0 else {
             return Ok(None);
         };
-        let Some(stated) = subject.privileges.restriction(&names_of(meta)) else {
+        let Some(stated) = stated(subject, meta) else {
             return Ok(None);
         };
         let queries = stated
@@ -143,6 +146,14 @@ impl Reader {
         }
         Ok(out)
     }
+}
+
+/// What the roles of `subject` state of the index `meta`.
+fn stated(subject: &Subject, meta: &IndexMeta) -> Option<Stated> {
+    let names = names_of(meta);
+    subject
+        .privileges
+        .restriction(&names, switches::empty_lifts())
 }
 
 /// The names by which roles restrict the index `meta`: its own, its aliases' and its data stream's.
@@ -337,6 +348,9 @@ pub fn refuse(
         let reads = action.starts_with("indices:data/read/") && !APPLIED.contains(action);
         let update = *action == "indices:data/write/update";
         let resize = *action == RESIZE;
+        if let Some(write) = written_by(action) {
+            refuse_write(catalog, subject, expression, write)?;
+        }
         let hides_fields = |found: &Stated| !found.fields.is_empty() || found.masks().is_some();
         let found = if *action == UPDATE_BY_QUERY {
             first(catalog, subject, expression, hides_fields)
@@ -362,6 +376,48 @@ pub fn refuse(
     Ok(())
 }
 
+/// Refuses `caller` to restore an index as `name` when that is protected from it.
+///
+/// # Errors
+///
+/// The `security_exception` for a missing permission, a 403.
+pub fn refuse_restore(Caller(subject): &Caller, name: &str) -> Result<(), IndexError> {
+    if subject.privileges.forbids(RESTORE, name) {
+        let refused = super::no_permissions(&[RESTORE], &subject.user);
+        return Err(IndexError::security(refused));
+    }
+    Ok(())
+}
+
+/// OpenSearch's name for what `action` makes of each document it writes.
+fn written_by(action: &str) -> Option<&'static str> {
+    Some(match action {
+        "indices:data/write/index" | UPDATE_BY_QUERY => "IndexRequest",
+        "indices:data/write/delete" | "indices:data/write/delete/byquery" => "DeleteRequest",
+        _ => return None,
+    })
+}
+
+/// Refuses `subject` a write to `index`, which is a `write` of OpenSearch's, when its roles hide some of the index and
+/// [`switches::WRITES_BLOCKED`] is on.
+///
+/// # Errors
+///
+/// OpenSearch's `security_exception`, a 403.
+pub fn refuse_write(
+    catalog: &Catalog,
+    subject: &Subject,
+    index: &str,
+    write: &str,
+) -> Result<(), IndexError> {
+    if switches::writes_blocked() && restricted(catalog, subject, index).is_some() {
+        return Err(IndexError::security(format!(
+            "{write} is not supported when FLS or DLS or Fieldmasking is activated"
+        )));
+    }
+    Ok(())
+}
+
 /// The first index `expression` resolves to that `subject`'s roles restrict.
 #[must_use]
 pub fn restricted(catalog: &Catalog, subject: &Subject, expression: &str) -> Option<String> {
@@ -378,7 +434,7 @@ fn first(
     let names = catalog.resolve(expression).unwrap_or_default();
     names.into_iter().find(|name| {
         let meta = catalog.get(name);
-        let found = meta.and_then(|meta| subject.privileges.restriction(&names_of(&meta)));
+        let found = meta.and_then(|meta| stated(subject, &meta));
         found.is_some_and(|found| how(&found))
     })
 }

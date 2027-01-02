@@ -15,8 +15,13 @@ use std::{
 use ring::digest::{SHA256, digest};
 
 use crate::{
-    apitoken::ApiToken, mask, model::SecurityConfig, password, password::Policy,
-    privileges::Privileges, statics, user::User,
+    apitoken::ApiToken,
+    model::SecurityConfig,
+    password,
+    password::Policy,
+    privileges::{Privileges, Rules},
+    statics,
+    user::User,
 };
 
 /// How long a checked credential is remembered.
@@ -50,8 +55,7 @@ pub struct Security {
     cache: Mutex<Cache>,
     salt: [u8; 32],
     policy: Policy,
-    /// The salt and default algorithm of field masking.
-    masking: mask::Config,
+    rules: Rules,
 }
 
 impl Security {
@@ -65,15 +69,14 @@ impl Security {
             cache: Mutex::new(HashMap::new()),
             salt,
             policy,
-            masking: mask::Config::default(),
+            rules: Rules::default(),
         }
     }
 
-    /// The same, masking fields with `masking` (`plugins.security.compliance.salt` and
-    /// `plugins.security.masked_fields.algorithm.default`).
+    /// The same, where `rules` hold for every user.
     #[must_use]
-    pub fn with_masking(mut self, masking: mask::Config) -> Self {
-        self.masking = masking;
+    pub fn with_rules(mut self, rules: Rules) -> Self {
+        self.rules = rules;
         self
     }
 
@@ -181,7 +184,7 @@ impl Security {
     #[must_use]
     pub fn subject(&self, config: &SecurityConfig, user: User, host: Option<IpAddr>) -> Subject {
         let roles = user.mapped_roles(config, host);
-        let privileges = Privileges::compile(config, roles, &user, &self.masking);
+        let privileges = Privileges::compile(config, roles, &user, &self.rules);
         Subject { user, privileges }
     }
 
@@ -189,7 +192,7 @@ impl Security {
     /// from the identity a coordinating node sends with a shard search or a forwarded request.
     #[must_use]
     pub fn subject_of(&self, user: User, roles: BTreeSet<String>) -> Subject {
-        let privileges = Privileges::compile(&self.config(), roles, &user, &self.masking);
+        let privileges = Privileges::compile(&self.config(), roles, &user, &self.rules);
         Subject { user, privileges }
     }
 
@@ -198,7 +201,7 @@ impl Security {
     #[must_use]
     pub fn token_subject(&self, token: &ApiToken) -> Subject {
         let user = token.user();
-        let privileges = Privileges::of_role(&self.config(), &token.role(), &user);
+        let privileges = Privileges::of_role(&self.config(), &token.role(), &user, &self.rules);
         Subject { user, privileges }
     }
 

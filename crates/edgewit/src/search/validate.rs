@@ -159,7 +159,8 @@ async fn answer(
     let index = catalog
         .without_closed(&index)
         .unwrap_or_else(index_options::nothing);
-    if state.cluster.is_some() && reader.restricts() {
+    let hides = |subject| restrictions::restricted(catalog, subject, &index).is_some();
+    if state.cluster.is_some() && reader.subject().is_some_and(hides) {
         return Err(OpenSearchError::illegal_argument(
             "[_validate/query] is not supported by Edgewit in a cluster yet for a user whose roles restrict documents or fields",
         )

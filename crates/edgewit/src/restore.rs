@@ -8,6 +8,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use axum::{
+    Extension,
     body::Bytes,
     extract::{Path, Query, State},
     http::Uri,
@@ -29,8 +30,14 @@ use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::{
-    cluster::Cluster, error::OpenSearchError, indices::blocking, node::Node, params, render,
-    snapshot_create, snapshot_patterns::Patterns,
+    cluster::Cluster,
+    error::OpenSearchError,
+    indices::blocking,
+    node::Node,
+    params, render,
+    security::{Caller, restrictions::refuse_restore},
+    snapshot_create,
+    snapshot_patterns::Patterns,
 };
 
 /// Documents per `_bulk` request.
@@ -57,7 +64,7 @@ const CHUNKS: usize = 4;
 pub async fn post(
     State(engine): State<Arc<Engine>>,
     State(node): State<Arc<Node>>,
-    State(cluster): State<Option<Arc<Cluster>>>,
+    (State(cluster), caller): (State<Option<Arc<Cluster>>>, Option<Extension<Caller>>),
     Path((repository, name)): Path<(String, String)>,
     uri: Uri,
     Query(query): Query<Vec<(String, String)>>,
@@ -97,6 +104,10 @@ pub async fn post(
         let mut failed = 0;
         for Step { source, target, .. } in &plan {
             failed += whole::missing(&location, (&repository, &info), source, partial)?;
+            engine.catalog().check_mutable([target])?;
+            if let Some(Extension(caller)) = &caller {
+                refuse_restore(caller, target)?;
+            }
             if engine.catalog().get(target).is_some() {
                 return Err(whole::refused(
                     &repository,
