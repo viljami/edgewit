@@ -22,6 +22,9 @@ use super::{
 };
 use crate::{error::IndexError, java_hash, json_tree::Field, stop};
 
+/// The `_node` of an explained hit.
+pub const NODE: &str = "edgewit";
+
 /// `explain`: the query whose scores to explain. The filters of an alias or a role are not part of it: they give no
 /// score, and a role's is not for its users to read.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -137,7 +140,7 @@ pub fn add(
             let explanation = explained(&ctx, (&query, hybrid), &request.rescore, &hits[place]);
             let hit = &mut shown[place];
             hit["_shard"] = format!("[{}][{}]", meta.name, shard.number()).into();
-            hit["_node"] = "edgewit".into();
+            hit["_node"] = NODE.into();
             hit["_explanation"] = explanation.map_err(on_shard)?;
         }
     }

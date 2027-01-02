@@ -21,7 +21,7 @@ use super::{
     block::{self, BLOCK},
     clocks::{COLLECT, Clocks, OPEN},
     computed, filter, late, leaves, nested,
-    objects::{self, Level, Source},
+    objects::{self, Chosen, Level, Source, places},
     plan::Plan,
     reader::Reader,
     request::AggKind,
@@ -203,6 +203,13 @@ pub struct SegmentAggregating {
 }
 
 impl SegmentAggregating {
+    /// Gives the aggregations inside the only one, a `nested`, no objects but `chosen`.
+    pub(super) fn choose(&mut self, chosen: Chosen) {
+        if let Some(reader) = self.readers.first_mut() {
+            reader.chosen = Some(chosen);
+        }
+    }
+
     /// Takes `found`, matches in order, copying them into the block a run at a time.
     fn add(&mut self, mut found: &[DocId]) {
         while !found.is_empty() && !stop::late() {
@@ -322,7 +329,9 @@ impl Block<'_> {
         }
         self.objects.map_or(Ok(()), |(source, level)| {
             text::prepare(aggs, readers, source);
-            objects::prepare(aggs, plans, readers, source, level, docs)
+            objects::prepare(aggs, plans, readers, source, level, docs)?;
+            places::mark(aggs, readers, None, self.scored);
+            Ok(())
         })
     }
 }

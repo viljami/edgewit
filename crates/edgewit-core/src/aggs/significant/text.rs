@@ -153,6 +153,10 @@ pub(super) fn collect(
     let (Some(source), Some(analyzer)) = (&reader.source, &plan.analyzer) else {
         return;
     };
+    if reader.level.is_some() {
+        // Objects have no `_source` of their own.
+        return;
+    }
     let own = std::slice::from_ref(&plan.path);
     let paths = texts.fields.as_deref().unwrap_or(own);
     for &doc in docs {

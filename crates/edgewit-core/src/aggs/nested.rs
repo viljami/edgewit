@@ -81,21 +81,12 @@ pub(super) fn only_text(
     Ok(text)
 }
 
-/// Refuses aggregations that count or search the documents of the index inside one whose documents are objects or that
-/// no query finds again.
+/// Refuses aggregations that search the documents of a bucket inside one whose documents no query finds again.
 ///
 /// # Errors
 ///
 /// Edgewit's `illegal_argument_exception`.
 pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
-    if is_nested(kind)
-        && let Some(name) = background_in(subs)
-    {
-        return Err(IndexError::illegal_argument(format!(
-            "[{name}] under [{}] is not supported by Edgewit",
-            kind.name()
-        )));
-    }
     if matches!(kind, AggKind::Varied(_)) && top_hits::has_deferred(subs) {
         return Err(IndexError::illegal_argument(format!(
             "[top_hits] under [{}] is not supported by Edgewit",
@@ -103,15 +94,6 @@ pub fn check_subs(kind: &AggKind, subs: &[Agg]) -> Result<(), IndexError> {
         )));
     }
     Ok(())
-}
-
-/// The type of one of `aggs`, at any depth, that compares the documents of its bucket with others of the index or with
-/// each other.
-fn background_in(aggs: &[Agg]) -> Option<&'static str> {
-    aggs.iter().find_map(|agg| match &agg.kind {
-        AggKind::Significant(_) | AggKind::Sampler(_) => Some(agg.kind.name()),
-        _ => background_in(&agg.subs),
-    })
 }
 
 /// Whether the documents of the bucket are others than those the aggregation gets.
@@ -123,7 +105,13 @@ pub fn is_nested(kind: &AggKind) -> bool {
 /// Whether the aggregations inside collect documents of their own, not those of the block that the one of `kind` gets.
 #[must_use]
 pub fn is_apart(kind: &AggKind) -> bool {
-    is_nested(kind) || matches!(kind, AggKind::Sampler(_) | AggKind::Joined(_))
+    is_nested(kind) || waits(kind)
+}
+
+/// Whether the aggregations inside run once the shard has collected the documents of the one of `kind`.
+#[must_use]
+pub fn waits(kind: &AggKind) -> bool {
+    matches!(kind, AggKind::Sampler(_) | AggKind::Joined(_))
 }
 
 /// Whether any of `aggs`, at any depth, reads objects.
@@ -172,6 +160,11 @@ pub fn target<'a>(
             ErrorKind::AggregationExecutionException,
             format!("[{kind}] nested path [{path}] is not nested"),
         ));
+    }
+    let is_lost = !scope.is_empty() && !mappings.is_nested(scope);
+    if is_lost {
+        // The aggregation above is on a field that this index lacks, and has nothing.
+        return Ok((None, path));
     }
     let leads = match &agg.kind {
         AggKind::Nested(_) => is_under(path, scope),

@@ -9,6 +9,7 @@ use crate::{
     error::IndexError,
     search::{
         self, Target, aliased,
+        annotate::Explain,
         column::Columns,
         compile::Context,
         query::{Bool, Query},
@@ -37,6 +38,11 @@ pub(super) fn of(
         let asked = SearchRequest {
             query: own,
             track_total_hits: Some(u64::MAX),
+            // Not the clause that keeps to the relatives.
+            explain: match inner.request.explain {
+                Explain::No => Explain::No,
+                _ => Explain::Of(related.query.clone()),
+            },
             ..inner.request.clone()
         };
         let mut found = search::search(std::slice::from_ref(target), &asked)?;

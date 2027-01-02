@@ -14,7 +14,7 @@ use std::{
 use super::{
     aliased,
     by_word::{self, by_word},
-    combined_fields,
+    combined_fields, common_terms,
     compile::{self, Compiled, Context, text},
     full_text::{Match, Operator},
     fuzzy::{self, Fuzzy},
@@ -152,6 +152,9 @@ impl Counter<'_> {
                     // Refused when it is compiled.
                     Err(_) => Shape::whole(Vec::new()),
                 }
+            }
+            Query::CommonTerms(query) => {
+                self.shape(&common_terms::rewrite(self.ctx, query)?, scores)?
             }
             Query::MoreLikeThis(query) => {
                 self.shape(&more_like_this::rewrite(self.ctx, query)?, scores)?

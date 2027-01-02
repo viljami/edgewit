@@ -11,15 +11,15 @@ use super::{Nested, Objects, address, is_mapped, levels, matches, objects};
 use crate::{
     breaker,
     catalog::IndexMeta,
-    error::IndexError,
-    json_tree::{Kind, Node},
+    error::{ErrorKind, IndexError},
     painless::For,
     restrict,
     search::{
-        Target, aliased, annotate,
+        Target, aliased,
+        annotate::{self, Explain},
         collect::{Hit, best},
         compile::Context,
-        fetch_fields,
+        explain, fetch_fields,
         highlight::Marker,
         named::Named,
         query::Query,
@@ -29,31 +29,16 @@ use crate::{
         scripted::{OnSegment, Scripted},
         sort::{Documents, SegmentKeys, SortField, pick, score_value},
     },
-    suggest,
 };
 
 mod nameless;
+mod parse;
 mod related;
 
-/// OpenSearch's default `size` for inner hits.
-const DEFAULT_SIZE: i64 = 3;
+pub use parse::{UNLIMITED, parse};
+
 /// The limit of [`named`] for a query whose shard has checked it.
 const CHECKED: u64 = u64::MAX;
-/// The keys of a search body that inner hits take.
-const KEYS: &[&str] = &[
-    "from",
-    "size",
-    "sort",
-    "_source",
-    "stored_fields",
-    "script_fields",
-    "highlight",
-    "track_scores",
-];
-/// The key of [`InnerHits::of_bucket`].
-pub const UNLIMITED: &str = "_unlimited";
-/// Keys that OpenSearch takes and Edgewit does not, unless they ask for nothing.
-const UNSUPPORTED: &[&str] = &["version", "seq_no_primary_term", "explain", "collapse"];
 
 /// Which of the objects to show, and how.
 #[derive(Debug, Clone, PartialEq)]
@@ -80,49 +65,6 @@ impl InnerHits {
     pub fn name_queries(&mut self, queries: Vec<Named>) {
         self.request.named.add(queries);
     }
-}
-
-/// Parses `inner_hits`.
-///
-/// # Errors
-///
-/// OpenSearch's `x_content_parse_exception` for an unknown key, Edgewit's `illegal_argument_exception` for one it does
-/// not support, and those of a search body for the others.
-pub fn parse(node: &Node) -> Result<InnerHits, IndexError> {
-    let mut name = None;
-    let mut is_unlimited = false;
-    let mut body = Vec::new();
-    for field in node.fields().unwrap_or_default() {
-        match field.name.as_str() {
-            "name" => name = field.value.as_str().map(str::to_owned),
-            // The query's own parameter decides.
-            "ignore_unmapped" => {}
-            // Edgewit's own, between the nodes of a cluster.
-            UNLIMITED => is_unlimited = matches!(&field.value.kind, Kind::Bool(true)),
-            "fields" | "docvalue_fields" => body.push(fetch_fields::of_object(field)?),
-            key if KEYS.contains(&key) => body.push(field.clone()),
-            key if UNSUPPORTED.contains(&key) => {
-                if !matches!(&field.value.kind, Kind::Bool(false)) {
-                    return Err(IndexError::illegal_argument(format!(
-                        "[inner_hits] [{key}] is not supported by Edgewit"
-                    )));
-                }
-            }
-            _ => {
-                return Err(suggest::unknown_field("inner_hits", field));
-            }
-        }
-    }
-    let size = body.iter().all(|field| field.name != "size");
-    let body = Node {
-        kind: Kind::Object(body),
-        ..node.clone()
-    };
-    Ok(InnerHits {
-        name,
-        request: request::search(Some(&body), None, size.then_some(DEFAULT_SIZE))?,
-        is_unlimited,
-    })
 }
 
 /// A query with inner hits.
@@ -418,6 +360,7 @@ impl Page<'_> {
         out.insert("_nested".into(), self.place(object));
         let score = is_default(&request.sort).then(|| score_value(hit.score));
         out.insert("_score".into(), score.into());
+        self.annotate(hit, &mut out)?;
         // As the document would show it with nothing else in it, which is what the paths of filters are for.
         let path = &self.nested.path;
         let alone = path.rsplit('.').fold(
@@ -455,6 +398,30 @@ impl Page<'_> {
             );
         }
         Ok(out)
+    }
+
+    /// Adds the version of the document that `hit` is in, and how it got its score, when the request asks for them.
+    fn annotate(&self, hit: &Hit, out: &mut Map<String, Value>) -> Result<(), IndexError> {
+        let (ctx, request) = (self.ctx, self.request);
+        if request.hit_meta.seq_no_primary_term {
+            let why = "nested documents are not assigned sequence numbers";
+            return Err(IndexError::of(
+                ErrorKind::UnsupportedOperationException,
+                why,
+            ));
+        }
+        if request.hit_meta.version {
+            let version = self.objects.version(hit.address.doc_id);
+            out.insert("_version".into(), version.into());
+        }
+        if request.explain != Explain::No {
+            let (_, explanation) = explain::at(ctx, &self.nested.query, hit.address)?;
+            let shard = format!("[{}][{}]", ctx.index, ctx.shard);
+            out.insert("_shard".into(), shard.into());
+            out.insert("_node".into(), annotate::NODE.into());
+            out.insert("_explanation".into(), explanation);
+        }
+        Ok(())
     }
 
     /// The `_nested` of `object`: its field and place, and inside it those of the fields below.

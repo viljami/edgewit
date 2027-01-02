@@ -85,6 +85,9 @@ pub(super) fn pure_disjunction(
                 Err(_) => Ok(None),
             }
         }
+        Query::CommonTerms(inner) => {
+            pure_disjunction(&super::super::common_terms::rewrite(ctx, inner)?, ctx)
+        }
         Query::MoreLikeThis(inner) => {
             pure_disjunction(&super::super::more_like_this::rewrite(ctx, inner)?, ctx)
         }

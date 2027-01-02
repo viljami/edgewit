@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{
     super::{
         by_word::{self, by_word},
-        combined_fields,
+        combined_fields, common_terms,
         compile::text,
         full_text::MatchPhrase,
         fuzzy::{Fuzzy, Rule, edits},
@@ -179,6 +179,12 @@ impl Collector<'_> {
         }
     }
 
+    fn each<'q>(&mut self, queries: impl IntoIterator<Item = &'q Query>) {
+        for query in queries {
+            self.collect(query);
+        }
+    }
+
     fn collect(&mut self, query: &Query) {
         match query {
             Query::Term { field, value, .. } => self.exact(field, value),
@@ -217,14 +223,15 @@ impl Collector<'_> {
                 self.add(&query.field, Find::Span(span));
             }
             Query::Span(query) => self.span(&query.rule),
-            Query::MultiMatch(query) => {
-                for query in &multi_match::queries(self.mappings, query) {
-                    self.collect(query);
-                }
-            }
+            Query::MultiMatch(query) => self.each(&multi_match::queries(self.mappings, query)),
             Query::CombinedFields(query) => {
                 if let Ok(words) = combined_fields::rewrite(self.mappings, query) {
                     self.collect(&words);
+                }
+            }
+            Query::CommonTerms(query) => {
+                for word in common_terms::words(self.mappings, query).unwrap_or_default() {
+                    self.word(&query.field, Word::Exact(word));
                 }
             }
             Query::CombinedWord(query) => self.combined_word(query),
@@ -245,15 +252,12 @@ impl Collector<'_> {
                     self.collect(&query);
                 }
             }
-            Query::DisMax { queries, .. } => queries.iter().for_each(|query| self.collect(query)),
+            Query::DisMax { queries, .. } => self.each(queries),
             Query::ConstantScore { filter, .. } | Query::Outside(filter) => self.collect(filter),
             Query::Boosting(query) => self.collect(&query.positive),
             Query::FunctionScore(query) => self.collect(&query.query),
             Query::ScriptScore(query) => self.collect(&query.query),
-            Query::Ltr(ltr) => {
-                let queries = ltr.queries().into_iter();
-                queries.for_each(|query| self.collect(query));
-            }
+            Query::Ltr(ltr) => self.each(ltr.queries()),
             Query::Nested(nested) => self.collect(&nested.query),
             Query::Range(range) => {
                 let (low, high) = normalized::range(self.mappings, range).texts();

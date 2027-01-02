@@ -162,6 +162,7 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
         },
         Query::Percolate(query) => &mut query.field,
         Query::Match(query) => &mut query.field,
+        Query::CommonTerms(query) => &mut query.field,
         Query::MatchPhrase(query) => &mut query.field,
         Query::PhrasePrefix(query) => &mut query.field,
         Query::Places(query) => &mut query.field,
@@ -171,9 +172,8 @@ pub fn rename(query: &mut Query, mappings: &Mappings, names: Option<Names<'_>>) 
             return query.rule.each_field(&mut to_target);
         }
         Query::Intervals(query) => {
-            query
-                .rule
-                .each_field(&mut |field| rename_field(field, mappings));
+            let mut to_target = |field: &mut String| rename_field(field, mappings);
+            query.rule.each_field(&mut to_target);
             &mut query.field
         }
         Query::TermPattern(query) => &mut query.field,

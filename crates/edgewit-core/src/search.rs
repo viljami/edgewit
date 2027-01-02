@@ -16,6 +16,7 @@ pub mod collapse;
 pub mod collect;
 pub mod column;
 mod combined_fields;
+pub mod common_terms;
 pub mod compile;
 pub mod constant_score;
 mod covering;

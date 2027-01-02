@@ -143,6 +143,28 @@ impl<'a> Shard<'a> {
         })
     }
 
+    /// How many documents have `word` in the first field.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn documents_with(&self, word: &str) -> Result<u64, IndexError> {
+        Ok(self.most(word)?.1)
+    }
+
+    /// The clause for `word` in the first field, which `documents` have.
+    ///
+    /// # Errors
+    ///
+    /// Any tantivy failure.
+    pub fn clause(&self, word: String, documents: u64) -> Result<Query, IndexError> {
+        let mut fields = self.fields.iter();
+        let clause = fields
+            .next()
+            .map(|field| field.clause(word, documents, 1.0));
+        clause.unwrap_or(Ok(Query::MatchNone))
+    }
+
     /// The field that has `word` in the most documents, and how many those are.
     fn most(&self, word: &str) -> Result<(usize, u64), IndexError> {
         let mut most = (0, 0);

@@ -50,6 +50,7 @@ pub enum Query {
     MultiMatch(super::multi_match::MultiMatch),
     CombinedFields(super::combined_fields::CombinedFields),
     MoreLikeThis(Box<super::more_like_this::MoreLikeThis>),
+    CommonTerms(Box<super::common_terms::CommonTerms>),
     /// A word of a `combined_fields` query.
     CombinedWord(super::combined_fields::Word),
     /// A word of a `cross_fields` query.
@@ -201,6 +202,7 @@ fn clause(clause: &Field) -> Result<Query, IndexError> {
         "match_phrase" => super::full_text::match_phrase(body),
         "multi_match" => super::multi_match::parse(body),
         "combined_fields" => super::combined_fields::parse(body),
+        "common" => super::common_terms::parse(body),
         "more_like_this" => super::more_like_this::parse(body),
         "prefix" => super::term_pattern::parse(super::term_pattern::Kind::Prefix, body),
         "wildcard" => super::term_pattern::parse(super::term_pattern::Kind::Wildcard, body),

@@ -4,7 +4,7 @@
 use std::{borrow::Cow, sync::Arc};
 
 use serde_json::Value;
-use tantivy::{DocAddress, DocId, Searcher, TantivyDocument, schema::Value as _};
+use tantivy::{DocAddress, DocId, Searcher};
 
 use super::{
     Nested, Nesting, candidates, is_under, levels,
@@ -13,7 +13,7 @@ use super::{
 use crate::{
     breaker::{self, Charge, Held},
     error::IndexError,
-    fields::{self, Conflicts, ID, SEQ_NO},
+    fields::{self, ID, SEQ_NO},
     mapping::Mappings,
     search::{
         compile::Context,
@@ -24,6 +24,10 @@ use crate::{
     stop,
     store::memory::Memory,
 };
+
+mod whole;
+
+pub(super) use whole::{Whole, document};
 
 /// How many objects are in memory at a time.
 const BATCH: usize = 20_000;
@@ -76,22 +80,6 @@ struct Object {
     value: Value,
 }
 
-/// A document that objects are read from.
-pub(super) struct Whole {
-    at: DocAddress,
-    id: String,
-    seq_no: Option<u64>,
-    /// The fields it ignored.
-    conflicts: Conflicts,
-}
-
-impl Whole {
-    /// Whether it ignored no field.
-    pub(super) fn is_whole(&self) -> bool {
-        self.conflicts.is_empty()
-    }
-}
-
 impl Objects {
     #[must_use]
     pub fn path(&self) -> &str {
@@ -112,6 +100,12 @@ impl Objects {
     #[must_use]
     pub fn document(&self, object: DocId) -> DocAddress {
         self.found[object as usize].of.at
+    }
+
+    /// The version of the document that an object is in.
+    #[must_use]
+    pub fn version(&self, object: DocId) -> Option<u64> {
+        self.found[object as usize].of.version
     }
 
     #[must_use]
@@ -433,38 +427,6 @@ impl<'a> Batch<'a> {
         };
         Ok((searcher, objects))
     }
-}
-
-/// The document at `address`, and its `_source`.
-///
-/// # Errors
-///
-/// Any failure to read it.
-pub(super) fn document(
-    ctx: &Context<'_>,
-    address: DocAddress,
-) -> Result<(Arc<Whole>, Value), IndexError> {
-    let doc: TantivyDocument = ctx
-        .searcher
-        .doc(address)
-        .map_err(|err| IndexError::from(std::io::Error::other(err)))?;
-    let id = doc.get_first(ctx.schema.id);
-    let seq_no = doc.get_first(ctx.schema.seq_no);
-    let source = doc.get_first(ctx.schema.source);
-    let source: Value = source
-        .and_then(|source| source.as_bytes())
-        .and_then(|source| serde_json::from_slice(source).ok())
-        .unwrap_or_default();
-    let whole = Whole {
-        at: address,
-        id: id.and_then(|id| id.as_str()).unwrap_or_default().to_owned(),
-        seq_no: seq_no.and_then(|seq_no| seq_no.as_u64()),
-        conflicts: source
-            .as_object()
-            .map(|document| Conflicts::of(ctx.mappings, document))
-            .unwrap_or_default(),
-    };
-    Ok((Arc::new(whole), source))
 }
 
 /// The `nested` fields inside the one at `path`.

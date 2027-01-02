@@ -5,24 +5,30 @@ use serde_json::{Map, Value};
 use tantivy::{Searcher, TERMINATED, query::EnableScoring};
 
 use crate::{
+    date_math,
     error::{ErrorKind, IndexError},
-    json_tree::{Field, Kind, Node},
+    json_tree::{Field, Kind},
     mustache::{Escape, Limits, Template},
+    painless::{self, Definition},
+    scripts::MUSTACHE,
     search::{
         compile::{Context, compile},
         query,
         request::first_value,
         rescore::io,
     },
+    search_template::Script as Source,
     stop::Pace,
-    suggest,
 };
+
+/// OpenSearch's context for scripts that write text.
+const TEMPLATE: &str = "template";
 
 /// The options of `collate`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Collate {
     /// The template of the query; without one every suggestion is kept.
-    pub query: Option<String>,
+    pub query: Option<Definition>,
     params: Map<String, Value>,
     /// Whether suggestions that find nothing are shown too.
     pub prune: bool,
@@ -40,7 +46,10 @@ impl Collate {
             let value = &field.value;
             let refused = |reason: String| Err(IndexError::parsing(reason, value.pos));
             match (field.name.as_str(), &value.kind) {
-                ("query", _) => collate.query = Some(template(value)?),
+                ("query", _) => {
+                    let query = painless::read_as(value, MUSTACHE);
+                    collate.query = Some(query.map_err(|why| *why.error)?);
+                }
                 ("params", _) => {
                     if let Value::Object(params) = value.to_value() {
                         collate.params = params;
@@ -75,48 +84,42 @@ impl Collate {
             return Ok(None);
         };
         Ok(Some(Check {
-            template: Template::parse(query, Escape::Json)?,
+            template: template(ctx, query)?,
             params: self.params.clone(),
             ctx,
         }))
     }
 }
 
-/// The template that `node` gives: a text, or an object with `source`.
-fn template(node: &Node) -> Result<String, IndexError> {
-    const PARSER: &str = "script";
-    if let Kind::String(text) = &node.kind {
-        return Ok(text.clone());
+/// The template that `script` is, one of the stored ones of `ctx` if it names one.
+fn template(ctx: &Context<'_>, script: &Definition) -> Result<Template, IndexError> {
+    if script.is_stored() {
+        // Another one may be stored under the name the next time.
+        date_math::reads_now();
     }
-    let Some(fields) = node.fields() else {
-        let what = format!("Expected START_OBJECT but was: {}", node.token());
-        return Err(IndexError::x_content(node.pos, PARSER, &what, None));
-    };
-    let mut source = None;
-    for field in fields {
-        match (field.name.as_str(), &field.value.kind) {
-            ("source" | "inline", Kind::String(_) | Kind::Object(_)) => {
-                source = Some(field.value.as_text());
+    let source = match script.template() {
+        Source::Stored(id) => {
+            let scripts = ctx.names.meta.scripts.0.as_ref();
+            let stored = scripts.map(|scripts| scripts.get(&id)).transpose()?;
+            if let Some(stored) = stored.flatten() {
+                return stored.template();
             }
-            ("lang", Kind::String(lang)) if lang == "mustache" => {}
-            // OpenSearch reads the params of `collate` in place of these.
-            ("params" | "options", Kind::Object(_)) => {}
-            ("id" | "lang", Kind::String(value)) => {
-                return Err(IndexError::illegal_argument(format!(
-                    "[{}] [{value}] of [collate] is not supported by Edgewit yet: its template is a [source] in mustache",
-                    field.name
-                )));
-            }
-            (_, _) => {
-                return Err(suggest::unknown_field(PARSER, field));
-            }
+            return Err(script.text().err().unwrap_or_else(|| {
+                IndexError::of(
+                    ErrorKind::ResourceNotFoundException,
+                    "unable to find script",
+                )
+            }));
         }
+        Source::Inline(source) => source,
+    };
+    if script.lang() != MUSTACHE {
+        script.source(TEMPLATE)?;
+        return Err(IndexError::illegal_argument(format!(
+            "Edgewit runs no painless scripts for the context [{TEMPLATE}]"
+        )));
     }
-    source.ok_or_else(|| {
-        IndexError::illegal_argument(
-            "must specify either [source] for an inline script or [id] for a stored script",
-        )
-    })
+    Template::parse(&source, Escape::Json)
 }
 
 /// [`Collate`] on a shard.

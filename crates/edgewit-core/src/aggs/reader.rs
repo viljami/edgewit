@@ -15,7 +15,7 @@ use super::{
     histogram::limits::Span as Limits,
     joined::Relations,
     marks::Marks,
-    objects::{Source, Step},
+    objects::{Chosen, Level, Source, Step},
     plan::Plan,
     request::{Agg, AggKind},
     sample::Scored,
@@ -79,6 +79,10 @@ pub struct Reader {
     pub is_kept: bool,
     /// The way to the documents of `subs`, for `nested` and `reverse_nested`.
     pub steps: Vec<Step>,
+    /// The objects it runs on, when it does not run on documents, for what reads the documents they are in.
+    pub level: Option<Arc<Level>>,
+    /// For a `nested`, the only objects that its aggregations get.
+    pub chosen: Option<Chosen>,
     /// The script that gives the values, and that of a `scripted_metric`.
     pub computed: Option<On>,
     pub metric: Option<OnSegment>,
@@ -169,6 +173,8 @@ impl Reader {
             picked: Vec::new(),
             is_kept: false,
             steps: Vec::new(),
+            level: None,
+            chosen: None,
             computed: None,
             metric: None,
             scored: None,

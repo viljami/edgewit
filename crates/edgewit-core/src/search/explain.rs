@@ -143,7 +143,7 @@ pub fn at(
     address: DocAddress,
 ) -> Result<(bool, Value), IndexError> {
     let (searcher, mappings) = (ctx.searcher, ctx.mappings);
-    let query = &*aliased::query(query, mappings, Some(ctx.names));
+    let query = &*aliased::on(ctx, query);
     let compiled = clauses::compile(query, ctx)?;
     let weight = compiled
         .weight(EnableScoring::enabled_from_searcher(searcher))

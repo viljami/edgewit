@@ -11,21 +11,19 @@ use std::{
     sync::Arc,
 };
 
-use tantivy::{
-    DocId, Score, SegmentOrdinal,
-    collector::{Collector, SegmentCollector},
-};
+use tantivy::{DocId, Score, SegmentOrdinal};
 
 use super::{
-    Agg, Aggregating,
+    Agg,
     body::{mistyped, refused, text, unknown},
-    finish::{Shard, finish},
+    finish::Shard,
     grid::whole,
-    nested::{is_apart, is_nested},
+    nested::is_apart,
+    objects::{Level, places::Finder},
     plan::Plan,
     reader::Reader,
     request::{AggKind, Order},
-    state::{Bucket, State},
+    state::State,
     values::{Key, Typed, to_i64},
 };
 use crate::{
@@ -182,16 +180,27 @@ struct Pick {
     at: u64,
     segment: SegmentOrdinal,
     doc: DocId,
+    /// The place among the objects of `doc` of the one that it is, when the sampler runs on objects.
+    object: Option<usize>,
     /// Its value of the field of a `diversified_sampler`.
     key: Option<Key>,
+}
+
+/// The score of a document, its place in the order they were written in, and that of an object in it.
+type Rank = (Score, u64, Option<usize>);
+
+impl Pick {
+    fn rank(&self) -> Rank {
+        (self.score, self.at, self.object)
+    }
 }
 
 /// The best documents of a bucket so far, and others.
 #[derive(Debug, Clone, Default)]
 pub struct Sample {
     picks: Vec<Pick>,
-    /// The score and the place of the last of the best, once there are as many as the sample takes.
-    last: Option<(Score, u64)>,
+    /// The last of the best, once there are as many as the sample takes.
+    last: Option<Rank>,
     /// The most documents held at once.
     most: usize,
     /// Whether a document has several values of the field of a `diversified_sampler`.
@@ -199,8 +208,9 @@ pub struct Sample {
 }
 
 /// The better score first, then the document that was written first.
-fn better(a: (Score, u64), b: (Score, u64)) -> Ordering {
-    b.0.total_cmp(&a.0).then(a.1.cmp(&b.1))
+fn better(a: Rank, b: Rank) -> Ordering {
+    let places = (a.1, a.2).cmp(&(b.1, b.2));
+    b.0.total_cmp(&a.0).then(places)
 }
 
 impl Sample {
@@ -218,7 +228,7 @@ impl Sample {
     /// Keeps the best documents only, the best first.
     fn choose(&mut self, asked: &Sampler) {
         self.picks
-            .sort_unstable_by(|a, b| better((a.score, a.at), (b.score, b.at)));
+            .sort_unstable_by(|a, b| better(a.rank(), b.rank()));
         if let Some(each) = asked.each {
             let mut counts: BTreeMap<Option<Key>, usize> = BTreeMap::new();
             self.picks.retain(|pick| {
@@ -230,7 +240,7 @@ impl Sample {
         self.picks.truncate(asked.size);
         let is_full = self.picks.len() == asked.size;
         let last = self.picks.last().filter(|_| is_full);
-        self.last = last.map(|pick| (pick.score, pick.at));
+        self.last = last.map(Pick::rank);
     }
 
     /// Adds what was found for another bucket that is now one with this.
@@ -259,21 +269,30 @@ pub(super) fn collect(
     if asked.each.is_some() && is_missing {
         return;
     }
+    let level = reader.level.clone();
+    let mut finder = level.as_deref().map(Finder::new);
+    let segment = level.as_deref().map_or(reader.segment, Level::of_documents);
     let mut from = 0;
-    for &doc in docs {
+    for &at in docs {
+        let found = finder.as_mut().map(|finder| finder.find(at));
+        let (doc, object) = match found {
+            None => (at, None),
+            Some(Some((doc, object))) => (doc, Some(object)),
+            Some(None) => continue,
+        };
         from += scored.docs[from..].partition_point(|other| *other < doc);
         let Some(&score) = scored.scores.get(from) else {
             return;
         };
-        let at = scored.base + u64::from(doc);
+        let written = scored.base + u64::from(doc);
         if let Some(last) = sample.last
-            && better((score, at), last) == Ordering::Greater
+            && better((score, written, object), last) == Ordering::Greater
         {
             continue;
         }
         let mut key = None;
         if asked.each.is_some() {
-            reader.read_values(plan, doc);
+            reader.read_values(plan, at);
             if reader.values.len() > 1 {
                 sample.is_ambiguous = true;
                 return;
@@ -284,14 +303,14 @@ pub(super) fn collect(
                 key => key,
             });
         }
-        let segment = reader.segment;
         sample.add(
             asked,
             Pick {
                 score,
-                at,
+                at: written,
                 segment,
                 doc,
+                object,
                 key,
             },
         );
@@ -313,6 +332,16 @@ pub fn settle(
     if !is_in(aggs) {
         return Ok(());
     }
+    sampled(aggs, plans, states, (shard, ""))
+}
+
+/// [`settle`] on the objects at a path, or on the documents when it is empty.
+fn sampled(
+    aggs: &[Agg],
+    plans: &[Plan],
+    states: &mut [State],
+    (shard, scope): (&Shard<'_>, &str),
+) -> Result<(), IndexError> {
     stop::check()?;
     for ((agg, plan), state) in aggs.iter().zip(plans).zip(states) {
         if let (AggKind::Sampler(asked), State::Sample(sample)) = (&agg.kind, &mut *state) {
@@ -323,14 +352,15 @@ pub fn settle(
             }
             sample.choose(asked);
             let picks = std::mem::take(&mut sample.picks);
-            *state = State::Ranges(vec![run(agg, plan, picks, shard)?]);
-        } else if !is_nested(&agg.kind) {
+            *state = State::Ranges(vec![run::run((agg, plan), picks, shard, scope)?]);
+        } else {
+            let scope = plan.target.as_deref().unwrap_or(scope);
             let leading = leading(agg, state);
             for (place, bucket) in state.buckets_mut().enumerate() {
                 if leading.as_ref().is_some_and(|all| !all.contains(&place)) {
                     empty(&mut bucket.subs);
                 }
-                settle(&agg.subs, &plan.subs, &mut bucket.subs, shard)?;
+                sampled(&agg.subs, &plan.subs, &mut bucket.subs, (shard, scope))?;
             }
         }
     }
@@ -377,32 +407,7 @@ fn empty(states: &mut [State]) {
     }
 }
 
-/// The bucket of `agg` with the documents `picks`.
-fn run(
-    agg: &Agg,
-    plan: &Plan,
-    mut picks: Vec<Pick>,
-    shard: &Shard<'_>,
-) -> Result<Bucket, IndexError> {
-    let io = |err| IndexError::from(std::io::Error::other(err));
-    let inside = Aggregating::new(&agg.subs, &plan.subs, shard.charge)
-        .numbered(shard.bases)
-        .on(shard.meta, shard.ctx)?;
-    picks.sort_unstable_by_key(|pick| (pick.segment, pick.doc));
-    for run in picks.chunk_by(|a, b| a.segment == b.segment) {
-        let segment = run[0].segment;
-        let reader = shard.ctx.searcher.segment_reader(segment);
-        let mut child = inside.for_segment(segment, reader).map_err(io)?;
-        for pick in run {
-            child.collect(pick.doc, pick.score);
-        }
-        child.harvest();
-    }
-    let mut subs = inside.states()?;
-    finish(&agg.subs, &plan.subs, &mut subs, shard)?;
-    let count = u64::try_from(picks.len()).unwrap_or(u64::MAX);
-    Ok(Bucket { count, subs })
-}
+mod run;
 
 #[cfg(test)]
 mod tests;
