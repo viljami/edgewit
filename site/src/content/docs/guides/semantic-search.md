@@ -12,7 +12,7 @@ vectors have 384 numbers.
 
 ## One field that does it all
 
-Since vNEXT a field of the type `semantic` embeds its own text. It names the model, and that is the whole setup:
+Since 37.7.0 a field of the type `semantic` embeds its own text. It names the model, and that is the whole setup:
 
 ```sh
 curl -X PUT localhost:9200/notes -H 'Content-Type: application/json' -d '{
