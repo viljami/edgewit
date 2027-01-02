@@ -1196,7 +1196,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-kafka"
-version = "0.0.0"
+version = "37.3.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "edgewit-painless"
-version = "0.0.0"
+version = "37.3.0"
 dependencies = [
  "fancy-regex",
  "num-bigint",
