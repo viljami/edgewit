@@ -60,12 +60,7 @@ pub(crate) async fn cluster_state(state: &AppState) -> Result<Arc<ClusterState>,
 
 /// The index, open and only one, that a request calls `name`.
 fn resolve(catalog: &Catalog, name: &str) -> Result<IndexMeta, IndexError> {
-    let found = if name.contains('*') || name == "_all" {
-        Err(IndexError::not_found(name))
-    } else {
-        catalog.single_index(name)
-    };
-    let found = found.and_then(|name| {
+    let found = catalog.single_index(name).and_then(|name| {
         let meta = catalog.get(&name);
         meta.ok_or_else(|| IndexError::not_found(&name))
     });
