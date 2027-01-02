@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// The farthest offset from UTC, in seconds.
-const FARTHEST: i32 = 64_800;
+pub(super) const FARTHEST: i32 = 64_800;
 
 fn offset(seconds: i32) -> Value {
     kept(Time::Zone(Zone::Fixed(seconds)))

@@ -16,7 +16,7 @@ use crate::{
     value::{ListKind, Object, Value, equal},
 };
 
-fn made(run: &mut Run<'_>, of: &[Value], kind: ListKind) -> Done {
+pub(super) fn made(run: &mut Run<'_>, of: &[Value], kind: ListKind) -> Done {
     let items = if of.is_empty() {
         Vec::new()
     } else {
@@ -56,7 +56,7 @@ fn between(of: &[Value], argument: usize) -> Result<usize, Fault> {
     })
 }
 
-const COPY: (&str, Native) = ("def clone()", |run, of| {
+pub(super) const COPY: (&str, Native) = ("def clone()", |run, of| {
     let kind = kind(of)?;
     made(run, of, kind)
 });
@@ -130,66 +130,6 @@ pub(super) static CLASSES: &[Listed] = &[
             ("(Collection)", |run, of| made(run, of, ListKind::Deque)),
         ],
         has: &[COPY],
-        ..Listed::PLAIN
-    },
-    Listed {
-        name: "java.util.Vector",
-        is: &["AbstractList"],
-        makes: &[
-            ("()", |run, of| made(run, of, ListKind::Stack)),
-            ("(Collection)", |run, of| made(run, of, ListKind::Stack)),
-        ],
-        has: &[
-            COPY,
-            ("void addElement(def)", |run, of| {
-                add(run, &of[0], of[1].clone())?;
-                Ok(nothing())
-            }),
-            ("def elementAt(int)", |_, of| {
-                let (at, items) = (int(of, 1)?, list_of(&of[0])?.borrow());
-                let item = usize::try_from(at).ok().and_then(|at| items.get(at));
-                item.cloned().ok_or_else(|| {
-                    let why = if at < 0 {
-                        format!("Array index out of range: {at}")
-                    } else {
-                        format!("{at} >= {}", items.len())
-                    };
-                    thrown("ArrayIndexOutOfBoundsException", why)
-                })
-            }),
-            ("def firstElement()", |_, of| edge(of, false, false)),
-            ("def lastElement()", |_, of| edge(of, true, false)),
-            ("void removeAllElements()", |_, of| {
-                changing_list(&of[0])?.borrow_mut().clear();
-                Ok(nothing())
-            }),
-        ],
-        ..Listed::PLAIN
-    },
-    Listed {
-        name: "java.util.Stack",
-        is: &["Vector"],
-        makes: &[("()", |run, of| made(run, of, ListKind::Stack))],
-        has: &[
-            ("def push(def)", |run, of| {
-                add(run, &of[0], of[1].clone())?;
-                Ok(of[1].clone())
-            }),
-            ("def pop()", |_, of| {
-                edge(of, true, true).map_err(|_| plain("EmptyStackException"))
-            }),
-            ("def peek()", |_, of| {
-                edge(of, true, false).map_err(|_| plain("EmptyStackException"))
-            }),
-            ("boolean empty()", |_, of| {
-                Ok(is(list_of(&of[0])?.borrow().is_empty()))
-            }),
-            ("int search(def)", |_, of| {
-                let items = list_of(&of[0])?.borrow();
-                let found = items.iter().rev().position(|item| equal(item, &of[1]));
-                Ok(found.map_or(Value::Int(-1), |at| crate::run::count(at + 1)))
-            }),
-        ],
         ..Listed::PLAIN
     },
 ];
@@ -359,7 +299,7 @@ fn first(run: &mut Run<'_>, of: &[Value]) -> Done {
 }
 
 /// The first or the last item, which may be taken out.
-fn edge(of: &[Value], is_last: bool, takes: bool) -> Done {
+pub(super) fn edge(of: &[Value], is_last: bool, takes: bool) -> Done {
     let mut items = list_of(&of[0])?.borrow_mut();
     let at = if is_last {
         items.len().checked_sub(1)
@@ -375,7 +315,7 @@ fn edge(of: &[Value], is_last: bool, takes: bool) -> Done {
     })
 }
 
-fn remove(of: &[Value], is_last: bool) -> Done {
+pub(super) fn remove(of: &[Value], is_last: bool) -> Done {
     let mut items = changing_list(&of[0])?.borrow_mut();
     let is_it = |item: &Value| equal(item, &of[1]);
     let found = if is_last {

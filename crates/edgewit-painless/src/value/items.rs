@@ -141,6 +141,8 @@ impl Iterator {
     pub fn has_next(&self) -> bool {
         let len = match &self.kept {
             Some(kept) => kept.len(),
+            // It counts what was there when it began.
+            None if self.is_array_deque() => self.len.get(),
             None => len(&self.of).unwrap_or(0),
         };
         // Java's lists look for the end by its place, so a shorter list still seems to go on.

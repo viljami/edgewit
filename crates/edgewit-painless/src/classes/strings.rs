@@ -210,10 +210,7 @@ const STRING: &[(&str, Native)] = &[
         Ok(Value::text(letters::trimmed(&text(of, 0)?)))
     }),
     ("static String valueOf(def)", |_, of| {
-        Ok(Value::text(match super::given::object(of, 0) {
-            Ok(Object::Array(Type::Num(Num::Char), letters)) => spelled(&letters.borrow()),
-            _ => show(&of[0]),
-        }))
+        Ok(Value::text(show(&of[0])))
     }),
 ];
 

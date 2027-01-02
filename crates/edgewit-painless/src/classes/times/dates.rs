@@ -75,6 +75,21 @@ fn at_time(of: &[Value], nanos: i64) -> Done {
     Ok(kept(Time::Local(Local { day, nanos })))
 }
 
+/// The last moment that Java knows.
+pub(super) fn latest() -> Local {
+    Local {
+        day: Field::EpochDay.range().1,
+        nanos: crate::time::DAY - 1,
+    }
+}
+
+pub(super) fn earliest() -> Local {
+    Local {
+        day: Field::EpochDay.range().0,
+        nanos: MIDNIGHT,
+    }
+}
+
 pub(in crate::classes) const CLASSES: &[Listed] = &[
     Listed {
         name: "java.time.LocalDate",
@@ -203,18 +218,8 @@ pub(in crate::classes) const CLASSES: &[Listed] = &[
             ("LocalDate toLocalDate()", parents::date),
         ],
         constants: &[
-            ("LocalDateTime MAX", || {
-                kept(Time::Local(Local {
-                    day: Field::EpochDay.range().1,
-                    nanos: crate::time::DAY - 1,
-                }))
-            }),
-            ("LocalDateTime MIN", || {
-                kept(Time::Local(Local {
-                    day: Field::EpochDay.range().0,
-                    nanos: MIDNIGHT,
-                }))
-            }),
+            ("LocalDateTime MAX", || kept(Time::Local(latest()))),
+            ("LocalDateTime MIN", || kept(Time::Local(earliest()))),
         ],
         ..Listed::PLAIN
     },

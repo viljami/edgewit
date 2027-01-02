@@ -62,13 +62,12 @@ impl Map {
         }
     }
 
-    /// A map made from `items` others: Java's hash table then starts large enough for them.
+    /// A map made from `items` others: Java's hash table then starts just large enough for them, also if that is small.
     #[must_use]
     pub fn for_items(kept: Kept, items: usize) -> Self {
         let mut map = Self::new(kept);
-        let parts = (items * 4).div_ceil(3).next_power_of_two();
-        if kept != Kept::Sorted && parts > PARTS {
-            map.parts = vec![Vec::new(); parts];
+        if kept == Kept::Hashed && items > 0 {
+            map.parts = vec![Vec::new(); (items * 4).div_ceil(3).next_power_of_two()];
         }
         map
     }

@@ -211,7 +211,7 @@ impl<'a> Reader<'a> {
                 // A kind of letters ends no range.
                 Some('\\') => self.escape(true)?.ok_or(start + 1)?,
                 Some(to) => to,
-                None => return Err(self.source.len() - 1),
+                None => return Err(self.source.len()),
             };
             if to < from {
                 return Err(self.at - to.len_utf8().min(self.at - start));
@@ -250,7 +250,9 @@ impl<'a> Reader<'a> {
                     return Err(self.at);
                 }
                 self.take_while(|letter| letter != '}');
-                self.takes("}");
+                if !self.takes("}") {
+                    return Err(self.at);
+                }
                 None
             }
             '0' => {
@@ -262,7 +264,10 @@ impl<'a> Reader<'a> {
             'c' => Some(control(self.take().ok_or(start)?)),
             'x' if self.takes("{") => {
                 let digits = self.take_while(|letter| letter.is_ascii_hexdigit());
-                if digits.is_empty() || !self.takes("}") {
+                if digits.is_empty() {
+                    return Err(self.at - 1);
+                }
+                if !self.takes("}") {
                     return Err(self.at);
                 }
                 char::from_u32(u32::from_str_radix(digits, 16).unwrap_or(u32::MAX))
@@ -300,7 +305,7 @@ impl<'a> Reader<'a> {
             &self.source[start..start + letter.len_utf8()]
         };
         if self.source[start..].starts_with('{') && !self.takes("}") {
-            return Err(self.source.len() - 1);
+            return Err(self.source.len());
         }
         let is_known = super::java::is_kind(name)
             || fancy_regex::Regex::new(&format!(r"\p{{{name}}}")).is_ok();
