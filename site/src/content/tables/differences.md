@@ -65,7 +65,7 @@
 
 | `rescore` | scores the best hits of each shard again | the same scores, limits and errors (7.13.0); a negative `window_size` is a 400 instead of a 500 |
 
-| `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (8.1.0), `collate` with an inline query (14.7.0) or a stored template (vNEXT); `completion` with as many options as `size` asks for where OpenSearch drops some (8.3.0, `contexts` 9.0.0); a 403 for users whose roles hide documents (`dls`) |
+| `suggest` | `term`, `phrase` and `completion` | `term` and `phrase` with the same scores (8.1.0), `collate` with an inline query (14.7.0) or a stored template (37.5.0); `completion` with as many options as `size` asks for where OpenSearch drops some (8.3.0, `contexts` 9.0.0); a 403 for users whose roles hide documents (`dls`) |
 
 | Named queries | `matched_queries` in each hit, with scores for `?include_named_queries_score` | the same (7.13.0); the body takes `include_named_queries_score` too, where OpenSearch ignores it. Accepted without effect before |
 
