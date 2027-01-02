@@ -5,7 +5,7 @@ description: Have Edgewit say what your measurements will be in the next hours a
 
 A forecaster learns the rhythm of your numbers and says how they go on: for each of the next intervals a value, and the range that
 it will most likely lie in. It uses the same model as [anomaly detection](../anomaly-detection/), and the API is that of
-[OpenSearch's forecasting](https://docs.opensearch.org/3.10/observing-your-data/forecast/index/), since vNEXT.
+[OpenSearch's forecasting](https://docs.opensearch.org/3.10/observing-your-data/forecast/index/), since 38.0.0.
 
 ## Make a forecaster
 

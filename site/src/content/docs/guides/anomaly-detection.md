@@ -43,11 +43,11 @@ with the field.
 | `result_index` | An index of your own for the results, whose name begins with `opensearch-ad-plugin-result-` |
 
 In an interval without documents, an average is missing and a sum or a count is 0. So count documents to notice when they
-stop coming. (Until vNEXT every such interval was missing.)
+stop coming. (Until 38.0.0 every such interval was missing.)
 
 `POST …/detectors/_validate` checks the same body without storing it, and `…/_validate/model` also whether there are enough
 documents to learn from. `POST …/detectors/_suggest/detection_interval,history,window_delay` looks at the documents and says
-what would suit them (vNEXT).
+what would suit them (38.0.0).
 
 ## Try it on what you have
 
