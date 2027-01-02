@@ -131,13 +131,13 @@ fn a_replica_that_is_there_already_takes_over() {
 #[test]
 fn a_replica_that_misses_writes_does_not_take_over() {
     let mut state = cluster(&[("d1", DATA), ("x1", &["data", "warm"])], 1);
-    let stale = CopyOf {
+    let missed = CopyOf {
         uuid: INDEX.to_owned(),
         shard: 0,
         node: "x1".to_owned(),
         term: state.allocation[INDEX][0].term,
     };
-    state.apply(&Command::Stale(stale), 9);
+    state.apply(&Command::Stale(missed), 9);
     publish(&mut state, index(Some(Tier::Warm), 1));
     assert_eq!(places(&state), ("d1", vec!["x1"]));
     assert!(!progress(&state).4);

@@ -84,21 +84,24 @@ impl Tiering {
     pub fn is_warm(&self) -> bool {
         self.state.target() == State::Warm
     }
+}
 
-    /// Adds the settings OpenSearch shows of it to the index's `settings`.
-    pub(crate) fn render(&self, settings: &mut Value) {
-        let (warm, store) = if self.is_warm() {
+impl IndexSettings {
+    /// Adds the settings OpenSearch shows of a moved index to its `settings`.
+    pub(crate) fn render_tiering(&self, settings: &mut Value) {
+        let Some(tiering) = &self.tiering else {
+            return;
+        };
+        let (warm, store) = if tiering.is_warm() {
             ("true", "tiered-storage")
         } else {
             ("false", "default")
         };
-        settings["tiering"] = json!({ "state": self.state.name() });
+        settings["tiering"] = json!({ "state": tiering.state.name() });
         settings["warm"] = warm.into();
         settings["composite_store"] = json!({ "type": store });
     }
-}
 
-impl IndexSettings {
     /// Where the index is: on the hot nodes until it is moved.
     #[must_use]
     pub fn tier(&self) -> State {

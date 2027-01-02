@@ -217,7 +217,7 @@ fn the_nodes_need_room_below_the_low_watermark(
     #[case] lacks: &str,
 ) {
     let check = |free, others: &[IndexMeta]| {
-        let held = [&[meta.clone()], others].concat();
+        let held = [std::slice::from_ref(&meta), others].concat();
         let state = cluster(&held, false, free);
         let wanted = Move {
             meta: &meta,
