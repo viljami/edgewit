@@ -70,7 +70,7 @@ curl 'localhost:9200/shop/_explain/1?filter_path=matched,explanation.description
 | `no matching phrase` | has all the words, but not in this order |
 | `Failure to meet condition(s) of required/prohibited clause(s)` | fails a clause of a `bool`, which `details` names |
 
-Since vNEXT `details` names every clause of a `bool`, `filter` clauses too. This one asks for foxes that are sold:
+Since 37.6.0 `details` names every clause of a `bool`, `filter` clauses too. This one asks for foxes that are sold:
 
 ```sh
 curl 'localhost:9200/shop/_explain/2?filter_path=explanation.details.description' \
