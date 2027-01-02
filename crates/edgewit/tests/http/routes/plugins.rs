@@ -48,6 +48,10 @@ pub const ROUTES: &[(&str, &[&str])] = &[
         "/_plugins/_anomaly_detection/detectors/_validate/{types}",
         &["post"],
     ),
+    (
+        "/_plugins/_anomaly_detection/detectors/_suggest/{types}",
+        &["post"],
+    ),
     ("/_plugins/_anomaly_detection/detectors/count", &["get"]),
     ("/_plugins/_anomaly_detection/detectors/match", &["get"]),
     (
@@ -96,6 +100,11 @@ pub const ROUTES: &[(&str, &[&str])] = &[
     ),
     ("/_plugins/_anomaly_detection/stats", &["get"]),
     ("/_plugins/_anomaly_detection/stats/{stats}", &["get"]),
+    ("/_plugins/_anomaly_detection/{nodeId}/stats", &["get"]),
+    (
+        "/_plugins/_anomaly_detection/{nodeId}/stats/{stats}",
+        &["get"],
+    ),
     ("/_plugins/_asynchronous_search", &["post"]),
     (
         "/_plugins/_asynchronous_search/_nodes/{node_id}/stats",
@@ -126,6 +135,46 @@ pub const ROUTES: &[(&str, &[&str])] = &[
         &["post"],
     ),
     ("/_plugins/_flow_framework/workflow/{id}/_status", &["get"]),
+    ("/_plugins/_forecast/forecasters", &["post"]),
+    ("/_plugins/_forecast/forecasters/_search", &["get", "post"]),
+    (
+        "/_plugins/_forecast/forecasters/_suggest/{types}",
+        &["post"],
+    ),
+    ("/_plugins/_forecast/forecasters/_validate", &["post"]),
+    (
+        "/_plugins/_forecast/forecasters/_validate/{types}",
+        &["post"],
+    ),
+    ("/_plugins/_forecast/forecasters/count", &["get"]),
+    ("/_plugins/_forecast/forecasters/match", &["get"]),
+    (
+        "/_plugins/_forecast/forecasters/tasks/_search",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_forecast/forecasters/{id}",
+        &["get", "put", "delete"],
+    ),
+    (
+        "/_plugins/_forecast/forecasters/{id}/_profile",
+        &["get", "post"],
+    ),
+    (
+        "/_plugins/_forecast/forecasters/{id}/_profile/{types}",
+        &["get", "post"],
+    ),
+    ("/_plugins/_forecast/forecasters/{id}/_run_once", &["post"]),
+    ("/_plugins/_forecast/forecasters/{id}/_start", &["post"]),
+    ("/_plugins/_forecast/forecasters/{id}/_stop", &["post"]),
+    (
+        "/_plugins/_forecast/forecasters/{id}/results/_topForecasts",
+        &["get", "post"],
+    ),
+    ("/_plugins/_forecast/stats", &["get"]),
+    ("/_plugins/_forecast/stats/{stats}", &["get"]),
+    ("/_plugins/_forecast/{nodeId}/stats", &["get"]),
+    ("/_plugins/_forecast/{nodeId}/stats/{stats}", &["get"]),
     ("/_plugins/_ism/add", &["post"]),
     ("/_plugins/_ism/add/{index}", &["post"]),
     ("/_plugins/_ism/change_policy", &["post"]),

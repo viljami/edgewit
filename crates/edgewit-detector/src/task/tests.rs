@@ -78,3 +78,50 @@ fn progress_counts_entities_and_the_rows_of_the_one_at_hand() {
     assert_eq!(progress((0, 1), (1, 4)).to_bits(), 0.25_f64.to_bits());
     assert_eq!(progress((1, 2), (1, 2)).to_bits(), 0.75_f64.to_bits());
 }
+
+#[rstest]
+#[case::as_documents_come(false, json!([]), "REALTIME_FORECAST_SINGLE_STREAM", "CREATED")]
+#[case::as_documents_of_entities_come(false, json!(["host"]), "REALTIME_FORECAST_HC_FORECASTER", "CREATED")]
+#[case::once(true, json!([]), "RUN_ONCE_FORECAST_SINGLE_STREAM", "INIT_TEST")]
+#[case::once_for_entities(true, json!(["host"]), "RUN_ONCE_FORECAST_HC_FORECASTER", "INIT_TEST")]
+fn a_task_of_a_forecaster_has_its_own_words(
+    #[case] once: bool,
+    #[case] categories: Value,
+    #[case] name: &str,
+    #[case] state: &str,
+) {
+    let forecaster = json!({"forecast_interval": {}, "category_field": categories});
+    let task = if once {
+        Task::trial("t".into(), forecaster.clone(), 5)
+    } else {
+        Task::new("t".into(), forecaster.clone(), None, 5)
+    };
+    let mut expected = json!({
+        "task_id": "t", "last_update_time": 5, "state": state, "execution_start_time": 5, "is_latest": true,
+        "task_type": name, "forecaster_id": "f", "forecaster": forecaster
+    });
+    if !once {
+        expected["task_progress"] = json!(0.0);
+        expected["init_progress"] = json!(0.0);
+    }
+    assert_eq!(task.render("f"), expected);
+    assert!(task.is_on());
+}
+
+#[rstest]
+#[case::with_forecasts(State::TestComplete, None, "TEST_COMPLETE")]
+#[case::without(State::InitTestFailed, Some("none"), "INIT_TEST_FAILED")]
+fn a_trial_ends_without_a_time(
+    #[case] state: State,
+    #[case] error: Option<&str>,
+    #[case] name: &str,
+) {
+    let mut task = Task::trial("t".into(), json!({"forecast_interval": {}}), 5);
+    task.end(state, error.map(str::to_owned), 9);
+    let shown = task.render("f");
+    assert_eq!(shown["state"], name);
+    assert_eq!(shown["last_update_time"], 9);
+    assert!(shown.get("execution_end_time").is_none());
+    assert_eq!(shown.get("error").and_then(Value::as_str), error);
+    assert!(!task.is_on());
+}

@@ -29,7 +29,7 @@ fn rows_are_buckets_that_begin_where_the_first_one_does() {
             {"range": {"t": {"gte": 61500, "lt": 181_500, "format": "epoch_millis"}}}
         ]}},
         "aggregations": {"rows": {
-            "date_histogram": {"field": "t", "fixed_interval": "60000ms", "offset": "1500ms", "min_doc_count": 1},
+            "date_histogram": {"field": "t", "fixed_interval": "60000ms", "offset": "1500ms", "min_doc_count": 0, "extended_bounds": {"min": 61500, "max": 181_499}},
             "aggregations": {"x": {"avg": {"field": "v"}}}
         }}
     });
@@ -59,7 +59,7 @@ fn all_documents_are_asked_for_their_times_and_features() {
     let found = times(&detector, None);
     let ends = json!({"oldest": {"min": {"field": "t"}}, "newest": {"max": {"field": "t"}}});
     assert_eq!((&found["query"], &found["aggregations"]), (&filter, &ends));
-    let whole = whole(&detector);
+    let whole = everything(&detector);
     let features = json!({"x": {"avg": {"field": "v"}}});
     assert_eq!(
         (&whole["query"], &whole["aggregations"]),

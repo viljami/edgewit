@@ -8,6 +8,7 @@ mod aliases;
 mod cat;
 mod every_index;
 mod flow;
+mod forecasts;
 mod ml;
 mod nodes;
 mod one_index;
@@ -259,6 +260,7 @@ fn resize() -> Access {
 #[case::detector_search_with_body("POST", "/_plugins/_anomaly_detection/detectors/_search", cluster(&["cluster:admin/opendistro/ad/detector/search"]))]
 #[case::detector_validate("POST", "/_plugins/_anomaly_detection/detectors/_validate", cluster(&["cluster:admin/opendistro/ad/detector/validate"]))]
 #[case::detector_validate_part("POST", "/_plugins/_anomaly_detection/detectors/_validate/model", cluster(&["cluster:admin/opendistro/ad/detector/validate"]))]
+#[case::detector_suggest("POST", "/_plugins/_anomaly_detection/detectors/_suggest/history", cluster(&["cluster:admin/opendistro/ad/detector/suggest"]))]
 #[case::detector_preview("POST", "/_plugins/_anomaly_detection/detectors/_preview", cluster(&["cluster:admin/opendistro/ad/detector/preview"]))]
 #[case::detector_preview_one("POST", "/_plugins/_anomaly_detection/detectors/a/_preview", cluster(&["cluster:admin/opendistro/ad/detector/preview"]))]
 #[case::detector_tasks("POST", "/_plugins/_anomaly_detection/detectors/tasks/_search", cluster(&["cluster:admin/opendistro/ad/tasks/search"]))]
