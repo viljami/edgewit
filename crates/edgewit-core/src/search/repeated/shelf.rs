@@ -107,6 +107,13 @@ struct All {
 }
 
 static ALL: LazyLock<Mutex<All>> = LazyLock::new(Mutex::default);
+
+/// How many answers are kept, for all shards together.
+#[must_use]
+pub fn kept() -> usize {
+    all().entries.len()
+}
+
 /// The most bytes of all together.
 static LIMIT: AtomicU64 = AtomicU64::new(10 << 20);
 

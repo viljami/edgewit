@@ -61,6 +61,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         tracing::warn!("{warning}");
     }
     let cluster = Cluster::start(config, &node, transport_addr, client_tls).await?;
+    node.cluster.set(Arc::downgrade(&cluster)).ok();
     // Before any request: a node opens only the shards the cluster gave it.
     sync::apply(&cluster, &engine, &node, &cluster.state());
     let inner = crate::app_in_cluster(
@@ -101,7 +102,7 @@ pub async fn launch(config: &Config, engine: Arc<Engine>, node: Arc<Node>) -> io
         listener,
         transport_app,
         acceptor,
-        crate::Connections::from(&config.limits),
+        crate::Connections::from(&config.limits).counted_as(crate::Counted::Nodes),
         std::future::pending(),
     ));
     tokio::spawn(discovery::run(Arc::clone(&cluster)));

@@ -9,6 +9,7 @@
 pub mod api;
 pub mod rethrottle;
 pub(crate) mod search;
+pub(crate) mod stopped;
 
 use std::{
     collections::BTreeMap,
@@ -40,6 +41,8 @@ pub type Outcome = Result<Value, Value>;
 #[derive(Debug)]
 pub struct Tasks {
     node: String,
+    /// The searches that ran on for long after somebody had stopped them.
+    lingered: stopped::Lingered,
     next: AtomicU64,
     entries: Mutex<BTreeMap<u64, Entry>>,
 }
@@ -120,6 +123,7 @@ impl Tasks {
     pub fn new(node: &str) -> Self {
         Self {
             node: node.to_owned(),
+            lingered: stopped::Lingered::default(),
             next: AtomicU64::new(1),
             entries: Mutex::default(),
         }
@@ -190,6 +194,7 @@ impl Tasks {
             return;
         };
         entry.done.send_replace(true);
+        self.lingered.note(entry);
         let Some(outcome) = outcome else {
             entries.remove(&id);
             return;

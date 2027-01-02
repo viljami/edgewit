@@ -140,7 +140,7 @@ async fn serve() -> ExitCode {
         listener,
         app,
         tls,
-        edgewit::Connections::from(&config.limits).with_counts(),
+        edgewit::Connections::from(&config.limits).counted_as(edgewit::Counted::Api),
         stop(node),
     )
     .await;

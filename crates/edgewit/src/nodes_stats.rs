@@ -22,11 +22,15 @@ use edgewit_core::{
 };
 use serde_json::{Map, Value, json};
 
+use self::level::Level;
 use crate::{node::Node, nodes, rollups::answer, search::pool, workload::busy};
 
+mod between;
+mod level;
+mod sections;
 pub mod system;
 
-/// The URL parameters OpenSearch 3.10.1 takes here; all but `groups` change nothing on one node.
+/// The URL parameters OpenSearch 3.10.1 takes here; those but `groups` and `level` change nothing.
 const PARAMS: &[&str] = &[
     "level",
     "completion_fields",
@@ -250,6 +254,7 @@ async fn respond(
     let metrics = selection.metrics.map(str::to_owned);
     let index_metrics = selection.index_metrics.map(str::to_owned);
     let groups = crate::stats::groups(query);
+    let level = Level::of(query);
     answer(uri, query, PARAMS, move || {
         let metrics = selected_metrics(&path, metrics.as_deref(), index_metrics.as_deref())?;
         let index_metrics = selected_index_metrics(&path, index_metrics.as_deref())?;
@@ -258,10 +263,12 @@ async fn respond(
             .as_deref()
             .is_none_or(|list| nodes::selects(&node, list))
         {
-            found.insert(
-                node.id.clone(),
-                stats(&node, &engine, &metrics, (&index_metrics, &groups))?,
-            );
+            let shown = (index_metrics.as_slice(), groups.as_str());
+            let mut stats = stats(&node, &engine, &metrics, shown)?;
+            if metrics.contains(&"indices") {
+                level?.show(&mut stats["indices"], &engine, &node, shown)?;
+            }
+            found.insert(node.id.clone(), stats);
         }
         let count = found.len();
         Ok(json!({
@@ -346,6 +353,7 @@ pub(crate) fn stats(
         out["indexing_pressure"] = node.pressure.stats();
     }
     others(&mut out, metrics);
+    sections::add(&mut out, metrics, node, engine)?;
     if metrics.contains(&"ingest") {
         out["ingest"] = node.pipelines.stats()?;
     }

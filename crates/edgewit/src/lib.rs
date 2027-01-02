@@ -154,7 +154,7 @@ pub mod weighted;
 pub mod wildcards;
 pub mod workload;
 
-pub use serve::{Connections, serve, serve_limited, serve_tls};
+pub use serve::{Connections, Counted, serve, serve_limited, serve_tls};
 
 use std::sync::Arc;
 

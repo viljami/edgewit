@@ -5,7 +5,10 @@
 use std::{
     io::{self, Cursor},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
 };
 
 use futures_util::{Stream, TryStreamExt};
@@ -50,12 +53,20 @@ struct Inner {
     snapshot: Option<StoredSnapshot>,
 }
 
+/// How the states came to this node since it started.
+#[derive(Debug, Default)]
+struct Came {
+    whole: AtomicU64,
+    changes: AtomicU64,
+}
+
 /// The state machine. Clones share it.
 #[derive(Debug, Clone)]
 pub struct StateMachine {
     dir: PathBuf,
     inner: Arc<Mutex<Inner>>,
     published: Arc<watch::Sender<Arc<ClusterState>>>,
+    came: Arc<Came>,
 }
 
 impl StateMachine {
@@ -73,6 +84,7 @@ impl StateMachine {
             dir: dir.to_owned(),
             inner: Arc::new(Mutex::new(Inner { stored, snapshot })),
             published: Arc::new(published),
+            came: Arc::default(),
         })
     }
 
@@ -86,6 +98,15 @@ impl StateMachine {
     #[must_use]
     pub fn current(&self) -> Arc<ClusterState> {
         Arc::clone(&self.published.borrow())
+    }
+
+    /// How many states came as a whole since the node started, and how many as a change to the one before.
+    #[must_use]
+    pub fn came(&self) -> (u64, u64) {
+        (
+            self.came.whole.load(Relaxed),
+            self.came.changes.load(Relaxed),
+        )
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -140,6 +161,7 @@ impl RaftStateMachine<TypeConfig> for StateMachine {
         while let Some((entry, responder)) = entries.try_next().await? {
             let version = entry.log_id.index();
             next.last_applied = Some(entry.log_id);
+            self.came.changes.fetch_add(1, Relaxed);
             match &entry.payload {
                 EntryPayload::Blank => next.state.version = version,
                 EntryPayload::Normal(command) => next.state.apply(command, version),
@@ -184,6 +206,7 @@ impl RaftStateMachine<TypeConfig> for StateMachine {
         write(&self.dir, SNAPSHOT_FILE, &snapshot)?;
         write(&self.dir, STATE_FILE, &stored)?;
         self.publish(&stored.state);
+        self.came.whole.fetch_add(1, Relaxed);
         let mut inner = self.lock();
         inner.stored = stored;
         inner.snapshot = Some(snapshot);

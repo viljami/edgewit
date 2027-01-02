@@ -3,7 +3,7 @@
 //! request carries the cluster's token; the header is marked sensitive, so it is never logged. With transport TLS the
 //! client speaks HTTPS and presents this node's certificate.
 
-use std::{fmt, time::Duration};
+use std::{fmt, sync::Arc, time::Duration};
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
@@ -14,6 +14,8 @@ use hyper_util::{
     rt::TokioExecutor,
 };
 use serde::{Serialize, de::DeserializeOwned};
+
+use crate::traffic::{Connector, Traffic};
 
 /// Why a request between nodes failed.
 #[derive(Debug, Clone)]
@@ -57,7 +59,8 @@ pub struct Reply {
 /// The client. Clones share its connections.
 #[derive(Clone)]
 pub struct Client {
-    http: Http<HttpsConnector<HttpConnector>, Full<Bytes>>,
+    http: Http<HttpsConnector<Connector>, Full<Bytes>>,
+    traffic: Arc<Traffic>,
     authorization: Option<header::HeaderValue>,
     /// `https` with transport TLS, else `http`.
     scheme: &'static str,
@@ -77,14 +80,24 @@ impl Client {
     }
 
     /// As [`Client::new`], speaking HTTPS with `tls` when it is set.
+    #[must_use]
+    pub fn with_tls(
+        authorization: Option<header::HeaderValue>,
+        tls: Option<rustls::ClientConfig>,
+    ) -> Self {
+        Self::counted(authorization, tls, Arc::default())
+    }
+
+    /// As [`Client::with_tls`], counting in `traffic` what it says and hears.
     ///
     /// # Panics
     ///
     /// Never: ring, the crate's rustls provider, supports rustls's default protocol versions.
     #[must_use]
-    pub fn with_tls(
+    pub fn counted(
         authorization: Option<header::HeaderValue>,
         tls: Option<rustls::ClientConfig>,
+        traffic: Arc<Traffic>,
     ) -> Self {
         let mut connector = HttpConnector::new();
         connector.set_nodelay(true);
@@ -103,11 +116,15 @@ impl Client {
             .with_tls_config(config)
             .https_or_http()
             .enable_http1()
-            .wrap_connector(connector);
+            .wrap_connector(Connector {
+                inner: connector,
+                traffic: Arc::clone(&traffic),
+            });
         Self {
             http: Http::builder(TokioExecutor::new())
                 .pool_idle_timeout(Duration::from_secs(60))
                 .build(connector),
+            traffic,
             authorization,
             scheme,
         }
@@ -128,6 +145,7 @@ impl Client {
         body: Bytes,
         timeout: Duration,
     ) -> Result<Reply, Error> {
+        let size = body.len() as u64;
         let mut request = Request::builder()
             .method(method)
             .uri(format!("{}://{addr}{path}", self.scheme))
@@ -142,12 +160,20 @@ impl Client {
                 .insert(header::AUTHORIZATION, authorization.clone());
         }
         let exchange = async {
-            let response = self.http.request(request).await.map_err(|err| Error {
-                unreachable: err.is_connect(),
+            let answered = self.http.request(request).await;
+            let unreachable = answered
+                .as_ref()
+                .is_err_and(hyper_util::client::legacy::Error::is_connect);
+            if !unreachable {
+                self.traffic.send(size);
+            }
+            let response = answered.map_err(|err| Error {
+                unreachable,
                 message: format!("{addr}: {err}"),
             })?;
             let (parts, body) = response.into_parts();
             let body = body.collect().await.map_err(Error::other)?.to_bytes();
+            self.traffic.receive(body.len() as u64);
             Ok(Reply {
                 status: parts.status,
                 headers: parts.headers,
