@@ -1,0 +1,68 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_samples.rs
+expression: shown.await
+---
+{
+  "of documents": {
+    "s": {
+      "bg_count": 420,
+      "buckets": [
+        {
+          "bg_count": 64,
+          "doc_count": 18,
+          "key": "small",
+          "score": 4.415625
+        },
+        {
+          "bg_count": 54,
+          "doc_count": 14,
+          "key": "big",
+          "score": 3.111111111111111
+        },
+        {
+          "bg_count": 32,
+          "doc_count": 9,
+          "key": "glass",
+          "score": 2.2078125
+        },
+        {
+          "bg_count": 150,
+          "doc_count": 20,
+          "key": "box",
+          "score": 1.7999999999999996
+        }
+      ],
+      "doc_count": 20
+    }
+  },
+  "of documents again": {
+    "x": {
+      "doc_count": 50,
+      "x": {
+        "doc_count": 20,
+        "s": {
+          "bg_count": 420,
+          "buckets": [
+            {
+              "bg_count": 20,
+              "doc_count": 20,
+              "key": "a",
+              "score": 20.0
+            }
+          ],
+          "doc_count": 20
+        }
+      }
+    }
+  },
+  "of objects": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 420,
+        "buckets": [],
+        "doc_count": 50
+      }
+    }
+  }
+}

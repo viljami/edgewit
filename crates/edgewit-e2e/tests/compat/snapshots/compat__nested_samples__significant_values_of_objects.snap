@@ -1,0 +1,347 @@
+---
+source: crates/edgewit-e2e/tests/compat/nested_samples.rs
+expression: shown.await
+---
+{
+  "and the objects": {
+    "x": {
+      "doc_count": 0,
+      "s": {
+        "bg_count": 420,
+        "buckets": [],
+        "doc_count": 0
+      }
+    }
+  },
+  "in each bucket": {
+    "x": {
+      "doc_count": 50,
+      "x": {
+        "buckets": [
+          {
+            "doc_count": 15,
+            "key": 1,
+            "s": {
+              "bg_count": 420,
+              "buckets": [
+                {
+                  "bg_count": 25,
+                  "doc_count": 9,
+                  "key": "red",
+                  "score": 5.4479999999999995
+                },
+                {
+                  "bg_count": 50,
+                  "doc_count": 6,
+                  "key": "blue",
+                  "score": 0.9440000000000001
+                }
+              ],
+              "doc_count": 15
+            }
+          },
+          {
+            "doc_count": 10,
+            "key": 0,
+            "s": {
+              "bg_count": 420,
+              "buckets": [
+                {
+                  "bg_count": 25,
+                  "doc_count": 6,
+                  "key": "red",
+                  "score": 5.4479999999999995
+                },
+                {
+                  "bg_count": 50,
+                  "doc_count": 4,
+                  "key": "blue",
+                  "score": 0.9440000000000001
+                }
+              ],
+              "doc_count": 10
+            }
+          },
+          {
+            "doc_count": 10,
+            "key": 3,
+            "s": {
+              "bg_count": 420,
+              "buckets": [
+                {
+                  "bg_count": 50,
+                  "doc_count": 10,
+                  "key": "blue",
+                  "score": 7.4
+                }
+              ],
+              "doc_count": 10
+            }
+          },
+          {
+            "doc_count": 10,
+            "key": 4,
+            "s": {
+              "bg_count": 420,
+              "buckets": [
+                {
+                  "bg_count": 25,
+                  "doc_count": 8,
+                  "key": "red",
+                  "score": 9.952000000000002
+                },
+                {
+                  "bg_count": 50,
+                  "doc_count": 2,
+                  "key": "blue",
+                  "score": 0.13600000000000004
+                }
+              ],
+              "doc_count": 10
+            }
+          },
+          {
+            "doc_count": 5,
+            "key": 2,
+            "s": {
+              "bg_count": 420,
+              "buckets": [
+                {
+                  "bg_count": 50,
+                  "doc_count": 3,
+                  "key": "blue",
+                  "score": 2.424
+                },
+                {
+                  "bg_count": 25,
+                  "doc_count": 2,
+                  "key": "red",
+                  "score": 2.2880000000000003
+                }
+              ],
+              "doc_count": 5
+            }
+          }
+        ],
+        "doc_count_error_upper_bound": 0,
+        "sum_other_doc_count": 0
+      }
+    }
+  },
+  "none needed": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 420,
+        "buckets": [
+          {
+            "bg_count": 25,
+            "doc_count": 25,
+            "key": "red",
+            "score": 3.7
+          },
+          {
+            "bg_count": 50,
+            "doc_count": 25,
+            "key": "blue",
+            "score": 1.6
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  },
+  "numbers": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 420,
+        "buckets": [
+          {
+            "bg_count": 45,
+            "doc_count": 15,
+            "key": 1,
+            "score": 0.54
+          },
+          {
+            "bg_count": 30,
+            "doc_count": 10,
+            "key": 0,
+            "score": 0.3600000000000001
+          },
+          {
+            "bg_count": 30,
+            "doc_count": 10,
+            "key": 3,
+            "score": 0.3600000000000001
+          },
+          {
+            "bg_count": 30,
+            "doc_count": 10,
+            "key": 4,
+            "score": 0.3600000000000001
+          },
+          {
+            "bg_count": 15,
+            "doc_count": 5,
+            "key": 2,
+            "score": 0.18000000000000005
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  },
+  "of a field that objects lack": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 420,
+        "buckets": [],
+        "doc_count": 50
+      }
+    }
+  },
+  "of a sample of documents": {
+    "x": {
+      "doc_count": 5,
+      "x": {
+        "doc_count": 11,
+        "s": {
+          "bg_count": 420,
+          "buckets": [
+            {
+              "bg_count": 25,
+              "doc_count": 6,
+              "key": "red",
+              "score": 4.452892561983471
+            },
+            {
+              "bg_count": 50,
+              "doc_count": 5,
+              "key": "blue",
+              "score": 1.2809917355371903
+            }
+          ],
+          "doc_count": 11
+        }
+      }
+    }
+  },
+  "of a sample of objects": {
+    "x": {
+      "doc_count": 50,
+      "x": {
+        "doc_count": 9,
+        "s": {
+          "bg_count": 420,
+          "buckets": [
+            {
+              "bg_count": 25,
+              "doc_count": 4,
+              "key": "red",
+              "score": 2.874074074074074
+            },
+            {
+              "bg_count": 50,
+              "doc_count": 5,
+              "key": "blue",
+              "score": 2.037037037037037
+            }
+          ],
+          "doc_count": 9
+        }
+      }
+    }
+  },
+  "of objects in objects": {
+    "x": {
+      "doc_count": 50,
+      "x": {
+        "doc_count": 35,
+        "s": {
+          "bg_count": 420,
+          "buckets": [
+            {
+              "bg_count": 80,
+              "doc_count": 20,
+              "key": "bob",
+              "score": 1.1428571428571428
+            },
+            {
+              "bg_count": 70,
+              "doc_count": 15,
+              "key": "ann",
+              "score": 0.673469387755102
+            }
+          ],
+          "doc_count": 35
+        }
+      }
+    }
+  },
+  "of the documents": {
+    "s": {
+      "bg_count": 420,
+      "buckets": [
+        {
+          "bg_count": 20,
+          "doc_count": 20,
+          "key": "a",
+          "score": 20.0
+        }
+      ],
+      "doc_count": 20
+    }
+  },
+  "of the documents again": {
+    "x": {
+      "doc_count": 50,
+      "x": {
+        "doc_count": 20,
+        "s": {
+          "bg_count": 420,
+          "buckets": [
+            {
+              "bg_count": 20,
+              "doc_count": 20,
+              "key": "a",
+              "score": 20.0
+            }
+          ],
+          "doc_count": 20
+        }
+      }
+    }
+  },
+  "of what the documents have too": {
+    "s": {
+      "bg_count": 420,
+      "buckets": [],
+      "doc_count": 20
+    }
+  },
+  "words": {
+    "x": {
+      "doc_count": 50,
+      "s": {
+        "bg_count": 420,
+        "buckets": [
+          {
+            "bg_count": 25,
+            "doc_count": 25,
+            "key": "red",
+            "score": 3.7
+          },
+          {
+            "bg_count": 50,
+            "doc_count": 25,
+            "key": "blue",
+            "score": 1.6
+          }
+        ],
+        "doc_count": 50
+      }
+    }
+  }
+}
